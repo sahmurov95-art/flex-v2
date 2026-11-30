@@ -1,0 +1,359 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { api, ApiError, streamChat } from "./lib-api";
+import type { Message } from "./lib-api";
+import { greetingKey } from "./lib-i18n";
+import { useApp } from "./state";
+import { Composer } from "./ui-Composer";
+import type { Attachment, ComposerOptions } from "./ui-Composer";
+import { MessageView } from "./ui-MessageView";
+import { FlexMark } from "./ui-Logo";
+import { IconCode, IconImage, IconPencil, IconSparkle } from "./ui-Icons";
+
+interface Props {
+  conversationId: string | null;
+  /** Called when the server creates a conversation so the URL can follow without reloading. */
+  onCreated: (id: string) => void;
+  onVoice: () => void;
+  setTitle: (t: string) => void;
+}
+
+const DEFAULT_OPTS: ComposerOptions = {
+  mode: "chat",
+  model: "flex-flash",
+  think: false,
+  research: false,
+  code: false,
+  aspectRatio: "1:1",
+  videoAspect: "16:9",
+  duration: "5s",
+  videoEngine: "cinema",
+};
+
+let tempId = 0;
+const localId = () => `local-${++tempId}`;
+
+export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
+  const { t, lang, instructions, user, setCredits, upsertConversation, conversations, toast } = useApp();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [opts, setOpts] = useState<ComposerOptions>(() => {
+    try {
+      return { ...DEFAULT_OPTS, model: (localStorage.getItem("flex.model") as ComposerOptions["model"]) || "flex-flash" };
+    } catch {
+      return DEFAULT_OPTS;
+    }
+  });
+  const [prefill, setPrefill] = useState<{ text: string; n: number } | null>(null);
+
+  const convRef = useRef<string | null>(conversationId);
+  const createdHere = useRef<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef(true);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("flex.model", opts.model);
+    } catch {
+      /* ignore */
+    }
+  }, [opts.model]);
+
+  // Load a conversation when the route changes (skip the one we just created mid-stream).
+  useEffect(() => {
+    convRef.current = conversationId;
+    if (conversationId && createdHere.current === conversationId) return;
+    createdHere.current = null;
+    abortRef.current?.abort();
+    if (!conversationId) {
+      setMessages([]);
+      setTitle("");
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setMessages([]);
+    api<{ conversation: { title: string }; messages: Message[] }>(`/conversations/${conversationId}`)
+      .then((r) => {
+        if (cancelled) return;
+        setMessages(r.messages);
+        setTitle(r.conversation.title);
+        stickRef.current = true;
+      })
+      .catch((e) => !cancelled && toast((e as Error).message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const c = conversations.find((x) => x.id === conversationId);
+    if (c) setTitle(c.title);
+  }, [conversations, conversationId, setTitle]);
+
+  // Auto-scroll while the user is near the bottom.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  const patchLast = (fn: (m: Message) => Message) =>
+    setMessages((list) => {
+      const copy = list.slice();
+      copy[copy.length - 1] = fn(copy[copy.length - 1]);
+      return copy;
+    });
+
+  const adoptConversation = (id: string, title: string, created: boolean) => {
+    if (!created) return;
+    convRef.current = id;
+    createdHere.current = id;
+    upsertConversation({ id, title, updated_at: new Date().toISOString() });
+    setTitle(title);
+    onCreated(id);
+  };
+
+  const touchConversation = () => {
+    const id = convRef.current;
+    const c = conversations.find((x) => x.id === id);
+    if (c) upsertConversation({ ...c, updated_at: new Date().toISOString() });
+  };
+
+  const errorText = (e: unknown) => {
+    if (e instanceof ApiError && e.code === "INSUFFICIENT_CREDITS") return `${t("outOfCredits")}. ${e.message}`;
+    return (e as Error).message || "Xəta baş verdi.";
+  };
+
+  // ---- Chat ----------------------------------------------------------------
+
+  const runChat = async (body: Record<string, unknown>) => {
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setBusy(true);
+    stickRef.current = true;
+    try {
+      await streamChat(
+        {
+          ...body,
+          conversationId: convRef.current,
+          model: opts.model,
+          think: opts.think,
+          research: opts.research,
+          code: opts.code,
+          language: lang,
+          instructions,
+        },
+        (ev) => {
+          if (ev.type === "meta") adoptConversation(ev.conversationId, ev.title, ev.created);
+          else if (ev.type === "delta") patchLast((m) => ({ ...m, content: m.content + ev.text }));
+          else if (ev.type === "done")
+            patchLast((m) => ({ ...m, id: ev.messageId || m.id, pending: false, meta: { ...m.meta, sources: ev.sources } }));
+          else if (ev.type === "error") patchLast((m) => ({ ...m, pending: false, error: ev.error }));
+        },
+        ctrl.signal
+      );
+    } catch (e) {
+      patchLast((m) => ({ ...m, pending: false, error: errorText(e) }));
+    } finally {
+      patchLast((m) => (m.pending ? { ...m, pending: false } : m));
+      setBusy(false);
+      abortRef.current = null;
+      touchConversation();
+    }
+  };
+
+  // ---- Image ---------------------------------------------------------------
+
+  const runImage = async (prompt: string, attachment: Attachment | null) => {
+    setBusy(true);
+    try {
+      const r = await api<{ conversationId: string; title: string; message: Message; credits: number }>("/image", {
+        body: {
+          prompt,
+          aspectRatio: opts.aspectRatio,
+          conversationId: convRef.current,
+          attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined,
+        },
+      });
+      adoptConversation(r.conversationId, r.title, !convRef.current);
+      setCredits(r.credits);
+      patchLast(() => r.message);
+    } catch (e) {
+      patchLast((m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+    } finally {
+      setBusy(false);
+      touchConversation();
+    }
+  };
+
+  // ---- Video (async job + polling) -------------------------------------------
+
+  const runVideo = async (prompt: string, attachment: Attachment | null) => {
+    setBusy(true);
+    try {
+      const r = await api<{ jobId: string; conversationId: string; title: string; credits: number }>("/video", {
+        body: {
+          prompt,
+          aspectRatio: opts.videoAspect,
+          duration: opts.duration,
+          engine: opts.videoEngine,
+          conversationId: convRef.current,
+          attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined,
+        },
+      });
+      adoptConversation(r.conversationId, r.title, !convRef.current);
+      setCredits(r.credits);
+      setBusy(false);
+      const owner = r.conversationId;
+      for (;;) {
+        await new Promise((res) => setTimeout(res, 4000));
+        const s = await api<{ status: string; mediaUrl?: string; messageId?: string; error?: string }>(`/video/${r.jobId}`);
+        if (convRef.current !== owner) return; // user navigated away; result is saved server-side
+        if (s.status === "done") {
+          patchLast((m) => ({ ...m, id: s.messageId || m.id, pending: false, media_url: s.mediaUrl ?? null }));
+          return;
+        }
+        if (s.status === "failed") {
+          patchLast((m) => ({ ...m, kind: "text", pending: false, error: s.error || "Video yaradılmadı." }));
+          api<{ user: { credits: number } }>("/auth/me").then((u) => setCredits(u.user.credits)).catch(() => {});
+          return;
+        }
+      }
+    } catch (e) {
+      patchLast((m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ---- Entry points ------------------------------------------------------------
+
+  const send = (text: string, attachment: Attachment | null) => {
+    if (busy) return;
+    const mode = opts.mode;
+    const userMsg: Message = {
+      id: localId(),
+      role: "user",
+      kind: "text",
+      content: text,
+      media_url: null,
+      meta: mode === "chat" ? {} : { mode },
+      localAttachment: attachment?.preview,
+    };
+    const pending: Message = {
+      id: localId(),
+      role: "assistant",
+      kind: mode === "chat" ? "text" : mode,
+      content: "",
+      media_url: null,
+      meta: {},
+      pending: true,
+    };
+    setMessages((list) => [...list, userMsg, pending]);
+    stickRef.current = true;
+
+    if (mode === "image") runImage(text, attachment);
+    else if (mode === "video") runVideo(text, attachment);
+    else runChat({ content: text, attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined });
+  };
+
+  const retry = () => {
+    if (busy) return;
+    setMessages((list) => {
+      const copy = list.slice();
+      if (copy[copy.length - 1]?.role === "assistant") copy.pop();
+      return [...copy, { id: localId(), role: "assistant", kind: "text", content: "", media_url: null, meta: {}, pending: true }];
+    });
+    runChat({ regenerate: true });
+  };
+
+  const stop = useCallback(() => abortRef.current?.abort(), []);
+
+  const empty = messages.length === 0 && !loading;
+  const firstName = (user?.name || "").split(" ")[0];
+
+  const composer = (
+    <Composer
+      opts={opts}
+      setOpts={setOpts}
+      busy={busy}
+      hasMessages={!empty}
+      onSend={send}
+      onStop={stop}
+      onVoice={onVoice}
+      autoFocus
+      prefill={prefill}
+    />
+  );
+
+  if (empty) {
+    const suggestions = [
+      { icon: IconPencil, text: t("suggestion1"), mode: "chat" as const },
+      { icon: IconCode, text: t("suggestion2"), mode: "chat" as const, code: true },
+      { icon: IconImage, text: t("suggestion3"), mode: "image" as const },
+      { icon: IconSparkle, text: t("suggestion4"), mode: "chat" as const },
+    ];
+    return (
+      <div className="welcome">
+        <div className="welcome-hero">
+          <h1 className="welcome-title">
+            <FlexMark size={44} glow />
+            <span>
+              {t(greetingKey())}
+              {firstName ? `, ${firstName}` : ""}
+            </span>
+          </h1>
+        </div>
+        {composer}
+        <div className="suggestions">
+          {suggestions.map((s) => (
+            <button
+              key={s.text}
+              className="chip"
+              onClick={() => {
+                setOpts((o) => ({ ...o, mode: s.mode, code: !!s.code }));
+                setPrefill({ text: s.text + (s.mode === "chat" ? ": " : ""), n: Date.now() });
+              }}
+            >
+              <s.icon size={15} /> {s.text}
+            </button>
+          ))}
+        </div>
+        <div style={{ height: 8 }} />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div
+        className="thread scroll"
+        ref={scrollRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+        }}
+      >
+        <div className="thread-inner">
+          {loading && (
+            <div style={{ display: "grid", placeItems: "center", padding: 48 }}>
+              <div className="spinner" />
+            </div>
+          )}
+          {messages.map((m, i) => (
+            <MessageView
+              key={m.id}
+              m={m}
+              isLast={i === messages.length - 1}
+              streaming={busy}
+              onRetry={i === messages.length - 1 && m.kind === "text" ? retry : undefined}
+            />
+          ))}
+        </div>
+      </div>
+      {composer}
+    </>
+  );
+}

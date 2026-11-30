@@ -1,0 +1,74 @@
+import { one, q } from "./server-db.ts";
+
+export interface AppSettings {
+  pricing: {
+    starterFreeCredits: number;
+    imageCreditCost: number;
+    videoCreditCost: number;
+  };
+  engines: {
+    imagePrimary: boolean;
+    imageStudio: boolean;
+    videoCinema: boolean;
+    videoMotion: boolean;
+    videoFast: boolean;
+    voice: boolean;
+  };
+  announcement: { enabled: boolean; text: string };
+}
+
+const DEFAULTS: AppSettings = {
+  pricing: { starterFreeCredits: 25, imageCreditCost: 2, videoCreditCost: 8 },
+  engines: {
+    imagePrimary: true,
+    imageStudio: true,
+    videoCinema: true,
+    videoMotion: true,
+    videoFast: true,
+    voice: true,
+  },
+  announcement: { enabled: false, text: "" },
+};
+
+let cache: AppSettings = structuredClone(DEFAULTS);
+
+export const getSettings = (): AppSettings => cache;
+
+export async function loadSettings(): Promise<void> {
+  const row = await one<{ value: Partial<AppSettings> }>(
+    "select value from settings where key = 'app'"
+  );
+  cache = merge(DEFAULTS, row?.value ?? {});
+}
+
+export async function saveSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
+  cache = merge(cache, patch);
+  await q(
+    `insert into settings (key, value) values ('app', $1)
+     on conflict (key) do update set value = excluded.value`,
+    [JSON.stringify(cache)]
+  );
+  return cache;
+}
+
+/** Shallow-per-section merge that only accepts known keys with the right primitive type. */
+function merge(base: AppSettings, patch: Partial<AppSettings>): AppSettings {
+  const out = structuredClone(base);
+  for (const section of ["pricing", "engines", "announcement"] as const) {
+    const incoming = patch?.[section] as Record<string, unknown> | undefined;
+    if (!incoming || typeof incoming !== "object") continue;
+    const target = out[section] as Record<string, unknown>;
+    for (const [k, v] of Object.entries(incoming)) {
+      if (!(k in target) || typeof v !== typeof target[k]) continue;
+      if (typeof v === "number") {
+        if (!Number.isFinite(v) || v < 0 || v > 10_000) continue;
+        target[k] = Math.round(v);
+      } else if (typeof v === "string") {
+        target[k] = v.trim().slice(0, 280);
+      } else {
+        target[k] = v;
+      }
+    }
+  }
+  return out;
+}

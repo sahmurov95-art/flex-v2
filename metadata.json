@@ -1,0 +1,6 @@
+{
+  "name": "Flex",
+  "description": "A warm, minimalist AI assistant for conversation, image and video creation in Azerbaijani and English.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

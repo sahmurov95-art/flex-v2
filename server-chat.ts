@@ -1,0 +1,221 @@
+import express from "express";
+import type { Router, Response } from "express";
+import { ThinkingLevel } from "@google/genai";
+import { ai, CHAT_MODELS, LANGUAGE_NAMES, toUserError } from "./server-ai.ts";
+import type { ChatModelKey } from "./server-ai.ts";
+import { requireUser } from "./server-auth.ts";
+import type { AuthedRequest } from "./server-auth.ts";
+import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE } from "./server-http.ts";
+import { one, q } from "./server-db.ts";
+import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } from "./server-store.ts";
+import type { MessageRow } from "./server-store.ts";
+
+function systemPrompt(opts: {
+  modelLabel: string;
+  language: string;
+  custom: string;
+  think: boolean;
+  research: boolean;
+  code: boolean;
+}): string {
+  const lines = [
+    `You are Flex (${opts.modelLabel}), a thoughtful, precise and warm AI assistant.`,
+    `The user's interface language is ${opts.language}. Reply in ${opts.language} unless the user writes in or asks for another language.`,
+    "Be direct: lead with the answer, keep it as long as needed and no longer. Use Markdown (headings, lists, tables, fenced code with language tags) when it helps readability.",
+    "If you are not sure about something, say so instead of guessing.",
+  ];
+  if (opts.code)
+    lines.push(
+      "Coding mode: act as a senior engineer. Give complete, runnable, production-quality code in fenced blocks with language tags, then a short explanation."
+    );
+  if (opts.think) lines.push("Reason carefully through edge cases before answering.");
+  if (opts.research)
+    lines.push("Research mode: use search grounding to verify current facts and structure findings clearly.");
+  if (opts.custom) lines.push(`\nUser preferences (follow when reasonable):\n${opts.custom}`);
+  return lines.join("\n");
+}
+
+export function chatRouter(): Router {
+  const r = express.Router();
+  r.use(requireUser);
+
+  // ---- Conversations -------------------------------------------------------
+
+  r.get(
+    "/conversations",
+    ah(async (req: AuthedRequest, res) => {
+      const rows = await q(
+        `select id, title, updated_at from conversations
+         where user_id = $1 order by updated_at desc limit 200`,
+        [req.user!.id]
+      );
+      res.json({ conversations: rows });
+    })
+  );
+
+  r.get(
+    "/conversations/:id",
+    ah(async (req: AuthedRequest, res) => {
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(404, "Söhbət tapılmadı.");
+      const conv = await one("select id, title from conversations where id = $1 and user_id = $2", [
+        req.params.id,
+        req.user!.id,
+      ]);
+      if (!conv) throw new HttpError(404, "Söhbət tapılmadı.");
+      const messages = await q<MessageRow>(
+        "select * from messages where conversation_id = $1 order by created_at asc limit 500",
+        [req.params.id]
+      );
+      res.json({ conversation: conv, messages });
+    })
+  );
+
+  r.patch(
+    "/conversations/:id",
+    ah(async (req: AuthedRequest, res) => {
+      const title = String(req.body?.title ?? "").trim().slice(0, 120);
+      if (!title || !UUID_RE.test(req.params.id)) throw new HttpError(400, "Başlıq boş ola bilməz.");
+      await q("update conversations set title = $1 where id = $2 and user_id = $3", [title, req.params.id, req.user!.id]);
+      res.json({ ok: true });
+    })
+  );
+
+  r.delete(
+    "/conversations/:id",
+    ah(async (req: AuthedRequest, res) => {
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(404, "Söhbət tapılmadı.");
+      await q("delete from conversations where id = $1 and user_id = $2", [req.params.id, req.user!.id]);
+      res.json({ ok: true });
+    })
+  );
+
+  // ---- Streaming chat ------------------------------------------------------
+
+  const chatLimiter = rateLimit({ windowMs: 60_000, max: 30, key: (req) => `chat:${(req as AuthedRequest).user!.id}` });
+
+  r.post(
+    "/chat",
+    chatLimiter,
+    ah(async (req: AuthedRequest, res: Response) => {
+      const user = req.user!;
+      const body = req.body ?? {};
+      const content = typeof body.content === "string" ? body.content.slice(0, 32_000) : "";
+      const attachment = isValidAttachment(body.attachment) ? body.attachment : null;
+      if (!content.trim() && !attachment) throw new HttpError(400, "Mesaj boşdur.");
+
+      const code = Boolean(body.code);
+      const modelKey: ChatModelKey = code ? "flex-pro" : body.model === "flex-pro" ? "flex-pro" : "flex-flash";
+      const model = CHAT_MODELS[modelKey];
+      const think = Boolean(body.think);
+      const research = Boolean(body.research);
+      const regenerate = Boolean(body.regenerate);
+
+      const conv = await ensureConversation(user.id, body.conversationId, content || "Şəkil");
+
+      // Persist the user's turn (unless regenerating the last answer).
+      if (regenerate) {
+        await q(
+          `delete from messages where id = (
+             select id from messages where conversation_id = $1 order by created_at desc limit 1
+           ) and role = 'assistant'`,
+          [conv.id]
+        );
+      } else {
+        const attachmentUrl = attachment ? await saveMedia(user.id, attachment.mimeType, attachment.data) : null;
+        await addMessage(conv.id, {
+          role: "user",
+          content,
+          meta: attachmentUrl ? { attachmentUrl } : {},
+        });
+      }
+
+      const history = await recentMessages(conv.id);
+      const contents = history
+        .filter((m) => m.kind === "text" && (m.content || m === history[history.length - 1]))
+        .map((m, i, arr) => {
+          const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [];
+          // Only the newest user turn carries the raw image; older images are referenced by text.
+          if (attachment && i === arr.length - 1 && m.role === "user") {
+            parts.push({ inlineData: { data: attachment.data, mimeType: attachment.mimeType } });
+          }
+          parts.push({ text: m.content || "(şəkil)" });
+          return { role: m.role === "assistant" ? "model" : "user", parts };
+        });
+
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("Connection", "keep-alive");
+      res.setHeader("X-Accel-Buffering", "no");
+      res.flushHeaders();
+
+      const send = (payload: object) => {
+        if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      };
+      send({ type: "meta", conversationId: conv.id, title: conv.title, created: conv.created });
+
+      const abort = new AbortController();
+      res.on("close", () => {
+        if (!res.writableEnded) abort.abort();
+      });
+
+      let full = "";
+      const sources = new Map<string, string>();
+      try {
+        const stream = await ai().models.generateContentStream({
+          model: model.id,
+          contents,
+          config: {
+            abortSignal: abort.signal,
+            systemInstruction: systemPrompt({
+              modelLabel: model.label,
+              language: LANGUAGE_NAMES[body.language] ?? "Azerbaijani",
+              custom: typeof body.instructions === "string" ? body.instructions.trim().slice(0, 2000) : "",
+              think,
+              research,
+              code,
+            }),
+            ...(think || research ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } } : {}),
+            ...(research ? { tools: [{ googleSearch: {} }] } : {}),
+          },
+        });
+
+        for await (const chunk of stream) {
+          if (abort.signal.aborted) break;
+          const text = chunk.text;
+          if (text) {
+            full += text;
+            send({ type: "delta", text });
+          }
+          for (const g of chunk.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) {
+            if (g.web?.uri && !sources.has(g.web.uri)) sources.set(g.web.uri, g.web.title || g.web.uri);
+          }
+        }
+
+        const sourceList = [...sources].slice(0, 8).map(([url, title]) => ({ url, title }));
+        if (full.trim()) {
+          const saved = await addMessage(conv.id, {
+            role: "assistant",
+            content: full,
+            meta: { model: modelKey, ...(sourceList.length ? { sources: sourceList } : {}) },
+          });
+          send({ type: "done", messageId: saved.id, sources: sourceList });
+        } else {
+          send({ type: "done" });
+        }
+        await logUsage(user.id, "chat");
+      } catch (err) {
+        if (abort.signal.aborted) {
+          // User pressed stop: keep what was generated so far.
+          if (full.trim()) await addMessage(conv.id, { role: "assistant", content: full, meta: { model: modelKey, stopped: true } });
+        } else {
+          const e = toUserError(err);
+          send({ type: "error", error: e.message, code: e.code });
+        }
+      } finally {
+        if (!res.writableEnded) res.end();
+      }
+    })
+  );
+
+  return r;
+}

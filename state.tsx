@@ -1,0 +1,159 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { api } from "./lib-api";
+import type { AppConfig, Conversation, User } from "./lib-api";
+import { translator } from "./lib-i18n";
+import type { Lang, T } from "./lib-i18n";
+
+export type Theme = "light" | "dark" | "system";
+
+const read = (k: string, d: string) => {
+  try {
+    return localStorage.getItem(k) ?? d;
+  } catch {
+    return d;
+  }
+};
+const write = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* ignore */
+  }
+};
+
+interface Ctx {
+  user: User | null;
+  setUser: (u: User | null) => void;
+  setCredits: (n: number) => void;
+  config: AppConfig | null;
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  t: T;
+  theme: Theme;
+  setTheme: (t: Theme) => void;
+  instructions: string;
+  setInstructions: (s: string) => void;
+  conversations: Conversation[];
+  refreshConversations: () => Promise<void>;
+  upsertConversation: (c: Conversation) => void;
+  removeConversation: (id: string) => void;
+  toast: (msg: string) => void;
+}
+
+const AppCtx = createContext<Ctx | null>(null);
+
+export function useApp(): Ctx {
+  const c = useContext(AppCtx);
+  if (!c) throw new Error("useApp outside provider");
+  return c;
+}
+
+function applyTheme(theme: Theme) {
+  const resolved = theme === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : theme;
+  document.documentElement.dataset.theme = resolved;
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [lang, setLangState] = useState<Lang>(() => (read("flex.lang", "az") === "en" ? "en" : "az"));
+  const [theme, setThemeState] = useState<Theme>(() => read("flex.theme", "system") as Theme);
+  const [instructions, setInstr] = useState(() => read("flex.instructions", ""));
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimer = useRef<number>(0);
+
+  useEffect(() => {
+    api<AppConfig>("/config").then(setConfig).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== "system") return;
+    const mq = matchMedia("(prefers-color-scheme: light)");
+    const on = () => applyTheme("system");
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const refreshConversations = useCallback(async () => {
+    try {
+      const r = await api<{ conversations: Conversation[] }>("/conversations");
+      setConversations(r.conversations);
+    } catch {
+      /* handled globally */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) refreshConversations();
+    else setConversations([]);
+  }, [user?.id, refreshConversations]);
+
+  const value = useMemo<Ctx>(
+    () => ({
+      user,
+      setUser,
+      setCredits: (n) => setUser((u) => (u ? { ...u, credits: n } : u)),
+      config,
+      lang,
+      setLang: (l) => {
+        write("flex.lang", l);
+        setLangState(l);
+      },
+      t: translator(lang),
+      theme,
+      setTheme: (t) => {
+        write("flex.theme", t);
+        setThemeState(t);
+      },
+      instructions,
+      setInstructions: (s) => {
+        write("flex.instructions", s);
+        setInstr(s);
+      },
+      conversations,
+      refreshConversations,
+      upsertConversation: (c) =>
+        setConversations((list) => [c, ...list.filter((x) => x.id !== c.id)]),
+      removeConversation: (id) => setConversations((list) => list.filter((x) => x.id !== id)),
+      toast: (msg) => {
+        setToastMsg(msg);
+        window.clearTimeout(toastTimer.current);
+        toastTimer.current = window.setTimeout(() => setToastMsg(null), 2600);
+      },
+    }),
+    [user, config, lang, theme, instructions, conversations, refreshConversations]
+  );
+
+  return (
+    <AppCtx.Provider value={value}>
+      {children}
+      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+    </AppCtx.Provider>
+  );
+}
+
+/** Closes a popover on outside click / Escape. */
+export function useDismiss(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close]);
+  return ref;
+}

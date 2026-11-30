@@ -1,0 +1,103 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { api, session } from "./lib-api";
+import type { User } from "./lib-api";
+import { useApp } from "./state";
+import { FlexMark } from "./ui-Logo";
+import { IconGoogle } from "./ui-Icons";
+
+export function AuthScreen({ initialError }: { initialError?: string }) {
+  const { t, config, setUser, lang, setLang } = useApp();
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState(initialError || "");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await api<{ token: string; user: User }>(`/auth/${mode}`, {
+        body: mode === "signup" ? { name, email, password } : { email, password },
+      });
+      session.set(r.token);
+      setUser(r.user);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="auth">
+      <div className="auth-card">
+        <FlexMark size={56} glow />
+        <h1>{t("welcome")}</h1>
+        <p className="sub">{t("welcomeSub")}</p>
+
+        {config?.googleAuth && (
+          <>
+            <a className="btn btn-secondary block" href="/api/auth/google/start" style={{ textDecoration: "none" }}>
+              <IconGoogle /> {t("continueGoogle")}
+            </a>
+            <div className="divider">{t("or")}</div>
+          </>
+        )}
+
+        <form className="auth-form" onSubmit={submit}>
+          {mode === "signup" && (
+            <input className="input" placeholder={t("name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          )}
+          <input
+            className="input"
+            type="email"
+            placeholder={t("email")}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+          />
+          <input
+            className="input"
+            type="password"
+            placeholder={t("password")}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete={mode === "login" ? "current-password" : "new-password"}
+            minLength={mode === "signup" ? 8 : undefined}
+            required
+          />
+          {error && <div className="form-error">{error}</div>}
+          <button className="btn btn-primary block" disabled={busy}>
+            {busy ? <span className="spinner" /> : mode === "login" ? t("login") : t("signup")}
+          </button>
+        </form>
+
+        <p className="muted" style={{ fontSize: 14, marginTop: 20 }}>
+          {mode === "login" ? t("noAccount") : t("haveAccount")}{" "}
+          <button
+            className="link-btn"
+            onClick={() => {
+              setMode(mode === "login" ? "signup" : "login");
+              setError("");
+            }}
+          >
+            {mode === "login" ? t("signup") : t("login")}
+          </button>
+        </p>
+
+        <div className="segmented" style={{ marginTop: 16 }}>
+          {(["az", "en"] as const).map((l) => (
+            <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
+              {l === "az" ? "Azərbaycan" : "English"}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,26 @@
+# --- Mütləq lazımdır ---------------------------------------------------------
+# Supabase → Project Settings → Database → Connection string (URI, "Session pooler")
+DATABASE_URL=postgresql://postgres.xxxx:PAROL@aws-0-eu-central-1.pooler.supabase.com:5432/postgres
+
+# Google AI Studio → Get API key
+GEMINI_API_KEY=
+
+# Ən azı 32 simvol təsadüfi mətn. Yaratmaq üçün: openssl rand -hex 32
+AUTH_SESSION_SECRET=
+
+# Saytın tam ünvanı (sonunda / olmadan)
+APP_URL=https://flex.example.com
+
+# Admin paneli açılan e-poçtlar (vergüllə)
+ADMIN_EMAILS=sahmurov95@gmail.com
+
+# --- İstəyə bağlı ------------------------------------------------------------
+# Google ilə giriş (Google Cloud Console → Credentials → OAuth client ID → Web)
+# Authorized redirect URI: {APP_URL}/api/auth/google/callback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# fal.ai açarı: "Vision Studio" şəkilləri və "Motion" videoları üçün
+FAL_KEY=
+
+PORT=3000

@@ -1,0 +1,371 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./lib-api";
+import { useApp } from "./state";
+import { IconSearch } from "./ui-Icons";
+
+interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  credits: number;
+  banned: boolean;
+  created_at: string;
+  chats: number;
+}
+interface Settings {
+  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number };
+  engines: Record<string, boolean>;
+  announcement: { enabled: boolean; text: string };
+}
+interface State {
+  stats: { users: number; newToday: number; usage: Record<string, { total: number; last7: number }> };
+  users: AdminUser[];
+  settings: Settings;
+}
+
+const ENGINE_LABELS: Record<string, string> = {
+  imagePrimary: "Flex Vision (şəkil)",
+  imageStudio: "Vision Studio (FAL)",
+  videoCinema: "Video Cinema 1080p",
+  videoMotion: "Video Motion",
+  videoFast: "Video Fast 720p",
+  voice: "Səsli söhbət",
+};
+
+export function AdminPanel() {
+  const { toast } = useApp();
+  const [state, setState] = useState<State | null>(null);
+  const [query, setQuery] = useState("");
+  const [pricing, setPricing] = useState<Settings["pricing"] | null>(null);
+  const [announcement, setAnnouncement] = useState({ enabled: false, text: "" });
+
+  const load = useCallback(
+    async (q = "") => {
+      try {
+        const s = await api<State>(`/admin/state?q=${encodeURIComponent(q)}`);
+        setState(s);
+        setPricing(s.settings.pricing);
+        setAnnouncement(s.settings.announcement);
+      } catch (e) {
+        toast((e as Error).message);
+      }
+    },
+    [toast]
+  );
+
+  useEffect(() => {
+    load();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const id = setTimeout(() => load(query), 300);
+    return () => clearTimeout(id);
+  }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveSettings = async (patch: Partial<Settings>) => {
+    try {
+      const r = await api<{ settings: Settings }>("/admin/settings", { method: "PUT", body: patch });
+      setState((s) => (s ? { ...s, settings: r.settings } : s));
+      toast("Yadda saxlanıldı");
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
+  const adjust = async (u: AdminUser, delta: number) => {
+    try {
+      const r = await api<{ user: { credits: number } }>(`/admin/users/${u.id}/credits`, { body: { delta } });
+      setState((s) => s && { ...s, users: s.users.map((x) => (x.id === u.id ? { ...x, credits: r.user.credits } : x)) });
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
+  const toggleBan = async (u: AdminUser) => {
+    try {
+      await api(`/admin/users/${u.id}/ban`, { body: { banned: !u.banned } });
+      setState((s) => s && { ...s, users: s.users.map((x) => (x.id === u.id ? { ...x, banned: !u.banned } : x)) });
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
+  if (!state || !pricing) {
+    return (
+      <div className="admin" style={{ display: "grid", placeItems: "center" }}>
+        <div className="spinner" />
+      </div>
+    );
+  }
+
+  const usage = (k: string) => state.stats.usage[k] ?? { total: 0, last7: 0 };
+  const stats = [
+    { label: "İstifadəçilər", value: state.stats.users, delta: `+${state.stats.newToday} bu gün` },
+    { label: "Chat sorğuları", value: usage("chat").total, delta: `${usage("chat").last7} son 7 gün` },
+    { label: "Şəkillər", value: usage("image").total, delta: `${usage("image").last7} son 7 gün` },
+    { label: "Videolar", value: usage("video").total, delta: `${usage("video").last7} son 7 gün` },
+    { label: "Səsli sessiyalar", value: usage("voice").total, delta: `${usage("voice").last7} son 7 gün` },
+  ];
+
+  return (
+    <div className="admin scroll">
+      <div className="admin-inner">
+        <h1>Admin panel</h1>
+
+        <div className="stat-grid">
+          {stats.map((s) => (
+            <div className="stat" key={s.label}>
+              <div className="label">{s.label}</div>
+              <div className="value">{s.value.toLocaleString()}</div>
+              <div className="delta">{s.delta}</div>
+            </div>
+          ))}
+        </div>
+
+        <h3>İstifadəçilər</h3>
+        <div className="search-box" style={{ margin: "0 0 10px", maxWidth: 360 }}>
+          <IconSearch size={15} />
+          <input className="input" placeholder="E-poçt və ya ad" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <div className="card table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Ad</th>
+                <th>E-poçt</th>
+                <th>Söhbət</th>
+                <th>Kredit</th>
+                <th>Qoşulub</th>
+                <th>Status</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {state.users.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.name}</td>
+                  <td className="muted">{u.email}</td>
+                  <td>{u.chats}</td>
+                  <td>
+                    <div className="row" style={{ flexWrap: "nowrap" }}>
+                      <button className="icon-btn sm" onClick={() => adjust(u, -10)} aria-label="-10">
+                        −
+                      </button>
+                      <span style={{ minWidth: 36, textAlign: "center" }}>{u.credits}</span>
+                      <button className="icon-btn sm" onClick={() => adjust(u, 10)} aria-label="+10">
+                        +
+                      </button>
+                      <button
+                        className="btn btn-ghost"
+                        style={{ height: 30, padding: "0 8px", fontSize: 13 }}
+                        onClick={() => {
+                          const v = Number(prompt("Neçə kredit əlavə edilsin? (mənfi = çıxılsın)", "50"));
+                          if (Number.isInteger(v) && v !== 0) adjust(u, v);
+                        }}
+                      >
+                        Dəyiş
+                      </button>
+                    </div>
+                  </td>
+                  <td className="faint">{new Date(u.created_at).toLocaleDateString()}</td>
+                  <td>{u.banned ? <span className="badge bad">Dayandırılıb</span> : <span className="badge">Aktiv</span>}</td>
+                  <td>
+                    <button className={`btn btn-ghost${u.banned ? "" : " btn-danger"}`} style={{ height: 30, fontSize: 13 }} onClick={() => toggleBan(u)}>
+                      {u.banned ? "Bərpa et" : "Dayandır"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {state.users.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="faint" style={{ textAlign: "center", padding: 24 }}>
+                    İstifadəçi tapılmadı
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Qiymətlər (kredit)</h3>
+        <div className="card" style={{ padding: 16 }}>
+          <div className="row" style={{ gap: 16, alignItems: "flex-end" }}>
+            {(
+              [
+                ["starterFreeCredits", "Yeni istifadəçiyə"],
+                ["imageCreditCost", "1 şəkil"],
+                ["videoCreditCost", "1 video"],
+              ] as const
+            ).map(([k, label]) => (
+              <label key={k} className="field" style={{ marginTop: 0, width: 150 }}>
+                <span style={{ fontSize: 13 }}>{label}</span>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  value={pricing[k]}
+                  onChange={(e) => setPricing({ ...pricing, [k]: Number(e.target.value) })}
+                />
+              </label>
+            ))}
+            <button className="btn btn-primary" onClick={() => saveSettings({ pricing })}>
+              Yadda saxla
+            </button>
+          </div>
+          <p className="faint" style={{ fontSize: 13, margin: "12px 0 0" }}>Chat bütün istifadəçilər üçün pulsuzdur.</p>
+        </div>
+
+        <h3>Mühərriklər</h3>
+        <div className="card">
+          {Object.entries(state.settings.engines).map(([k, on]) => (
+            <div className="setting-row" key={k}>
+              <span>{ENGINE_LABELS[k] ?? k}</span>
+              <button
+                className={`switch${on ? " on" : ""}`}
+                role="switch"
+                aria-checked={on}
+                onClick={() => saveSettings({ engines: { ...state.settings.engines, [k]: !on } })}
+              />
+            </div>
+          ))}
+        </div>
+
+        <ApiKeys />
+
+        <h3>Elan</h3>
+        <div className="card" style={{ padding: 16, display: "grid", gap: 12 }}>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <span>Bütün istifadəçilərə göstər</span>
+            <button
+              className={`switch${announcement.enabled ? " on" : ""}`}
+              role="switch"
+              aria-checked={announcement.enabled}
+              onClick={() => setAnnouncement((a) => ({ ...a, enabled: !a.enabled }))}
+            />
+          </div>
+          <input
+            className="input"
+            maxLength={280}
+            placeholder="Məsələn: Yeni Flex Pro modeli artıq aktivdir!"
+            value={announcement.text}
+            onChange={(e) => setAnnouncement((a) => ({ ...a, text: e.target.value }))}
+          />
+          <div>
+            <button className="btn btn-primary" onClick={() => saveSettings({ announcement })}>
+              Yadda saxla
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface ApiKey {
+  id: string;
+  name: string;
+  hint: string;
+  created_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+}
+
+/** Keys for the server-to-server /v1/chat API (e.g. viviinn.com Edge Function). */
+function ApiKeys() {
+  const { toast } = useApp();
+  const [keys, setKeys] = useState<ApiKey[]>([]);
+  const [name, setName] = useState("viviinn");
+  const [fresh, setFresh] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api<{ keys: ApiKey[] }>("/admin/api-keys")
+      .then((r) => setKeys(r.keys))
+      .catch((e) => toast((e as Error).message));
+  }, [toast]);
+  useEffect(load, [load]);
+
+  const create = async () => {
+    try {
+      const r = await api<{ key: string }>("/admin/api-keys", { body: { name: name.trim() || "default" } });
+      setFresh(r.key);
+      load();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
+  const revoke = async (k: ApiKey) => {
+    if (!confirm(`"${k.name}" (${k.hint}) açarı ləğv edilsin? Bu açarla gələn sorğular dərhal 401 alacaq.`)) return;
+    try {
+      await api(`/admin/api-keys/${k.id}`, { method: "DELETE" });
+      load();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
+  return (
+    <>
+      <h3>API açarları (/v1/chat)</h3>
+      <div className="card" style={{ padding: 16, display: "grid", gap: 12 }}>
+        <div className="row">
+          <input className="input" style={{ maxWidth: 240 }} placeholder="Açarın adı" value={name} onChange={(e) => setName(e.target.value)} />
+          <button className="btn btn-primary" onClick={create}>
+            Yeni açar yarat
+          </button>
+        </div>
+        {fresh && (
+          <div className="error-card" style={{ borderColor: "var(--border-strong)", background: "var(--bg-active)", display: "grid", gap: 8 }}>
+            <strong>Açar yalnız indi göstərilir — kopyalayıb Supabase Secrets-ə əlavə edin:</strong>
+            <code style={{ wordBreak: "break-all", fontFamily: "var(--font-mono)", fontSize: 13 }}>{fresh}</code>
+            <div className="row">
+              <button
+                className="btn btn-secondary"
+                onClick={() => navigator.clipboard.writeText(fresh).then(() => toast("Kopyalandı"))}
+              >
+                Kopyala
+              </button>
+              <button className="btn btn-ghost" onClick={() => setFresh(null)}>
+                Gizlət
+              </button>
+            </div>
+          </div>
+        )}
+        {keys.length > 0 && (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Ad</th>
+                  <th>Açar</th>
+                  <th>Yaradılıb</th>
+                  <th>Son istifadə</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {keys.map((k) => (
+                  <tr key={k.id}>
+                    <td>{k.name}</td>
+                    <td style={{ fontFamily: "var(--font-mono)", fontSize: 13 }}>{k.hint}</td>
+                    <td className="faint">{new Date(k.created_at).toLocaleDateString()}</td>
+                    <td className="faint">{k.last_used_at ? new Date(k.last_used_at).toLocaleString() : "—"}</td>
+                    <td>{k.revoked_at ? <span className="badge bad">Ləğv edilib</span> : <span className="badge">Aktiv</span>}</td>
+                    <td>
+                      {!k.revoked_at && (
+                        <button className="btn btn-ghost btn-danger" style={{ height: 30, fontSize: 13 }} onClick={() => revoke(k)}>
+                          Ləğv et
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

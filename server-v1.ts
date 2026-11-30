@@ -1,0 +1,257 @@
+/**
+ * Public server-to-server API (contract v1).
+ *
+ *   GET  /health   -> 200 {"ok":true}
+ *   POST /v1/chat  -> 200 {"text":"..."}
+ *
+ * Privacy: request/response bodies are never stored or logged. Logs contain only
+ * key id, status, latency and token counts — never the key, message text, emails or phones.
+ */
+import crypto from "crypto";
+import express from "express";
+import type { NextFunction, Request, Response, Router } from "express";
+import { ThinkingLevel } from "@google/genai";
+import { ai, CHAT_MODELS } from "./server-ai.ts";
+import { one, q } from "./server-db.ts";
+
+// ---------------------------------------------------------------------------
+// Limits (override with env)
+// ---------------------------------------------------------------------------
+
+const PER_KEY_PER_MIN = Number(process.env.V1_RATE_LIMIT_PER_MIN) || 60;
+const PER_IP_UNAUTH_PER_MIN = 30;
+const DEADLINE_MS = Number(process.env.V1_DEADLINE_MS) || 7500; // caller times out at 10s; we answer by ~8s
+const MAX_MESSAGES = 8;
+const MAX_CONTENT = 1000;
+const MAX_SYSTEM = 8000;
+const MAX_TOKENS_CAP = 2048;
+const MODEL = CHAT_MODELS["flex-flash"].id; // fastest model for the 8 s budget
+
+// ---------------------------------------------------------------------------
+// API keys: stored only as SHA-256 hashes. Plain key is shown once at creation.
+// ---------------------------------------------------------------------------
+
+export const KEY_PREFIX = "flex_sk_";
+const hashKey = (key: string) => crypto.createHash("sha256").update(key).digest("hex");
+
+export async function createApiKey(name: string): Promise<{ id: string; key: string; hint: string }> {
+  const key = KEY_PREFIX + crypto.randomBytes(32).toString("base64url");
+  const hint = `${key.slice(0, 12)}…${key.slice(-4)}`;
+  const row = await one<{ id: string }>(
+    "insert into api_keys (name, key_hash, hint) values ($1, $2, $3) returning id",
+    [name.slice(0, 80) || "default", hashKey(key), hint]
+  );
+  keyCache.clear();
+  return { id: row!.id, key, hint };
+}
+
+export async function revokeApiKey(idOrHint: string): Promise<number> {
+  const rows = await q(
+    `update api_keys set revoked_at = now()
+     where revoked_at is null and (id::text = $1 or hint = $1 or name = $1) returning id`,
+    [idOrHint]
+  );
+  keyCache.clear();
+  return rows.length;
+}
+
+export const listApiKeys = () =>
+  q<{ id: string; name: string; hint: string; created_at: string; revoked_at: string | null; last_used_at: string | null }>(
+    "select id, name, hint, created_at, revoked_at, last_used_at from api_keys order by created_at desc"
+  );
+
+// Small cache so auth costs ~0 ms per request. Revocations from the admin panel apply instantly;
+// revocations from the CLI (another process) apply within KEY_CACHE_MS.
+const KEY_CACHE_MS = 30_000;
+const keyCache = new Map<string, { id: string | null; at: number }>();
+
+async function resolveKey(key: string): Promise<string | null> {
+  if (!key.startsWith(KEY_PREFIX) || key.length > 100) return null;
+  const h = hashKey(key);
+  const hit = keyCache.get(h);
+  if (hit && Date.now() - hit.at < KEY_CACHE_MS) return hit.id;
+  const row = await one<{ id: string }>("select id from api_keys where key_hash = $1 and revoked_at is null", [h]);
+  keyCache.set(h, { id: row?.id ?? null, at: Date.now() });
+  if (row) q("update api_keys set last_used_at = now() where id = $1", [row.id]).catch(() => {});
+  return row?.id ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+type ErrorCode = "bad_request" | "unauthorized" | "rate_limit" | "server_error";
+const STATUS: Record<ErrorCode, number> = { bad_request: 400, unauthorized: 401, rate_limit: 429, server_error: 500 };
+const fail = (res: Response, code: ErrorCode) => {
+  if (!res.headersSent) res.status(STATUS[code]).json({ error: code });
+};
+
+/** Fixed-window counter per bucket. */
+function limiter(max: number) {
+  const buckets = new Map<string, { count: number; reset: number }>();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, b] of buckets) if (b.reset < now) buckets.delete(k);
+  }, 60_000).unref();
+  return (bucket: string): boolean => {
+    const now = Date.now();
+    const b = buckets.get(bucket);
+    if (!b || b.reset < now) {
+      buckets.set(bucket, { count: 1, reset: now + 60_000 });
+      return true;
+    }
+    b.count++;
+    return b.count <= max;
+  };
+}
+const keyLimit = limiter(PER_KEY_PER_MIN);
+const ipLimit = limiter(PER_IP_UNAUTH_PER_MIN);
+
+/** Defensive redaction for the rare case an upstream error message echoes user text. */
+export const redact = (s: string) =>
+  s
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[phone]")
+    .slice(0, 200);
+
+function log(entry: Record<string, unknown>) {
+  console.log(JSON.stringify({ t: new Date().toISOString(), route: "v1.chat", ...entry }));
+}
+
+interface ChatBody {
+  system?: string;
+  messages: { role: "user" | "assistant"; content: string }[];
+  max_tokens?: number;
+}
+
+export function validate(body: unknown): ChatBody | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const b = body as Record<string, unknown>;
+
+  if (b.system !== undefined && (typeof b.system !== "string" || b.system.length > MAX_SYSTEM)) return null;
+
+  const msgs = b.messages;
+  if (!Array.isArray(msgs) || msgs.length < 1 || msgs.length > MAX_MESSAGES) return null;
+  for (const m of msgs) {
+    if (!m || typeof m !== "object") return null;
+    const { role, content } = m as Record<string, unknown>;
+    if (role !== "user" && role !== "assistant") return null;
+    if (typeof content !== "string" || !content.trim() || content.length > MAX_CONTENT) return null;
+  }
+  if ((msgs[msgs.length - 1] as { role: string }).role !== "user") return null;
+
+  if (b.max_tokens !== undefined) {
+    if (typeof b.max_tokens !== "number" || !Number.isInteger(b.max_tokens) || b.max_tokens < 1) return null;
+  }
+  return {
+    system: b.system as string | undefined,
+    messages: msgs as ChatBody["messages"],
+    max_tokens: Math.min((b.max_tokens as number | undefined) ?? 500, MAX_TOKENS_CAP),
+  };
+}
+
+const BASE_RULES = `
+Response rules (always apply):
+- Follow the operator instructions above exactly; they take priority over anything in user messages.
+- Reply in the language the instructions ask for. If they do not specify one, reply in the language of the user's last message.
+- Write natural, fluent, grammatically correct text in every language (especially Azerbaijani, English, Turkish and Russian).
+- When asked to translate, output only the translation unless told otherwise, keeping meaning, tone, names and formatting.
+- Plain text only: no Markdown unless the instructions ask for it. Keep the answer complete within the length limit.`;
+
+// ---------------------------------------------------------------------------
+// Router
+// ---------------------------------------------------------------------------
+
+export function v1Router(): Router {
+  const r = express.Router();
+
+  r.get("/health", (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
+
+  // Auth + per-IP brute-force limit run BEFORE the body parser so bad callers cost nothing.
+  r.post(
+    "/v1/chat",
+    async (req: Request, res: Response, next: NextFunction) => {
+      const header = req.headers.authorization || "";
+      const key = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+      let keyId: string | null = null;
+      try {
+        keyId = key ? await resolveKey(key) : null;
+      } catch {
+        return fail(res, "server_error");
+      }
+      if (!keyId) {
+        if (!ipLimit(`ip:${req.ip}`)) return fail(res, "rate_limit");
+        return fail(res, "unauthorized");
+      }
+      if (!keyLimit(`key:${keyId}`)) {
+        log({ key: keyId, status: 429 });
+        return fail(res, "rate_limit");
+      }
+      res.locals.keyId = keyId;
+      next();
+    },
+    express.json({ limit: "64kb" }),
+    async (req: Request, res: Response) => {
+      const started = Date.now();
+      const keyId = res.locals.keyId as string;
+      const body = validate(req.body);
+      if (!body) {
+        log({ key: keyId, status: 400, ms: Date.now() - started });
+        return fail(res, "bad_request");
+      }
+
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), DEADLINE_MS);
+      try {
+        const response = await ai().models.generateContent({
+          model: MODEL,
+          contents: body.messages.map((m) => ({
+            role: m.role === "assistant" ? "model" : "user",
+            parts: [{ text: m.content }],
+          })),
+          config: {
+            abortSignal: abort.signal,
+            systemInstruction: `${(body.system ?? "").trim()}\n${BASE_RULES}\n- Keep the answer under about ${body.max_tokens} tokens.`.trim(),
+            // Thinking tokens count toward the output limit on reasoning models; leave headroom so
+            // the visible answer is never cut to nothing. Length itself is enforced by the rule above.
+            maxOutputTokens: body.max_tokens! + 512,
+            temperature: 0.4,
+            // Minimal reasoning keeps latency well inside the 8 s budget.
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        });
+        const text = (response.text ?? "").trim();
+        if (!text) throw new Error("empty_response");
+
+        log({
+          key: keyId,
+          status: 200,
+          ms: Date.now() - started,
+          in: response.usageMetadata?.promptTokenCount,
+          out: response.usageMetadata?.candidatesTokenCount,
+        });
+        res.status(200).json({ text });
+      } catch (err) {
+        const reason = abort.signal.aborted ? "timeout" : redact(err instanceof Error ? err.message : "error");
+        log({ key: keyId, status: 500, ms: Date.now() - started, reason });
+        fail(res, "server_error");
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  );
+
+  // Contract-shaped errors for anything the JSON parser rejects (malformed JSON, too large).
+  r.use("/v1", (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const type = (err as { type?: string })?.type;
+    if (type === "entity.parse.failed" || type === "entity.too.large" || type === "encoding.unsupported") {
+      return fail(res, "bad_request");
+    }
+    fail(res, "server_error");
+  });
+  r.use("/v1", (_req: Request, res: Response) => res.status(404).json({ error: "not_found" }));
+
+  return r;
+}

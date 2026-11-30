@@ -1,0 +1,166 @@
+# Flex AI — Server-to-Server API (v1)
+
+Built for calls from the viviinn.com Supabase Edge Function. JSON in, JSON out, no CORS.
+
+## Base URL
+
+```
+https://<YOUR-FLEX-DOMAIN>          e.g. https://api.flex-ai.az
+```
+
+You get the URL after deploying (section 4). HTTPS is terminated by the host (Cloud Run).
+
+## Endpoints
+
+| Method | Path       | Auth                         | Success                 |
+|--------|------------|------------------------------|-------------------------|
+| GET    | `/health`  | none                         | `200 {"ok": true}`      |
+| POST   | `/v1/chat` | `Authorization: Bearer <key>`| `200 {"text": "..."}`   |
+
+### Request: `POST /v1/chat`
+
+```json
+{
+  "system": "instructions text",
+  "messages": [
+    {"role": "user", "content": "..."},
+    {"role": "assistant", "content": "..."},
+    {"role": "user", "content": "..."}
+  ],
+  "max_tokens": 500
+}
+```
+
+The following requests are rejected with `400 {"error":"bad_request"}`:
+- `messages` is missing or has 0 or more than 8 items
+- a role other than `user`/`assistant` is used
+- a `content` is empty or longer than 1000 characters
+- the last message is not from `user`
+- `system` is not a string, or is longer than 8000 characters
+- `max_tokens` is not a positive integer (when it is sent)
+- the JSON is malformed, or the body is larger than 64 KB
+
+`max_tokens` defaults to 500 and is capped at 2048.
+
+### Errors (always `Content-Type: application/json`)
+
+| Status | Body                         | When |
+|--------|------------------------------|------|
+| 400    | `{"error":"bad_request"}`    | Validation failed (see above) |
+| 401    | `{"error":"unauthorized"}`   | Key is missing, wrong or revoked |
+| 429    | `{"error":"rate_limit"}`     | More than 60 requests/min for one key (`V1_RATE_LIMIT_PER_MIN`), or more than 30 failed-auth requests/min from one IP |
+| 500    | `{"error":"server_error"}`   | Model error, or no answer within 7.5 s. The caller should fall back to another AI |
+
+**Latency:** the server aborts the model call at 7.5 s (`V1_DEADLINE_MS`), so the caller always gets a response before its 10 s timeout. The endpoint uses the fast model with minimal reasoning.
+
+## Example
+
+Replace `FLEX_KEY` with your key:
+
+```bash
+curl -sS https://<YOUR-FLEX-DOMAIN>/v1/chat \
+  -H "Authorization: Bearer FLEX_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"system":"You are Vi, the travel assistant of viviinn.com. Answer briefly and politely.","messages":[{"role":"user","content":"Salam! Bakıda 2 günə nə görə bilərəm?"}],"max_tokens":300}'
+```
+
+```json
+{"text":"Salam! 2 gün üçün: 1-ci gün İçərişəhər, Qız qalası və Şirvanşahlar sarayı, axşam isə Bulvar. 2-ci gün Heydər Əliyev Mərkəzi, Alov qüllələri və Yanardağ. Xoş səyahət!"}
+```
+
+> The response above is illustrative; the answer text differs on every call. To get the exact response from your live server, run `npm run smoke` (section 5). It prints this curl together with the real response it received.
+
+### Supabase Edge Function (Deno)
+
+```ts
+const res = await fetch(`${Deno.env.get("FLEX_BASE_URL")}/v1/chat`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${Deno.env.get("FLEX_API_KEY")}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ system, messages, max_tokens: 500 }),
+  signal: AbortSignal.timeout(10_000),
+});
+if (!res.ok) return fallbackAI(); // 400/401/429/500
+const { text } = await res.json();
+```
+
+Store the key with `supabase secrets set FLEX_API_KEY=flex_sk_...`. Never put it in frontend code.
+
+## 1. API keys
+
+Keys look like `flex_sk_` followed by 43 random characters. Only a SHA-256 hash is stored, so the full key is shown **once**, at creation. Keys are never logged or returned again; the panel shows only a hint such as `flex_sk_AbCd…wXyZ`.
+
+**Admin panel (works from a phone):** open Flex → profile menu → Admin panel → *API açarları*.
+- **Create:** enter a name (e.g. `viviinn`), tap *Yeni açar yarat*, then copy the key.
+- **Revoke:** tap *Ləğv et*. The key stops working immediately.
+
+**Command line (on the server or locally with the same `DATABASE_URL`):**
+
+```bash
+npm run keys -- create viviinn        # prints the new key once
+npm run keys -- list                  # id, hint, name, status, last used
+npm run keys -- revoke <id|hint|name> # takes effect within 30 s
+```
+
+**To rotate a key without downtime:**
+1. Create a new key.
+2. Run `supabase secrets set FLEX_API_KEY=<new>`.
+3. Redeploy the Edge Function.
+4. Revoke the old key.
+
+## 2. Privacy
+
+- Messages are **not stored** by the server. `/v1/chat` writes nothing to the database except the key's `last_used_at`.
+- Logs contain one JSON line per request with these fields only: time, key id, status, latency and token counts. They never contain the key, message text, emails or phone numbers. Upstream error text is also redacted.
+- **Use a Gemini key from a Google Cloud project with billing enabled.** Under Google's terms, prompts and responses on the paid tier are not used to improve Google's products. On the free tier this protection does not apply.
+
+## 3. Language quality
+
+The caller's `system` text comes first and takes priority. Flex then adds fixed rules:
+- Reply in the language the instructions request; otherwise, reply in the language of the user's last message.
+- Write fluent text in every language, with extra emphasis on az/en/tr/ru.
+- When asked to translate, output only the translation.
+- Use plain text unless Markdown is requested.
+
+## 4. Deploy 24/7 (Google Cloud Run, recommended)
+
+Cloud Run provides HTTPS automatically. `--min-instances 1` keeps one server always running, so there are no cold starts (a cold start could exceed the 8 s budget).
+
+```bash
+# one-time setup
+gcloud auth login
+gcloud config set project <PROJECT_ID>
+
+# deploy (from the project folder; uses the Dockerfile)
+gcloud run deploy flex --source . --region europe-west1 \
+  --allow-unauthenticated --min-instances 1 --max-instances 5 \
+  --cpu 1 --memory 1Gi --no-cpu-throttling --timeout 600 \
+  --set-env-vars "NODE_ENV=production,APP_URL=https://<YOUR-FLEX-DOMAIN>,ADMIN_EMAILS=you@example.com" \
+  --set-env-vars "DATABASE_URL=...,GEMINI_API_KEY=...,AUTH_SESSION_SECRET=..."
+
+# fixed custom domain (then add the DNS records it prints)
+gcloud beta run domain-mappings create --service flex --domain <YOUR-FLEX-DOMAIN> --region europe-west1
+```
+
+`--allow-unauthenticated` only means Google does not block traffic in front of the server. `/v1/chat` is still protected by your `flex_sk_` keys.
+
+## 5. Run, restart, verify
+
+| Task | Command |
+|---|---|
+| Run locally | `npm install && npm run dev` |
+| Run in production | `npm run build && npm start` |
+| Restart on Cloud Run | `gcloud run services update flex --region europe-west1 --update-env-vars RESTART=$(date +%s)` |
+| View logs | `gcloud run services logs read flex --region europe-west1` |
+| Verify the contract | `BASE_URL=https://<YOUR-FLEX-DOMAIN> FLEX_KEY=flex_sk_... npm run smoke` |
+
+`npm run smoke` checks the following, then prints the example curl with the real response:
+- `/health`
+- 401 for a missing key and for a wrong key
+- 400 for each type of bad input
+- a 200 answer in under 8 s
+- the JSON content type
+- answers in English, Turkish and Russian
+- an Azerbaijani→English translation

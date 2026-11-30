@@ -1,0 +1,291 @@
+import crypto from "crypto";
+import express from "express";
+import type { Router } from "express";
+import { ai, IMAGE_MODEL, toUserError, VIDEO_MODEL } from "./server-ai.ts";
+import { requireUser } from "./server-auth.ts";
+import type { AuthedRequest } from "./server-auth.ts";
+import { config } from "./server-config.ts";
+import { one } from "./server-db.ts";
+import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE } from "./server-http.ts";
+import type { AttachmentPayload } from "./server-http.ts";
+import { getSettings } from "./server-settings.ts";
+import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia } from "./server-store.ts";
+
+const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
+const VIDEO_ASPECTS = new Set(["16:9", "9:16"]);
+const VIDEO_DURATIONS = new Set(["5s", "10s"]);
+const VIDEO_ENGINES = new Set(["cinema", "motion", "fast"]);
+
+// ---------------------------------------------------------------------------
+// Image generation
+// ---------------------------------------------------------------------------
+
+async function generatePrimaryImage(prompt: string, aspectRatio: string, attachment: AttachmentPayload | null) {
+  const parts: Array<{ text: string } | { inlineData: AttachmentPayload }> = [];
+  if (attachment) parts.push({ inlineData: attachment });
+  parts.push({ text: prompt });
+
+  const response = await ai().models.generateContent({
+    model: IMAGE_MODEL,
+    contents: { parts },
+    config: { imageConfig: { aspectRatio } },
+  });
+  let caption = "";
+  for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+    if (part.inlineData?.data) {
+      return { mimeType: part.inlineData.mimeType ?? "image/png", base64: part.inlineData.data, caption };
+    }
+    if (part.text) caption += part.text;
+  }
+  throw new Error(caption || "Şəkil yaradılmadı. Təsviri dəyişib yenidən cəhd edin.");
+}
+
+async function generateStudioImage(prompt: string, aspectRatio: string) {
+  const sizes: Record<string, string> = {
+    "1:1": "square_hd",
+    "16:9": "landscape_16_9",
+    "9:16": "portrait_16_9",
+    "4:3": "landscape_4_3",
+    "3:4": "portrait_4_3",
+  };
+  const res = await fetch("https://fal.run/fal-ai/flux/schnell", {
+    method: "POST",
+    headers: { Authorization: `Key ${config.falKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, image_size: sizes[aspectRatio] ?? "square_hd", num_images: 1 }),
+  });
+  if (!res.ok) throw new Error(`Studio engine ${res.status}`);
+  const data = (await res.json()) as { images?: Array<{ url?: string }> };
+  const url = data.images?.[0]?.url;
+  if (!url) throw new Error("Studio engine şəkil qaytarmadı.");
+  // Re-host so links never expire.
+  const img = await fetch(url);
+  const mimeType = img.headers.get("content-type") || "image/jpeg";
+  const base64 = Buffer.from(await img.arrayBuffer()).toString("base64");
+  return { mimeType, base64, caption: "" };
+}
+
+// ---------------------------------------------------------------------------
+// Video jobs (async: request returns immediately, client polls)
+// ---------------------------------------------------------------------------
+
+interface VideoJob {
+  id: string;
+  userId: string;
+  status: "running" | "done" | "failed";
+  mediaUrl?: string;
+  messageId?: string;
+  error?: string;
+  createdAt: number;
+}
+const jobs = new Map<string, VideoJob>();
+setInterval(() => {
+  const cutoff = Date.now() - 60 * 60_000;
+  for (const [id, j] of jobs) if (j.createdAt < cutoff) jobs.delete(id);
+}, 5 * 60_000).unref();
+
+async function pollFal(queueUrl: string, payload: object): Promise<string> {
+  const headers = { Authorization: `Key ${config.falKey}`, "Content-Type": "application/json" };
+  const submit = await fetch(queueUrl, { method: "POST", headers, body: JSON.stringify(payload) });
+  if (!submit.ok) throw new Error(`Motion engine ${submit.status}`);
+  const s = (await submit.json()) as { status_url?: string; response_url?: string; video?: { url?: string } };
+  if (s.video?.url) return s.video.url;
+  const isFal = (u?: string) => !!u && /^https:\/\/([a-z0-9-]+\.)*fal\.(run|ai)\//i.test(u);
+  if (!isFal(s.status_url) || !isFal(s.response_url)) throw new Error("Unexpected queue response.");
+
+  const deadline = Date.now() + 6 * 60_000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 4000));
+    const st = await fetch(s.status_url!, { headers });
+    if (!st.ok) continue;
+    const { status } = (await st.json()) as { status?: string };
+    if (status === "COMPLETED") {
+      const out = (await (await fetch(s.response_url!, { headers })).json()) as { video?: { url?: string } };
+      if (out.video?.url) return out.video.url;
+      break;
+    }
+    if (status === "FAILED") break;
+  }
+  throw new Error("Video yaradılmadı.");
+}
+
+async function runVideo(opts: {
+  engine: string;
+  prompt: string;
+  aspectRatio: string;
+  duration: string;
+  audio: boolean;
+  attachment: AttachmentPayload | null;
+  userId: string;
+}): Promise<string> {
+  if (opts.engine === "motion" && config.falKey) {
+    const base = "https://queue.fal.run/fal-ai/bytedance/seedance/v1/lite";
+    const url = await pollFal(`${base}/${opts.attachment ? "image-to-video" : "text-to-video"}`, {
+      prompt: opts.prompt,
+      aspect_ratio: opts.aspectRatio,
+      duration: opts.duration === "5s" ? "5" : "10",
+      ...(opts.attachment ? { image_url: `data:${opts.attachment.mimeType};base64,${opts.attachment.data}` } : {}),
+    });
+    const vid = await fetch(url);
+    return saveMedia(opts.userId, "video/mp4", Buffer.from(await vid.arrayBuffer()).toString("base64"));
+  }
+
+  const prompt = opts.audio ? `${opts.prompt} (Include synchronized natural ambient sound.)` : opts.prompt;
+  const input = opts.attachment
+    ? [
+        { type: "image" as const, mime_type: opts.attachment.mimeType, data: opts.attachment.data },
+        { type: "text" as const, text: prompt },
+      ]
+    : prompt;
+
+  const interaction = await ai().interactions.create(
+    {
+      model: VIDEO_MODEL,
+      input,
+      background: false,
+      store: false,
+      stream: false,
+      response_format: {
+        type: "video",
+        aspect_ratio: opts.aspectRatio as "16:9" | "9:16",
+        duration: opts.duration,
+        resolution: opts.engine === "fast" ? "720p" : "1080p",
+      },
+    },
+    { timeout: 6 * 60_000 }
+  );
+  const v = interaction.output_video;
+  if (v?.data) return saveMedia(opts.userId, v.mime_type || "video/mp4", v.data);
+  if (v?.uri) {
+    const vid = await fetch(v.uri);
+    return saveMedia(opts.userId, v.mime_type || "video/mp4", Buffer.from(await vid.arrayBuffer()).toString("base64"));
+  }
+  throw new Error("Video yaradılmadı. Təsviri dəyişib yenidən cəhd edin.");
+}
+
+// ---------------------------------------------------------------------------
+// Routes
+// ---------------------------------------------------------------------------
+
+export function mediaRouter(): Router {
+  const r = express.Router();
+
+  // Public by unguessable id so <img>/<video> tags work without headers.
+  r.get(
+    "/media/:id",
+    ah(async (req, res) => {
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(404, "Tapılmadı.");
+      const row = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1", [
+        req.params.id,
+      ]);
+      if (!row) throw new HttpError(404, "Tapılmadı.");
+      res.setHeader("Content-Type", row.mime_type);
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.send(row.data);
+    })
+  );
+
+  const mediaLimiter = rateLimit({ windowMs: 60_000, max: 10, key: (req) => `media:${(req as AuthedRequest).user?.id}` });
+
+  r.post(
+    "/image",
+    requireUser,
+    mediaLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      const user = req.user!;
+      const s = getSettings();
+      const prompt = String(req.body?.prompt ?? "").trim().slice(0, 4000);
+      if (!prompt) throw new HttpError(400, "Şəkil üçün təsvir yazın.");
+      const aspectRatio = IMAGE_ASPECTS.has(req.body?.aspectRatio) ? req.body.aspectRatio : "1:1";
+      const studio = req.body?.engine === "studio";
+      if (studio && (!s.engines.imageStudio || !config.falKey)) throw new HttpError(403, "Studio mühərriki hazırda söndürülüb.");
+      if (!studio && !s.engines.imagePrimary) throw new HttpError(403, "Şəkil yaratma hazırda söndürülüb.");
+      const attachment = isValidAttachment(req.body?.attachment) ? req.body.attachment : null;
+
+      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
+      const cost = s.pricing.imageCreditCost;
+      const credits = await chargeCredits(user.id, cost, "image");
+
+      try {
+        const img = studio ? await generateStudioImage(prompt, aspectRatio) : await generatePrimaryImage(prompt, aspectRatio, attachment);
+        const mediaUrl = await saveMedia(user.id, img.mimeType, img.base64);
+        await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "image", aspectRatio } });
+        const msg = await addMessage(conv.id, {
+          role: "assistant",
+          kind: "image",
+          content: img.caption.trim(),
+          mediaUrl,
+          meta: { aspectRatio },
+        });
+        res.json({ conversationId: conv.id, title: conv.title, message: msg, credits });
+      } catch (err) {
+        await refundCredits(user.id, cost, "image");
+        const e = toUserError(err);
+        throw new HttpError(e.status, err instanceof Error && !e.code ? err.message : e.message, e.code);
+      }
+    })
+  );
+
+  r.post(
+    "/video",
+    requireUser,
+    mediaLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      const user = req.user!;
+      const s = getSettings();
+      const prompt = String(req.body?.prompt ?? "").trim().slice(0, 4000);
+      if (!prompt) throw new HttpError(400, "Video üçün təsvir yazın.");
+      const engine = VIDEO_ENGINES.has(req.body?.engine) ? req.body.engine : "cinema";
+      const enabled = { cinema: s.engines.videoCinema, motion: s.engines.videoMotion, fast: s.engines.videoFast }[
+        engine as "cinema"
+      ];
+      if (!enabled) throw new HttpError(403, "Bu video mühərriki hazırda söndürülüb.");
+
+      const running = [...jobs.values()].filter((j) => j.userId === user.id && j.status === "running").length;
+      if (running >= 2) throw new HttpError(429, "Eyni anda ən çox 2 video hazırlana bilər.");
+
+      const opts = {
+        engine,
+        prompt,
+        aspectRatio: VIDEO_ASPECTS.has(req.body?.aspectRatio) ? req.body.aspectRatio : "16:9",
+        duration: VIDEO_DURATIONS.has(req.body?.duration) ? req.body.duration : "5s",
+        audio: Boolean(req.body?.audio),
+        attachment: isValidAttachment(req.body?.attachment) ? req.body.attachment : null,
+        userId: user.id,
+      };
+
+      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
+      const cost = s.pricing.videoCreditCost;
+      const credits = await chargeCredits(user.id, cost, "video");
+      await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "video", engine } });
+
+      const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
+      jobs.set(job.id, job);
+
+      runVideo(opts)
+        .then(async (mediaUrl) => {
+          const msg = await addMessage(conv.id, { role: "assistant", kind: "video", content: "", mediaUrl, meta: { engine } });
+          Object.assign(job, { status: "done", mediaUrl, messageId: msg.id });
+        })
+        .catch(async (err) => {
+          await refundCredits(user.id, cost, "video").catch(() => {});
+          job.status = "failed";
+          job.error = toUserError(err).message;
+        });
+
+      res.status(202).json({ jobId: job.id, conversationId: conv.id, title: conv.title, credits });
+    })
+  );
+
+  r.get(
+    "/video/:jobId",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const job = jobs.get(req.params.jobId);
+      if (!job || job.userId !== req.user!.id) throw new HttpError(404, "İş tapılmadı.");
+      res.json({ status: job.status, mediaUrl: job.mediaUrl, messageId: job.messageId, error: job.error });
+    })
+  );
+
+  return r;
+}

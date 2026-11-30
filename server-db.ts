@@ -1,0 +1,99 @@
+import pg from "pg";
+import { config } from "./server-config.ts";
+
+const isLocal = /localhost|127\.0\.0\.1/.test(config.databaseUrl);
+
+export const pool = new pg.Pool({
+  connectionString: config.databaseUrl,
+  ssl: isLocal ? false : { rejectUnauthorized: false },
+  max: 10,
+});
+
+export async function q<T = Record<string, unknown>>(
+  text: string,
+  params: unknown[] = []
+): Promise<T[]> {
+  const result = await pool.query(text, params);
+  return result.rows as T[];
+}
+
+export async function one<T = Record<string, unknown>>(
+  text: string,
+  params: unknown[] = []
+): Promise<T | null> {
+  const rows = await q<T>(text, params);
+  return rows[0] ?? null;
+}
+
+const SCHEMA = /* sql */ `
+create table if not exists users (
+  id            uuid primary key default gen_random_uuid(),
+  email         text unique not null,
+  name          text not null,
+  password_hash text,
+  google_sub    text,
+  avatar_url    text,
+  credits       integer not null default 0 check (credits >= 0),
+  banned        boolean not null default false,
+  created_at    timestamptz not null default now()
+);
+
+create table if not exists conversations (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references users(id) on delete cascade,
+  title      text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists conversations_user_idx on conversations (user_id, updated_at desc);
+
+create table if not exists messages (
+  id              uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references conversations(id) on delete cascade,
+  role            text not null check (role in ('user', 'assistant')),
+  kind            text not null default 'text' check (kind in ('text', 'image', 'video')),
+  content         text not null default '',
+  media_url       text,
+  meta            jsonb not null default '{}'::jsonb,
+  created_at      timestamptz not null default now()
+);
+create index if not exists messages_conv_idx on messages (conversation_id, created_at);
+
+-- Generated media and uploads. v1 keeps bytes in Postgres; move to object storage at scale.
+create table if not exists media (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid references users(id) on delete cascade,
+  mime_type  text not null,
+  data       bytea not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists usage_events (
+  id         bigserial primary key,
+  user_id    uuid references users(id) on delete set null,
+  kind       text not null,
+  credits    integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists usage_kind_idx on usage_events (kind, created_at);
+
+-- Server-to-server API keys (only SHA-256 hashes are stored).
+create table if not exists api_keys (
+  id           uuid primary key default gen_random_uuid(),
+  name         text not null,
+  key_hash     text unique not null,
+  hint         text not null,
+  created_at   timestamptz not null default now(),
+  last_used_at timestamptz,
+  revoked_at   timestamptz
+);
+
+create table if not exists settings (
+  key   text primary key,
+  value jsonb not null
+);
+`;
+
+export async function migrate(): Promise<void> {
+  await pool.query(SCHEMA);
+}
