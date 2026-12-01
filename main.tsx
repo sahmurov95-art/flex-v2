@@ -12,9 +12,12 @@ if (standalone) {
   document.documentElement.classList.add("standalone");
   const vv = window.visualViewport;
   const sync = () => {
-    const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    // iOS standalone reports innerHeight ~status-bar taller than the visual viewport even with no keyboard;
+    // only a gap bigger than that is the keyboard.
+    const gap = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    const kb = gap > 150 ? gap : 0;
     document.documentElement.style.setProperty("--kb", `${kb}px`);
-    document.documentElement.classList.toggle("kb-open", kb > 80);
+    document.documentElement.classList.toggle("kb-open", kb > 0);
     if (window.scrollY) window.scrollTo(0, 0);
   };
   vv?.addEventListener("resize", sync);
