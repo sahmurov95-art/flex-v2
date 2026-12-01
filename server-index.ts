@@ -16,6 +16,7 @@ import { HttpError } from "./server-http.ts";
 import { v1Router } from "./server-v1.ts";
 import { recordError } from "./server-system.ts";
 import { connectorsRouter } from "./server-connectors.ts";
+import { billingRouter, billingWebhookRouter } from "./server-billing.ts";
 import { Marked } from "marked";
 import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
 
@@ -56,6 +57,7 @@ async function main() {
   // Public server-to-server API (/health, /v1/chat) — own parser, limits and error format.
   app.use(v1Router());
 
+  app.use(billingWebhookRouter()); // raw body for the signature check — must come before the JSON parser
   app.use("/api", express.json({ limit: "12mb" }));
 
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
@@ -75,6 +77,7 @@ async function main() {
   app.use("/api/auth", authRouter());
   app.use("/api/admin", adminRouter());
   app.use("/api/connectors", connectorsRouter());
+  app.use("/api/billing", billingRouter());
   app.use("/api", mediaRouter());
   app.use("/api", chatRouter());
   app.use("/api", (_req, res) => res.status(404).json({ error: "Tapılmadı." }));

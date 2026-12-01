@@ -1,0 +1,192 @@
+import { useEffect, useState } from "react";
+import { api } from "./lib-api";
+import { useApp } from "./state";
+import { IconCheck, IconZap } from "./ui-Icons";
+
+export interface PublicPlan {
+  id: "free" | "plus" | "pro";
+  name: string;
+  tagline: string;
+  priceMonthUsd: number;
+  priceYearUsd: number;
+  priceMonthAzn: number;
+  priceYearAzn: number;
+  monthlyCredits: number;
+  dailyMessages: number;
+  proModel: boolean;
+  voiceMinutes: number;
+  features: string[];
+  purchasable: boolean;
+  year: boolean;
+}
+export interface PublicPack {
+  id: string;
+  credits: number;
+  priceUsd: number;
+  priceAzn: number;
+  purchasable: boolean;
+}
+interface Catalogue {
+  providers: { card: boolean; local: boolean };
+  plans: PublicPlan[];
+  packs: PublicPack[];
+}
+
+const money = (usd: number, azn: number) => (usd === 0 ? "0" : `$${usd % 1 ? usd.toFixed(2) : usd} · ${azn} ₼`);
+
+/** Settings → Abunəlik: current plan, plan cards (monthly / yearly), credit packs, price per action. */
+export function PlansSection() {
+  const { t, user, config, toast, setUser } = useApp();
+  const [cat, setCat] = useState<Catalogue | null>(null);
+  const [yearly, setYearly] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<Catalogue>("/billing/plans").then(setCat).catch((e) => toast((e as Error).message));
+    if (/[?&]paid=1/.test(location.hash)) {
+      toast("Ödəniş qəbul edildi — planınız bir neçə saniyəyə aktivləşir");
+      history.replaceState(null, "", "#/settings/credits");
+      // Webhook may arrive a moment later: refresh the profile twice.
+      const refresh = () => api<{ user: typeof user }>("/auth/me").then((r) => r.user && setUser(r.user)).catch(() => {});
+      setTimeout(refresh, 3000);
+      setTimeout(refresh, 10000);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const buy = async (kind: "plan" | "pack", id: string) => {
+    setBusy(id);
+    try {
+      const r = await api<{ url: string }>("/billing/checkout", { method: "POST", body: { kind, id, period: yearly ? "year" : "month" } });
+      location.href = r.url;
+    } catch (e) {
+      toast((e as Error).message);
+      setBusy(null);
+    }
+  };
+
+  const current = cat?.plans.find((p) => p.id === (user?.plan ?? "free"));
+  const p = config?.pricing;
+  const until = user?.planUntil && user.plan !== "free" ? new Date(user.planUntil).toLocaleDateString() : null;
+
+  return (
+    <div className="plans">
+      <div className="credit-hero">
+        <div className="faint" style={{ fontSize: 13 }}>{t("stBalance")}</div>
+        <div className="credit-amount">
+          <IconZap size={26} /> {user?.credits ?? 0}
+        </div>
+        <div className="faint" style={{ fontSize: 13 }}>
+          Plan: <strong style={{ color: "var(--text)" }}>{current?.name ?? "Pulsuz"}</strong>
+          {until ? ` · ${until} tarixinədək` : ""}
+          {current ? ` · hər ay ${current.monthlyCredits} kredit` : ""}
+        </div>
+        {user?.planPortal && (
+          <a className="btn btn-secondary" href={user.planPortal} target="_blank" rel="noreferrer" style={{ marginTop: 10 }}>
+            Abunəliyi idarə et (kart, ləğv)
+          </a>
+        )}
+      </div>
+
+      {!cat ? (
+        <div className="spinner" style={{ margin: 24 }} />
+      ) : (
+        <>
+          <div className="plan-toggle segmented">
+            <button className={!yearly ? "on" : ""} onClick={() => setYearly(false)}>Aylıq</button>
+            <button className={yearly ? "on" : ""} onClick={() => setYearly(true)}>
+              İllik <span className="save">2 ay pulsuz</span>
+            </button>
+          </div>
+
+          <div className="plan-grid">
+            {cat.plans.map((pl) => {
+              const isCurrent = pl.id === (user?.plan ?? "free");
+              const usd = yearly ? pl.priceYearUsd : pl.priceMonthUsd;
+              const azn = yearly ? pl.priceYearAzn : pl.priceMonthAzn;
+              const canBuy = cat.providers.card && pl.purchasable && (!yearly || pl.year);
+              return (
+                <div key={pl.id} className={`plan-card${pl.id === "plus" ? " featured" : ""}${isCurrent ? " current" : ""}`}>
+                  {pl.id === "plus" && <span className="plan-badge">Ən populyar</span>}
+                  <div className="plan-name">{pl.name}</div>
+                  <div className="faint plan-tag">{pl.tagline}</div>
+                  <div className="plan-price">
+                    {pl.id === "free" ? "$0" : money(usd, azn)}
+                    {pl.id !== "free" && <span className="faint">/{yearly ? "il" : "ay"}</span>}
+                  </div>
+                  <ul>
+                    {pl.features.map((f) => (
+                      <li key={f}>
+                        <IconCheck size={14} /> {f}
+                      </li>
+                    ))}
+                  </ul>
+                  {isCurrent ? (
+                    <button className="btn btn-secondary" disabled>Hazırkı plan</button>
+                  ) : pl.id === "free" ? (
+                    <span />
+                  ) : (
+                    <button className="btn btn-primary" disabled={!canBuy || !!busy} onClick={() => buy("plan", pl.id)}>
+                      {busy === pl.id ? <span className="spinner xs" /> : canBuy ? `${pl.name}-a keç` : "Tezliklə"}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {cat.packs.length > 0 && (
+            <>
+              <div className="settings-label" style={{ marginTop: 26 }}>Əlavə kredit paketləri</div>
+              <div className="pack-grid">
+                {cat.packs.map((pk) => (
+                  <button
+                    key={pk.id}
+                    className="pack"
+                    disabled={!cat.providers.card || !pk.purchasable || !!busy}
+                    onClick={() => buy("pack", pk.id)}
+                  >
+                    <span className="pack-credits">
+                      <IconZap size={16} /> {pk.credits}
+                    </span>
+                    <span className="faint">{cat.providers.card && pk.purchasable ? money(pk.priceUsd, pk.priceAzn) : "Tezliklə"}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }}>
+            Kartla ödəniş: Visa, Mastercard, Apple Pay, Google Pay. Abunəliyi istənilən vaxt ləğv edə bilərsiniz — ödənilmiş müddətin sonunadək
+            istifadə davam edir. Qiymətlərə vergi daxil ola bilər.
+          </p>
+        </>
+      )}
+
+      <div className="settings-label" style={{ marginTop: 22 }}>{t("stPricing")}</div>
+      <div className="settings-card">
+        <div className="cost-row">
+          <span className="cost-name">{t("stChatFree")}</span>
+          <span />
+          <span className="cost-val">0</span>
+        </div>
+        <div className="cost-row">
+          <span className="cost-name">{t("stPerImage")}</span>
+          <span />
+          <span className="cost-val">{p?.imageCreditCost ?? "—"}</span>
+        </div>
+        <div className="cost-row">
+          <span className="cost-name">{t("stPerVideo")}</span>
+          <span />
+          <span className="cost-val">{p?.videoCreditCost ?? "—"}</span>
+        </div>
+        {p?.runwayVideoCreditCost !== undefined && (
+          <div className="cost-row">
+            <span className="cost-name">Video (Runway)</span>
+            <span />
+            <span className="cost-val">{p.runwayVideoCreditCost}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -7,6 +7,10 @@ export interface User {
   avatarUrl: string | null;
   credits: number;
   isAdmin: boolean;
+  plan: string;
+  planUntil: string | null;
+  planPeriod: string | null;
+  planPortal: string | null;
 }
 
 export interface Conversation {

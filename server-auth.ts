@@ -5,6 +5,7 @@ import { config, isAdminEmail } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { getSettings } from "./server-settings.ts";
 import { ah, HttpError, rateLimit } from "./server-http.ts";
+import { refillCredits } from "./server-billing.ts";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -20,6 +21,11 @@ export interface UserRow {
   credits: number;
   banned: boolean;
   created_at: string;
+  plan?: string | null;
+  plan_until?: string | null;
+  plan_period?: string | null;
+  plan_portal?: string | null;
+  credits_refill_at?: string | null;
 }
 
 export interface PublicUser {
@@ -29,6 +35,10 @@ export interface PublicUser {
   avatarUrl: string | null;
   credits: number;
   isAdmin: boolean;
+  plan: string;
+  planUntil: string | null;
+  planPeriod: string | null;
+  planPortal: string | null;
 }
 
 export interface AuthedRequest extends Request {
@@ -42,6 +52,12 @@ export const toPublicUser = (u: UserRow): PublicUser => ({
   avatarUrl: u.avatar_url,
   credits: u.credits,
   isAdmin: isAdminEmail(u.email),
+  plan: isAdminEmail(u.email)
+    ? "pro"
+    : u.plan && u.plan !== "free" && u.plan_until && new Date(u.plan_until).getTime() > Date.now() ? u.plan : "free",
+  planUntil: u.plan_until ?? null,
+  planPeriod: u.plan_period ?? null,
+  planPortal: u.plan_portal ?? null,
 });
 
 // ---------------------------------------------------------------------------
@@ -187,7 +203,7 @@ export function authRouter(): Router {
     "/me",
     requireUser,
     ah(async (req: AuthedRequest, res) => {
-      res.json({ user: toPublicUser(req.user!) });
+      res.json({ user: toPublicUser(await refillCredits(req.user!)) });
     })
   );
 

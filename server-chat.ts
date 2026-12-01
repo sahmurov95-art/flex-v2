@@ -11,6 +11,7 @@ import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } f
 import type { MessageRow } from "./server-store.ts";
 import { connectorHint, connectorTools } from "./server-connectors.ts";
 import { addTokens, recordAiUsage } from "./server-costs.ts";
+import { assertDailyMessages, planOf } from "./server-billing.ts";
 import type { Proposal } from "./server-connectors.ts";
 import { recordError } from "./server-system.ts";
 
@@ -141,7 +142,11 @@ export function chatRouter(): Router {
       if (!content.trim() && !attachment) throw new HttpError(400, "Mesaj boşdur.");
 
       const code = Boolean(body.code);
-      const modelKey: ChatModelKey = code ? "flex-pro" : body.model === "flex-pro" ? "flex-pro" : "flex-flash";
+      await assertDailyMessages(user);
+      const plan = await planOf(user);
+      const wantsPro = code || body.model === "flex-pro";
+      // Flex Pro is a paid feature: free users quietly get Flex Flash.
+      const modelKey: ChatModelKey = wantsPro && plan.proModel ? "flex-pro" : "flex-flash";
       const model = CHAT_MODELS[modelKey];
       const think = Boolean(body.think);
       const research = Boolean(body.research);

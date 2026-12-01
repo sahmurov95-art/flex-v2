@@ -8,6 +8,7 @@ import { getSettings } from "./server-settings.ts";
 import { logUsage } from "./server-store.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { readVoiceToken, voicePrompt } from "./server-v1.ts";
+import { voiceMinutesLeft } from "./server-billing.ts";
 import { liveStatus, recordError } from "./server-system.ts";
 
 const MAX_SESSION_MS = 15 * 60_000;
@@ -173,6 +174,10 @@ export function attachLive(server: http.Server): void {
         }
         if (!getSettings().engines.voice) {
           send({ type: "error", error: "Səsli rejim hazırda söndürülüb." });
+          return shutdown();
+        }
+        if ((await voiceMinutesLeft(user)) <= 0) {
+          send({ type: "error", error: "Bu ayın səsli söhbət limiti doldu. Planı yüksəldin: Ayarlar → Abunəlik." });
           return shutdown();
         }
         if ((activeByUser.get(user.id) ?? 0) >= 1) {

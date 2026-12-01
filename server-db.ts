@@ -94,6 +94,28 @@ alter table api_keys add column if not exists profile jsonb not null default '{}
 -- Pinned chats float to the top of the sidebar.
 alter table conversations add column if not exists pinned boolean not null default false;
 
+-- Subscriptions
+alter table users add column if not exists plan text not null default 'free';
+alter table users add column if not exists plan_until timestamptz;
+alter table users add column if not exists plan_period text;
+alter table users add column if not exists plan_provider text;
+alter table users add column if not exists plan_sub_id text;
+alter table users add column if not exists plan_portal text;
+alter table users add column if not exists credits_refill_at timestamptz default now();
+
+create table if not exists payments (
+  id            bigserial primary key,
+  user_id       uuid references users(id) on delete set null,
+  provider      text not null,
+  provider_ref  text not null,
+  kind          text not null,
+  item          text not null default '',
+  amount_cents  integer not null default 0,
+  currency      text not null default 'USD',
+  created_at    timestamptz not null default now(),
+  unique (provider, provider_ref)
+);
+
 -- Paid AI calls for the admin cost view (amounts only, never content).
 create table if not exists ai_usage (
   id            bigserial primary key,

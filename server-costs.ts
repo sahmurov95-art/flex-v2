@@ -8,6 +8,7 @@
  */
 import { config } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
+import { revenueThisMonth } from "./server-billing.ts";
 
 export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice";
 
@@ -299,7 +300,7 @@ export async function costReport() {
     balances: { runwayCredits: await runwayBalance() },
     ...(await paymentAlerts()),
     creditsSpentByUsers: credits?.spent ?? 0,
-    revenueMonth: 0, // no paid credits yet
+    revenueMonth: await revenueThisMonth(),
     settings,
   };
 }

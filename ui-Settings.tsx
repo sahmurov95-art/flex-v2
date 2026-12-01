@@ -11,6 +11,8 @@ import { FlexMark } from "./ui-Logo";
 import { LegalSection } from "./ui-Legal";
 import { ConnectorsSection } from "./ui-Connectors";
 import { CostsSection } from "./ui-Costs";
+import { PlansSection } from "./ui-Plans";
+import { AdminPlans } from "./ui-AdminPlans";
 import {
   IconArrowLeft,
   IconCard,
@@ -43,7 +45,8 @@ export type SettingsSection =
   | "about"
   | "admin"
   | "system"
-  | "costs";
+  | "costs"
+  | "plans";
 
 const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin?: boolean }[] = [
   { id: "profile", label: "stProfile", icon: IconUser },
@@ -58,6 +61,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "admin", label: "stAdmin", icon: IconZap, admin: true },
   { id: "system", label: "stSystem", icon: IconServer, admin: true },
   { id: "costs", label: "stCosts", icon: IconWallet, admin: true },
+  { id: "plans", label: "stPlansAdmin", icon: IconZap, admin: true },
 ];
 
 export const isSettingsSection = (s: string): s is SettingsSection => SECTIONS.some((x) => x.id === s);
@@ -115,7 +119,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
 
   return (
     <div className="settings scroll">
-      <div className={`settings-inner${active === "admin" || active === "system" || active === "costs" ? " wide" : ""}`}>
+      <div className={`settings-inner${active === "admin" || active === "system" || active === "costs" || active === "plans" || active === "credits" ? " wide" : ""}`}>
         {!mobile && <h1 className="settings-title">{t("settings")}</h1>}
         <div className="settings-grid">
           {!mobile && nav}
@@ -130,7 +134,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "appearance" && <AppearanceSection />}
             {active === "personalization" && <PersonalizationSection />}
             {active === "account" && <AccountSection onLogout={onLogout} />}
-            {active === "credits" && <CreditsSection />}
+            {active === "credits" && <PlansSection />}
             {active === "connectors" && <ConnectorsSection />}
             {active === "privacy" && <PrivacySection onNavigate={onNavigate} />}
             {active === "legal" && <LegalSection />}
@@ -138,6 +142,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "admin" && user?.isAdmin && <AdminPanel embedded />}
             {active === "system" && user?.isAdmin && <SystemStatus />}
             {active === "costs" && user?.isAdmin && <CostsSection />}
+            {active === "plans" && user?.isAdmin && <AdminPlans />}
           </section>
         </div>
       </div>
@@ -327,36 +332,6 @@ function AccountSection({ onLogout }: { onLogout: () => void }) {
         </button>
       </Row>
     </div>
-  );
-}
-
-function CreditsSection() {
-  const { t, user, config } = useApp();
-  const p = config?.pricing;
-  return (
-    <>
-      <div className="credit-hero">
-        <div className="faint" style={{ fontSize: 13 }}>{t("stBalance")}</div>
-        <div className="credit-amount">
-          <IconZap size={26} /> {user?.credits ?? 0}
-        </div>
-        <button className="btn btn-primary" disabled title={t("stSoon")}>
-          {t("stBuy")} · {t("stSoon")}
-        </button>
-      </div>
-      <div className="settings-label" style={{ marginTop: 22 }}>{t("stPricing")}</div>
-      <div className="settings-card">
-        <Row label={t("stChatFree")}>
-          <span className="muted">0</span>
-        </Row>
-        <Row label={t("stPerImage")}>
-          <span className="muted">{p?.imageCreditCost ?? "—"} {t("credits")}</span>
-        </Row>
-        <Row label={t("stPerVideo")}>
-          <span className="muted">{p?.videoCreditCost ?? "—"} {t("credits")}</span>
-        </Row>
-      </div>
-    </>
   );
 }
 

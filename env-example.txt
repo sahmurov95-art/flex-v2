@@ -32,3 +32,9 @@ GITHUB_CLIENT_SECRET=
 FAL_KEY=
 
 PORT=3000
+
+# Card payments (Settings → Plans & sales). Lemon Squeezy: Settings → API, Stores, Webhooks.
+# Webhook URL: https://<your-domain>/api/billing/webhook/lemonsqueezy  (events: order_created, subscription_*)
+LEMONSQUEEZY_API_KEY=
+LEMONSQUEEZY_STORE_ID=
+LEMONSQUEEZY_WEBHOOK_SECRET=

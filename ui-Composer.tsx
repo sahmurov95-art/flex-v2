@@ -55,7 +55,7 @@ interface Props {
 const isTouch = () => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
 export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onVoice, autoFocus, prefill }: Props) {
-  const { t, config, toast } = useApp();
+  const { t, config, toast, user } = useApp();
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -306,6 +306,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                     >
                       <span>
                         {label}
+                        {key === "flex-pro" && user && !user.isAdmin && user.plan === "free" && <span className="plan-pill">{t("plusBadge")}</span>}
                         <span className="desc">{desc}</span>
                       </span>
                       {opts.model === key && <IconCheck size={16} className="check" />}
