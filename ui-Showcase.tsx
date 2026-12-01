@@ -71,6 +71,7 @@ export function FeatureToggle({ messageId }: { messageId: string }) {
 }
 
 function Card({ item, onUse, compact }: { item: ShowcaseItem; onUse?: (item: ShowcaseItem) => void; compact?: boolean }) {
+  const { lang } = useApp();
   return (
     <figure className={`sc-card ${item.kind}`}>
       <div className="sc-media">
@@ -79,7 +80,7 @@ function Card({ item, onUse, compact }: { item: ShowcaseItem; onUse?: (item: Sho
         ) : (
           <img src={item.media_url} alt={item.prompt} loading="lazy" />
         )}
-        <span className="sc-tag">{item.kind === "video" ? "Video" : "Şəkil"}</span>
+        <span className="sc-tag">{item.kind === "video" ? "Video" : lang === "az" ? "Şəkil" : lang === "tr" ? "Görsel" : "Image"}</span>
       </div>
       {!compact && <figcaption className="sc-prompt">{item.prompt}</figcaption>}
       {onUse && (
