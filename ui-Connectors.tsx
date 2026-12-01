@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
-import { IconBranch, IconCheck } from "./ui-Icons";
+import { IconBranch, IconCheck, IconLock } from "./ui-Icons";
 
 interface ConnectorState {
   id: "github";
   available: boolean;
+  locked?: boolean;
   connected: boolean;
   account: string | null;
   connectedAt: string | null;
@@ -76,6 +77,11 @@ export function ConnectorsSection() {
           </div>
           <div className="settings-row-hint">
             {gh?.connected ? `@${gh.account} · ${t("cnGithubConnectedHint")}` : t("cnGithubHint")}
+            {gh?.locked && !gh.connected && (
+              <span className="cn-locked">
+                <IconLock size={12} /> {t("cnLocked")}
+              </span>
+            )}
           </div>
         </div>
         <div className="connector-action">
@@ -83,6 +89,10 @@ export function ConnectorsSection() {
             <span className="spinner" />
           ) : !gh?.available ? (
             <span className="faint" style={{ fontSize: 13 }}>{t("stSoon")}</span>
+          ) : gh.locked && !gh.connected ? (
+            <button className="btn btn-primary" onClick={() => (location.hash = "#/settings/credits")}>
+              {t("cnUpgrade")}
+            </button>
           ) : gh.connected ? (
             <button className="btn btn-secondary" disabled={busy} onClick={disconnect}>
               {t("cnDisconnect")}

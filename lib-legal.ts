@@ -8,7 +8,11 @@
 
 export const LEGAL = {
   product: "Flex",
-  operator: "Flex", // ← hüquqi şəxs / fərdi sahibkarın adı (məs. "Flex MMC, VÖEN 1234567890")
+  // Seller / data controller as registered with the tax authority (must match the Paddle account).
+  operator: {
+    az: "Fərdi sahibkar Şərif Şahmurov (VÖEN 1606189902)",
+    en: "Sharif Shahmurov, sole proprietor (Azerbaijan TIN/VÖEN 1606189902)",
+  },
   email: "sahmurov95@gmail.com", // ← dəstək / məxfilik üçün e-poçt
   whatsapp: "+994 99 747 44 32", // ← WhatsApp Business (dəstək)
   site: "https://flexmind.app",
@@ -25,7 +29,9 @@ export interface LegalDoc {
   body: Record<LegalLang, string>;
 }
 
-const { product: P, operator: O, email: E, whatsapp: W } = LEGAL;
+const { product: P, email: E, whatsapp: W } = LEGAL;
+const O = LEGAL.operator.az;
+const OEN = LEGAL.operator.en;
 const WA = `[${W}](https://wa.me/${W.replace(/\D/g, "")})`;
 
 const terms: LegalDoc = {
@@ -36,7 +42,7 @@ const terms: LegalDoc = {
     en: "Rules for using Flex, accounts, credits and liability",
   },
   body: {
-    az: `Bu şərtlər ${P} süni intellekt köməkçisindən (sayt, mobil tətbiq və API) istifadəni tənzimləyir. Xidmətin operatoru **${O}**-dir ("biz"). Hesab yaratmaqla və ya ${P}-dən istifadə etməklə bu şərtləri, [Məxfilik siyasətini](/privacy) və [Qəbuledilən istifadə qaydalarını](/acceptable-use) qəbul etmiş olursunuz.
+    az: `Bu şərtlər ${P} süni intellekt köməkçisindən (sayt, mobil tətbiq və API) istifadəni tənzimləyir. Xidmətin operatoru: **${O}** ("biz"). Hesab yaratmaqla və ya ${P}-dən istifadə etməklə bu şərtləri, [Məxfilik siyasətini](/privacy) və [Qəbuledilən istifadə qaydalarını](/acceptable-use) qəbul etmiş olursunuz.
 
 ## 1. Xidmət
 ${P} mətn yazışması, kod yazma, şəkil və video yaratma, səsli söhbət kimi funksiyalar təqdim edir. Cavablar Google Gemini və digər süni intellekt provayderlərinin modelləri ilə yaradılır. Funksiyalar, modellər və limitlər vaxtaşırı dəyişə, əlavə oluna və ya dayandırıla bilər.
@@ -118,9 +124,9 @@ Bu şərtləri yeniləyə bilərik. Əhəmiyyətli dəyişikliklər barədə tə
 Bu şərtlər **Azərbaycan Respublikasının qanunvericiliyi** ilə tənzimlənir. Mübahisələr əvvəlcə danışıqlar yolu ilə, alınmadıqda Azərbaycan Respublikasının məhkəmələrində həll edilir. İstehlakçı kimi sizə qanunla verilən hüquqlar bundan məhdudlaşmır.
 
 ## 16. Əlaqə
-Suallar üçün: **${E}** · WhatsApp: ${WA}`,
+${O}. Suallar üçün: **${E}** · WhatsApp: ${WA}`,
 
-    en: `These terms govern your use of the ${P} AI assistant (website, mobile app and API), operated by **${O}** ("we"). By creating an account or using ${P} you accept these terms, the [Privacy Policy](/privacy) and the [Acceptable Use Policy](/acceptable-use).
+    en: `These terms govern your use of the ${P} AI assistant (website, mobile app and API), operated by **${OEN}** ("we"). By creating an account or using ${P} you accept these terms, the [Privacy Policy](/privacy) and the [Acceptable Use Policy](/acceptable-use).
 
 ## 1. The service
 ${P} offers chat, coding help, image and video generation and voice conversation. Answers are generated with models from Google Gemini and other AI providers. Features, models and limits may change, be added or be discontinued.
@@ -202,7 +208,7 @@ We may update these terms. We announce significant changes in the app or by emai
 These terms are governed by the **laws of the Republic of Azerbaijan**. We will first try to settle any dispute by negotiation. If that fails, the courts of the Republic of Azerbaijan will decide. This does not limit the rights consumer law gives you.
 
 ## 16. Contact
-Questions: **${E}** · WhatsApp: ${WA}`,
+${OEN}. Questions: **${E}** · WhatsApp: ${WA}`,
   },
 };
 
@@ -214,7 +220,7 @@ const privacy: LegalDoc = {
     en: "What we collect, why, who we share it with and your rights",
   },
   body: {
-    az: `Bu siyasət ${P}-in fərdi məlumatlarınızı necə topladığını, istifadə etdiyini və qoruduğunu izah edir. Məlumatlar **"Fərdi məlumatlar haqqında" Azərbaycan Respublikasının Qanununa** (11 may 2010, №998-IIIQ) uyğun emal olunur. Məlumatların sahibi və operatoru **${O}**-dir.
+    az: `Bu siyasət ${P}-in fərdi məlumatlarınızı necə topladığını, istifadə etdiyini və qoruduğunu izah edir. Məlumatlar **"Fərdi məlumatlar haqqında" Azərbaycan Respublikasının Qanununa** (11 may 2010, №998-IIIQ) uyğun emal olunur. Məlumatların sahibi və operatoru: **${O}**.
 
 ## Qısaca
 - Söhbətlərinizi **satmırıq** və **model öyrətmək üçün istifadə etmirik**.
@@ -305,7 +311,7 @@ Bu siyasəti yeniləyə bilərik. Əhəmiyyətli dəyişikliklər barədə tətb
 ## 10. Əlaqə
 Məxfilik sualları üçün: **${E}**`,
 
-    en: `This policy explains how ${P} collects, uses and protects your personal data. We process data in line with the **Law of the Republic of Azerbaijan "On Personal Data"** (11 May 2010, No. 998-IIIQ). The owner and operator of the data is **${O}**.
+    en: `This policy explains how ${P} collects, uses and protects your personal data. We process data in line with the **Law of the Republic of Azerbaijan "On Personal Data"** (11 May 2010, No. 998-IIIQ). The owner and operator of the data is **${OEN}**.
 
 ## In short
 - We **don't sell** your chats and **don't use them to train models**.

@@ -302,7 +302,9 @@ export function chatRouter(): Router {
       const tokens = { input: 0, output: 0 };
       let usedModel = model.id;
       // Connected accounts (GitHub …) become function-calling tools. Google Search mode can't be mixed with them.
-      const toolkit = research ? null : await connectorTools(user.id).catch(() => null);
+      // Connectors (GitHub) are a paid feature: free users keep chatting, just without repo tools.
+      const paidConnectors = plan.id !== "free";
+      const toolkit = research || !paidConnectors ? null : await connectorTools(user.id).catch(() => null);
       const convo: Array<{ role: string; parts: any[] }> = contents.map((c) => ({ ...c, parts: [...c.parts] }));
       try {
         const instruction =
@@ -313,7 +315,7 @@ export function chatRouter(): Router {
             think,
             research,
             code,
-          }) + (toolkit ? `\n\n${toolkit.prompt}` : research ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`);
+          }) + (toolkit ? `\n\n${toolkit.prompt}` : research || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`);
 
         for (let round = 0; round < 8; round++) {
           let calls: Array<{ name: string; args: Record<string, unknown>; id?: string }> = [];

@@ -13,6 +13,7 @@ import { one, q } from "./server-db.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { ah, HttpError } from "./server-http.ts";
+import { planOf } from "./server-billing.ts";
 
 const env = (k: string) => (process.env[k] ?? "").trim();
 const GITHUB_ID = () => env("GITHUB_CLIENT_ID");
@@ -532,11 +533,13 @@ export function connectorsRouter(): Router {
         [req.user!.id]
       );
       const gh = rows.find((x) => x.provider === "github");
+      const locked = (await planOf(req.user!)).id === "free";
       res.json({
         connectors: [
           {
             id: "github",
             available: githubConfigured(),
+            locked,
             connected: Boolean(gh),
             account: gh?.account ?? null,
             connectedAt: gh?.created_at ?? null,
@@ -550,6 +553,8 @@ export function connectorsRouter(): Router {
     "/github/start",
     ah(async (req: AuthedRequest, res) => {
       if (!githubConfigured()) throw new HttpError(503, "GitHub qoşulması hələ aktiv deyil.");
+      if ((await planOf(req.user!)).id === "free")
+        throw new HttpError(403, "GitHub qoşulması Plus və Pro planlarında mövcuddur.", "PLAN_REQUIRED");
       const qs = new URLSearchParams({
         client_id: GITHUB_ID(),
         redirect_uri: `${origin(req)}/api/connectors/github/callback`,
