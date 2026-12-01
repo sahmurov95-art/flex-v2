@@ -9,6 +9,7 @@ import { ah, HttpError, isImageAttachment, isValidAttachment, rateLimit, UUID_RE
 import { one, q } from "./server-db.ts";
 import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } from "./server-store.ts";
 import type { MessageRow } from "./server-store.ts";
+import { connectorTools } from "./server-connectors.ts";
 import { recordError } from "./server-system.ts";
 
 function systemPrompt(opts: {
@@ -243,48 +244,84 @@ export function chatRouter(): Router {
 
       let full = "";
       const sources = new Map<string, string>();
+      const toolsUsed: string[] = [];
+      // Connected accounts (GitHub …) become function-calling tools. Google Search mode can't be mixed with them.
+      const toolkit = research ? null : await connectorTools(user.id).catch(() => null);
+      const convo: Array<{ role: string; parts: any[] }> = contents.map((c) => ({ ...c, parts: [...c.parts] }));
       try {
-        // Try the chosen model, retry once, then fall back to backup models if Google is overloaded.
-        const attempts = modelAttempts(model.id);
-        for (let i = 0; i < attempts.length; i++) {
-          const modelId = attempts[i];
-          try {
-            const stream = await ai().models.generateContentStream({
-              model: modelId,
-              contents,
-              config: {
-                abortSignal: abort.signal,
-                systemInstruction: systemPrompt({
-                  modelLabel: model.label,
-                  language: LANGUAGE_NAMES[body.language] ?? "Azerbaijani",
-                  custom: typeof body.instructions === "string" ? body.instructions.trim().slice(0, 2000) : "",
-                  think,
-                  research,
-                  code,
-                }),
-                ...(think || research ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } } : {}),
-                ...(research ? { tools: [{ googleSearch: {} }] } : {}),
-              },
-            });
+        const instruction =
+          systemPrompt({
+            modelLabel: model.label,
+            language: LANGUAGE_NAMES[body.language] ?? "Azerbaijani",
+            custom: typeof body.instructions === "string" ? body.instructions.trim().slice(0, 2000) : "",
+            think,
+            research,
+            code,
+          }) + (toolkit ? `\n\n${toolkit.prompt}` : "");
 
-            for await (const chunk of stream) {
-              if (abort.signal.aborted) break;
-              const text = chunk.text;
-              if (text) {
-                full += text;
-                send({ type: "delta", text });
+        for (let round = 0; round < 8; round++) {
+          let calls: Array<{ name: string; args: Record<string, unknown>; id?: string }> = [];
+          let modelParts: any[] = [];
+          // Try the chosen model, retry once, then fall back to backup models if Google is overloaded.
+          const attempts = modelAttempts(model.id);
+          for (let i = 0; i < attempts.length; i++) {
+            const modelId = attempts[i];
+            const before = full.length;
+            calls = [];
+            modelParts = [];
+            try {
+              const stream = await ai().models.generateContentStream({
+                model: modelId,
+                contents: convo,
+                config: {
+                  abortSignal: abort.signal,
+                  systemInstruction: instruction,
+                  ...(think || research ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } } : {}),
+                  ...(research ? { tools: [{ googleSearch: {} }] } : {}),
+                  ...(toolkit ? { tools: [{ functionDeclarations: toolkit.declarations as any }] } : {}),
+                },
+              });
+
+              for await (const chunk of stream) {
+                if (abort.signal.aborted) break;
+                const text = chunk.text;
+                if (text) {
+                  full += text;
+                  send({ type: "delta", text });
+                }
+                // Keep the model's raw parts (incl. thought signatures) to send back with tool results.
+                for (const p of chunk.candidates?.[0]?.content?.parts ?? []) {
+                  modelParts.push(p);
+                  if (p.functionCall?.name) calls.push({ name: p.functionCall.name, args: (p.functionCall.args ?? {}) as Record<string, unknown>, id: p.functionCall.id });
+                }
+                for (const g of chunk.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) {
+                  if (g.web?.uri && !sources.has(g.web.uri)) sources.set(g.web.uri, g.web.title || g.web.uri);
+                }
               }
-              for (const g of chunk.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) {
-                if (g.web?.uri && !sources.has(g.web.uri)) sources.set(g.web.uri, g.web.title || g.web.uri);
-              }
+              break;
+            } catch (err) {
+              const last = i === attempts.length - 1;
+              if (abort.signal.aborted || full.length > before || last || !isRetryable(err)) throw err;
+              console.warn(`[chat] ${modelId} cavab vermədi (${errorText(err).slice(0, 120)}), növbəti cəhd...`);
+              if (attempts[i + 1] === modelId) await sleep(900);
             }
-            break;
-          } catch (err) {
-            const last = i === attempts.length - 1;
-            if (abort.signal.aborted || full || last || !isRetryable(err)) throw err;
-            console.warn(`[chat] ${modelId} cavab vermədi (${errorText(err).slice(0, 120)}), növbəti cəhd...`);
-            if (attempts[i + 1] === modelId) await sleep(900);
           }
+
+          if (!toolkit || !calls.length || abort.signal.aborted) break;
+          if (full && !/\s$/.test(full)) {
+            full += "\n\n";
+            send({ type: "delta", text: "\n\n" });
+          }
+          convo.push({ role: "model", parts: modelParts });
+          const responses: any[] = [];
+          for (const c of calls.slice(0, 6)) {
+            const label = toolkit.labelFor(c.name);
+            toolsUsed.push(label);
+            send({ type: "tool", label });
+            const out = await toolkit.run(c.name, c.args);
+            responses.push({ functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: out as Record<string, unknown> } });
+          }
+          convo.push({ role: "user", parts: responses });
         }
 
         const sourceList = [...sources].slice(0, 8).map(([url, title]) => ({ url, title }));
@@ -292,7 +329,11 @@ export function chatRouter(): Router {
           const saved = await addMessage(conv.id, {
             role: "assistant",
             content: full,
-            meta: { model: modelKey, ...(sourceList.length ? { sources: sourceList } : {}) },
+            meta: {
+              model: modelKey,
+              ...(sourceList.length ? { sources: sourceList } : {}),
+              ...(toolsUsed.length ? { tools: [...new Set(toolsUsed)] } : {}),
+            },
           });
           send({ type: "done", messageId: saved.id, sources: sourceList });
         } else {

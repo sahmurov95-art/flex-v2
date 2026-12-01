@@ -94,6 +94,17 @@ alter table api_keys add column if not exists profile jsonb not null default '{}
 -- Pinned chats float to the top of the sidebar.
 alter table conversations add column if not exists pinned boolean not null default false;
 
+-- Linked third-party accounts (GitHub …). Tokens are AES-GCM encrypted by the app.
+create table if not exists connections (
+  user_id    uuid not null references users(id) on delete cascade,
+  provider   text not null,
+  account    text not null default '',
+  token      text not null,
+  scopes     text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (user_id, provider)
+);
+
 create table if not exists settings (
   key   text primary key,
   value jsonb not null

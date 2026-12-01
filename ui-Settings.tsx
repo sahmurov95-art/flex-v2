@@ -9,6 +9,7 @@ import { AdminPanel } from "./ui-AdminPanel";
 import { SystemStatus } from "./ui-System";
 import { FlexMark } from "./ui-Logo";
 import { LegalSection } from "./ui-Legal";
+import { ConnectorsSection } from "./ui-Connectors";
 import {
   IconArrowLeft,
   IconCard,
@@ -25,6 +26,7 @@ import {
   IconZap,
   IconServer,
   IconScale,
+  IconPlug,
 } from "./ui-Icons";
 
 export type SettingsSection =
@@ -33,6 +35,7 @@ export type SettingsSection =
   | "personalization"
   | "account"
   | "credits"
+  | "connectors"
   | "privacy"
   | "legal"
   | "about"
@@ -45,6 +48,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "personalization", label: "stPersonal", icon: IconSliders },
   { id: "account", label: "stAccount", icon: IconLock },
   { id: "credits", label: "stCredits", icon: IconCard },
+  { id: "connectors", label: "stConnectors", icon: IconPlug },
   { id: "privacy", label: "stPrivacy", icon: IconShield },
   { id: "legal", label: "stLegal", icon: IconScale },
   { id: "about", label: "stAbout", icon: IconInfo },
@@ -123,6 +127,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "personalization" && <PersonalizationSection />}
             {active === "account" && <AccountSection onLogout={onLogout} />}
             {active === "credits" && <CreditsSection />}
+            {active === "connectors" && <ConnectorsSection />}
             {active === "privacy" && <PrivacySection onNavigate={onNavigate} />}
             {active === "legal" && <LegalSection />}
             {active === "about" && <AboutSection />}

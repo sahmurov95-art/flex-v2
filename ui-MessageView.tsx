@@ -149,7 +149,17 @@ export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback 
     <div className={`msg msg-assistant${isLast ? " last" : ""}`}>
       <FlexMark size={22} className={`mark${streaming && isLast ? " pulse" : ""}`} />
       <div className="msg-body">
-        {waiting && (
+        {Array.isArray(m.meta?.tools) && m.meta.tools.length > 0 && (
+          <div className="tool-trail">
+            {[...new Set(m.meta.tools as string[])].map((label, i, arr) => (
+              <span key={label} className="tool-step">
+                {m.pending && i === arr.length - 1 ? <span className="spinner xs" /> : <IconCheck size={13} />}
+                {label}
+              </span>
+            ))}
+          </div>
+        )}
+        {waiting && !(Array.isArray(m.meta?.tools) && m.meta.tools.length) && (
           <div className="thinking">
             <span className="shimmer">{t("thinking")}…</span>
           </div>

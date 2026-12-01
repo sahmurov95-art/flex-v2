@@ -126,6 +126,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
 export type ChatEvent =
   | { type: "meta"; conversationId: string; title: string; created: boolean; userMessageId?: string | null }
   | { type: "delta"; text: string }
+  | { type: "tool"; label: string }
   | { type: "done"; messageId?: string; sources?: { url: string; title: string }[] }
   | { type: "error"; error: string; code?: string };
 

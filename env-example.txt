@@ -23,6 +23,11 @@ GOOGLE_CLIENT_SECRET=
 # Runway açarı — ən güclü video (Gen-4.5). dev.runwayml.com → API Keys
 RUNWAY_API_KEY=
 
+# GitHub connector (Settings → Connectors). Create an OAuth App: github.com/settings/developers
+# Callback URL: https://<your-domain>/api/connectors/github/callback
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+
 # fal.ai açarı: "Vision Studio" şəkilləri və "Motion" videoları üçün
 FAL_KEY=
 

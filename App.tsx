@@ -16,7 +16,7 @@ import { PreviewOverlay } from "./ui-Preview";
 type Route = { name: "chat"; id: string | null } | { name: "settings"; section: SettingsSection | null };
 
 function parseRoute(): Route {
-  const h = location.hash.replace(/^#/, "");
+  const h = location.hash.replace(/^#/, "").split("?")[0];
   if (h === "/admin") return { name: "settings", section: "admin" };
   if (h === "/settings") return { name: "settings", section: null };
   const sm = h.match(/^\/settings\/([a-z]+)$/);

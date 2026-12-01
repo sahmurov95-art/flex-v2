@@ -163,6 +163,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
                 return copy;
               });
           }
+          else if (ev.type === "tool")
+            patchLast((m) => ({ ...m, meta: { ...m.meta, tools: [...((m.meta.tools as string[]) ?? []), ev.label] } }));
           else if (ev.type === "delta") patchLast((m) => ({ ...m, content: m.content + ev.text }));
           else if (ev.type === "done")
             patchLast((m) => ({ ...m, id: ev.messageId || m.id, pending: false, meta: { ...m.meta, sources: ev.sources } }));
