@@ -233,8 +233,9 @@ async function proposeChanges(t: string, a: Record<string, unknown>): Promise<To
   };
 }
 
-const str = (description: string) => ({ type: "string", description });
-const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required });
+// Gemini's schema enum is upper-case (STRING, OBJECT, …).
+const str = (description: string) => ({ type: "STRING", description });
+const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "OBJECT", properties, required });
 
 const GITHUB_TOOLS: ToolDef[] = [
   {
@@ -314,8 +315,8 @@ const GITHUB_TOOLS: ToolDef[] = [
       parameters: obj(
         {
           repo: str('"owner/name"'),
-          kind: { type: "string", enum: ["issue", "pr", "all"], description: "What to list (default all)" },
-          state: { type: "string", enum: ["open", "closed", "all"], description: "Default open" },
+          kind: { type: "STRING", enum: ["issue", "pr", "all"], description: "What to list (default all)" },
+          state: { type: "STRING", enum: ["open", "closed", "all"], description: "Default open" },
         },
         ["repo"]
       ),
@@ -343,7 +344,7 @@ const GITHUB_TOOLS: ToolDef[] = [
     declaration: {
       name: "github_get_issue",
       description: "Read one issue or pull request with its comments; for PRs also the changed files and diffs.",
-      parameters: obj({ repo: str('"owner/name"'), number: { type: "integer", description: "Issue/PR number" } }, ["repo", "number"]),
+      parameters: obj({ repo: str('"owner/name"'), number: { type: "INTEGER", description: "Issue/PR number" } }, ["repo", "number"]),
     },
     run: async (t, a) => {
       const repo = needRepo(a);
@@ -408,16 +409,16 @@ const GITHUB_TOOLS: ToolDef[] = [
           description: str("What changed and why, in the user's language"),
           base: str("Target branch; default branch if omitted"),
           files: {
-            type: "array",
+            type: "ARRAY",
             items: obj(
               {
                 path: str("File path in the repo"),
                 content: str("Full new file content"),
                 edits: {
-                  type: "array",
+                  type: "ARRAY",
                   items: obj({ find: str("Exact existing text (unique in the file)"), replace: str("Replacement text") }, ["find", "replace"]),
                 },
-                delete: { type: "boolean", description: "Delete this file" },
+                delete: { type: "BOOLEAN", description: "Delete this file" },
               },
               ["path"]
             ),

@@ -109,6 +109,13 @@ export function toUserError(err: unknown): { status: number; message: string; co
   if (raw.includes("API_KEY_INVALID") || (raw.includes("400") && raw.includes("API key"))) {
     return { status: 502, code: "PROVIDER_AUTH", message: "AI xidməti hazırda əlçatan deyil." };
   }
+  if (/RESOURCE_EXHAUSTED|\b429\b/i.test(raw) && /quota|limit|billing|per day|per minute/i.test(raw)) {
+    return {
+      status: 429,
+      code: "PROVIDER_QUOTA",
+      message: "Google AI limiti dolub (kvota). Bir az sonra yenidən cəhd edin və ya Flex Flash seçin.",
+    };
+  }
   if (/RESOURCE_EXHAUSTED|\b429\b|\b503\b|UNAVAILABLE|high demand|overloaded/i.test(raw)) {
     return {
       status: 503,
