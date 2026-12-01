@@ -9,7 +9,7 @@ import { ah, HttpError, isImageAttachment, isValidAttachment, rateLimit, UUID_RE
 import { one, q } from "./server-db.ts";
 import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } from "./server-store.ts";
 import type { MessageRow } from "./server-store.ts";
-import { connectorTools } from "./server-connectors.ts";
+import { connectorHint, connectorTools } from "./server-connectors.ts";
 import type { Proposal } from "./server-connectors.ts";
 import { recordError } from "./server-system.ts";
 
@@ -259,7 +259,7 @@ export function chatRouter(): Router {
             think,
             research,
             code,
-          }) + (toolkit ? `\n\n${toolkit.prompt}` : "");
+          }) + (toolkit ? `\n\n${toolkit.prompt}` : research ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`);
 
         for (let round = 0; round < 8; round++) {
           let calls: Array<{ name: string; args: Record<string, unknown>; id?: string }> = [];

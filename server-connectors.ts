@@ -437,6 +437,17 @@ export interface ConnectorToolkit {
   run: (name: string, args: Record<string, unknown>) => Promise<{ response: Record<string, unknown>; proposal?: Proposal }>;
 }
 
+/** Prompt line for users who have NOT connected GitHub yet, so Flex points them to the right place. */
+export async function connectorHint(userId: string): Promise<string> {
+  if (!githubConfigured() || (await getConnection(userId, "github"))) return "";
+  return (
+    "GitHub is NOT connected for this user, so you cannot see or change their repositories right now. If they ask about their " +
+    "GitHub repos or code, or ask you to change their app/website (e.g. Flex or viviinn), tell them in one short sentence to open " +
+    "Settings → Connectors (Ayarlar → Qoşulmalar) and press “Connect” (Qoş) next to GitHub — after that you can read their code " +
+    "and prepare changes they publish with one button. Don't give generic manual instructions instead."
+  );
+}
+
 /** Tools available to this user's chat, or null when nothing is connected. */
 export async function connectorTools(userId: string): Promise<ConnectorToolkit | null> {
   if (!githubConfigured()) return null;
