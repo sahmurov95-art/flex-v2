@@ -5,9 +5,12 @@ import type { User } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconGoogle } from "./ui-Icons";
+import { LegalModal } from "./ui-Legal";
+import type { LegalId } from "./lib-legal";
 
 export function AuthScreen({ initialError }: { initialError?: string }) {
   const { t, config, setUser, lang, setLang } = useApp();
+  const [legal, setLegal] = useState<LegalId | null>(null);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -90,6 +93,22 @@ export function AuthScreen({ initialError }: { initialError?: string }) {
           </button>
         </p>
 
+        <p className="faint auth-legal">
+          {(() => {
+            const [a, rest] = t("authAgree").split("{terms}");
+            const [b, c] = rest.split("{privacy}");
+            return (
+              <>
+                {a}
+                <button className="link-btn" onClick={() => setLegal("terms")}>{t("authTerms")}</button>
+                {b}
+                <button className="link-btn" onClick={() => setLegal("privacy")}>{t("authPrivacy")}</button>
+                {c}
+              </>
+            );
+          })()}
+        </p>
+
         <div className="segmented" style={{ marginTop: 16 }}>
           {(["az", "en"] as const).map((l) => (
             <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
@@ -98,6 +117,7 @@ export function AuthScreen({ initialError }: { initialError?: string }) {
           ))}
         </div>
       </div>
+      {legal && <LegalModal id={legal} onClose={() => setLegal(null)} />}
     </div>
   );
 }

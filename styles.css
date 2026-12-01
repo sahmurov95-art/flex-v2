@@ -622,6 +622,22 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical; line-height
 .preview-title { flex: 1; font-weight: 600; font-size: 15px; }
 .preview-frame { flex: 1; width: 100%; border: 0; background: #fff; }
 
+/* ---------- Legal ---------- */
+.legal-list { padding: 0; overflow: hidden; }
+.legal-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text); cursor: pointer; font: inherit; }
+.legal-item:last-child { border-bottom: 0; }
+.legal-item:hover { background: var(--bg-hover); }
+.legal-item > span { display: grid; gap: 3px; }
+.legal-item svg { flex: none; opacity: 0.5; }
+.legal-doc { max-width: 720px; }
+.legal-title { font-family: var(--font-serif); font-weight: 400; font-size: 28px; margin: 4px 0 4px; }
+.legal-date { font-size: 13px; margin-bottom: 18px; }
+.legal-doc .md h2 { font-size: 17px; margin-top: 26px; }
+.legal-modal-body { flex: 1; padding: 20px 20px calc(32px + env(safe-area-inset-bottom, 0px)); }
+.legal-modal-body .legal-doc { margin: 0 auto; }
+.auth-legal { text-align: center; font-size: 12.5px; line-height: 1.5; margin: 14px auto 0; max-width: 320px; }
+.auth-legal .link-btn { font-size: inherit; color: inherit; text-decoration: underline; }
+
 /* ---------- Mobile ---------- */
 
 @media (max-width: 820px) {

@@ -15,6 +15,8 @@ import { attachLive } from "./server-live.ts";
 import { HttpError } from "./server-http.ts";
 import { v1Router } from "./server-v1.ts";
 import { recordError } from "./server-system.ts";
+import { Marked } from "marked";
+import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
 
 // Flat layout: every file lives in the project root.
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -67,6 +69,39 @@ async function main() {
     console.error("[server]", err);
     recordError("server", err);
     if (!res.headersSent) res.status(500).json({ error: "Server xətası. Yenidən cəhd edin." });
+  });
+
+  // Public legal pages (no login) — link these in the Google OAuth consent screen / app stores.
+  const md = new Marked({ gfm: true });
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  app.get(["/terms", "/privacy", "/acceptable-use", "/ai-notice"], (req, res) => {
+    const doc = getLegalDoc(req.path.slice(1))!;
+    const lang = req.query.lang === "en" ? "en" : "az";
+    const nav = LEGAL_DOCS.map((d) => `<a href="/${d.id}${lang === "en" ? "?lang=en" : ""}"${d.id === doc.id ? ' class="on"' : ""}>${esc(d.title[lang])}</a>`).join("");
+    const other = lang === "en" ? `<a href="/${doc.id}">Azərbaycanca</a>` : `<a href="/${doc.id}?lang=en">English</a>`;
+    res.setHeader("Cache-Control", "public, max-age=600");
+    res.type("html").send(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(doc.title[lang])} · ${LEGAL.product}</title><link rel="icon" href="/favicon.svg">
+<style>
+:root{color-scheme:light dark;--bg:#faf9f5;--text:#1f1e1d;--muted:#73726c;--border:#e8e6dc}
+@media(prefers-color-scheme:dark){:root{--bg:#262624;--text:#f5f4ef;--muted:#a6a39a;--border:#3a3936}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 20px 64px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;color:inherit;text-decoration:none}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:24px}
+nav a{padding:5px 11px;border:1px solid var(--border);border-radius:999px;color:var(--muted);text-decoration:none;font-size:13px}
+nav a.on{color:var(--text);border-color:var(--text)}
+h1{font:400 32px/1.2 Georgia,"Source Serif 4",serif;margin:0 0 4px}
+h2{font-size:18px;margin:30px 0 8px}.date{color:var(--muted);font-size:14px;margin-bottom:20px}
+a{color:inherit}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--border);padding:8px 6px;text-align:left}
+header>a:last-child{color:var(--muted);font-size:14px}
+</style></head><body><main>
+<header><a class="brand" href="/"><img src="/favicon.svg" width="24" height="24" alt="">${LEGAL.product}</a>${other}</header>
+<nav>${nav}</nav>
+<h1>${esc(doc.title[lang])}</h1><div class="date">${lang === "en" ? "Last updated" : "Son yenilənmə"}: ${LEGAL.updated[lang]}</div>
+${md.parse(doc.body[lang]) as string}
+</main></body></html>`);
   });
 
   const server = http.createServer(app);

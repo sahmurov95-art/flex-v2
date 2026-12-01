@@ -111,6 +111,15 @@ const az = {
   stVersion: "Versiya",
   stDeleteAccount: "Hesabı sil",
   stBack: "Geri",
+  stLegal: "Hüquqi məlumat",
+  stUpdated: "Son yenilənmə",
+  stDeleteAccountHint: "Hesab, söhbətlər, şəkil və videolar həmişəlik silinir",
+  stDeleteAccountPrompt: "Bu, geri qaytarıla bilməz. Təsdiq üçün e-poçtunuzu yazın:",
+  stDeleteAccountMismatch: "E-poçt uyğun gəlmir",
+  stAccountDeleted: "Hesabınız silindi",
+  authAgree: "Davam etməklə {terms} və {privacy} ilə razılaşırsınız.",
+  authTerms: "İstifadə şərtləri",
+  authPrivacy: "Məxfilik siyasəti",
 };
 
 type Dict = typeof az;
@@ -226,6 +235,15 @@ const en: Dict = {
   stVersion: "Version",
   stDeleteAccount: "Delete account",
   stBack: "Back",
+  stLegal: "Legal",
+  stUpdated: "Last updated",
+  stDeleteAccountHint: "Your account, chats, images and videos are deleted for good",
+  stDeleteAccountPrompt: "This can't be undone. Type your email to confirm:",
+  stDeleteAccountMismatch: "Email doesn't match",
+  stAccountDeleted: "Your account was deleted",
+  authAgree: "By continuing you agree to the {terms} and {privacy}.",
+  authTerms: "Terms of Use",
+  authPrivacy: "Privacy Policy",
 };
 
 export type TKey = keyof Dict;

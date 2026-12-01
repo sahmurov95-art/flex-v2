@@ -2,7 +2,7 @@ import crypto from "crypto";
 import type { Request, Response, NextFunction, Router } from "express";
 import express from "express";
 import { config, isAdminEmail } from "./server-config.ts";
-import { one } from "./server-db.ts";
+import { one, q } from "./server-db.ts";
 import { getSettings } from "./server-settings.ts";
 import { ah, HttpError, rateLimit } from "./server-http.ts";
 
@@ -199,6 +199,18 @@ export function authRouter(): Router {
       if (!name) throw new HttpError(400, "Ad boş ola bilməz.");
       const user = await one<UserRow>("update users set name = $1 where id = $2 returning *", [name, req.user!.id]);
       res.json({ user: toPublicUser(user!) });
+    })
+  );
+
+  // Permanent account deletion. Cascades to conversations, messages and media; usage stats keep no user link.
+  r.delete(
+    "/me",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const email = String(req.body?.email ?? "").trim().toLowerCase();
+      if (email !== req.user!.email.toLowerCase()) throw new HttpError(400, "E-poçt uyğun gəlmir.");
+      await q("delete from users where id = $1", [req.user!.id]);
+      res.json({ ok: true });
     })
   );
 

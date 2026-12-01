@@ -8,6 +8,7 @@ import type { Theme } from "./state";
 import { AdminPanel } from "./ui-AdminPanel";
 import { SystemStatus } from "./ui-System";
 import { FlexMark } from "./ui-Logo";
+import { LegalSection } from "./ui-Legal";
 import {
   IconArrowLeft,
   IconCard,
@@ -23,6 +24,7 @@ import {
   IconUser,
   IconZap,
   IconServer,
+  IconScale,
 } from "./ui-Icons";
 
 export type SettingsSection =
@@ -32,6 +34,7 @@ export type SettingsSection =
   | "account"
   | "credits"
   | "privacy"
+  | "legal"
   | "about"
   | "admin"
   | "system";
@@ -43,6 +46,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "account", label: "stAccount", icon: IconLock },
   { id: "credits", label: "stCredits", icon: IconCard },
   { id: "privacy", label: "stPrivacy", icon: IconShield },
+  { id: "legal", label: "stLegal", icon: IconScale },
   { id: "about", label: "stAbout", icon: IconInfo },
   { id: "admin", label: "stAdmin", icon: IconZap, admin: true },
   { id: "system", label: "stSystem", icon: IconServer, admin: true },
@@ -120,6 +124,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "account" && <AccountSection onLogout={onLogout} />}
             {active === "credits" && <CreditsSection />}
             {active === "privacy" && <PrivacySection onNavigate={onNavigate} />}
+            {active === "legal" && <LegalSection />}
             {active === "about" && <AboutSection />}
             {active === "admin" && user?.isAdmin && <AdminPanel embedded />}
             {active === "system" && user?.isAdmin && <SystemStatus />}
@@ -277,7 +282,8 @@ function PersonalizationSection() {
 }
 
 function AccountSection({ onLogout }: { onLogout: () => void }) {
-  const { t, user } = useApp();
+  const { t, user, toast } = useApp();
+  const [busy, setBusy] = useState(false);
   return (
     <div className="settings-card">
       <Row label={t("stEmail")}>
@@ -288,8 +294,25 @@ function AccountSection({ onLogout }: { onLogout: () => void }) {
           {t("logout")}
         </button>
       </Row>
-      <Row label={t("stDeleteAccount")} hint={t("stSoon")}>
-        <button className="btn btn-ghost btn-danger" disabled>
+      <Row label={t("stDeleteAccount")} hint={t("stDeleteAccountHint")}>
+        <button
+          className="btn btn-ghost btn-danger"
+          disabled={busy}
+          onClick={async () => {
+            const typed = prompt(t("stDeleteAccountPrompt"));
+            if (typed === null) return;
+            if (typed.trim().toLowerCase() !== (user?.email ?? "").toLowerCase()) return toast(t("stDeleteAccountMismatch"));
+            setBusy(true);
+            try {
+              await api("/auth/me", { method: "DELETE", body: { email: typed.trim() } });
+              toast(t("stAccountDeleted"));
+              onLogout();
+            } catch (e) {
+              toast((e as Error).message);
+              setBusy(false);
+            }
+          }}
+        >
           {t("delete")}
         </button>
       </Row>

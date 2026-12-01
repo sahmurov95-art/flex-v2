@@ -1,0 +1,528 @@
+/**
+ * Flex legal documents (Azerbaijani + English), shared by the app (Settings → Hüquqi) and the public
+ * pages /terms, /privacy, /acceptable-use, /ai-notice served by the server (needed e.g. for the Google OAuth consent screen).
+ *
+ * Edit the LEGAL constants below when the operator details change (legal entity, VÖEN, address, contact e-mail).
+ * NOTE: this is a solid, practice-accurate starting point, not a lawyer-reviewed text.
+ */
+
+export const LEGAL = {
+  product: "Flex",
+  operator: "Flex", // ← hüquqi şəxs / fərdi sahibkarın adı (məs. "Flex MMC, VÖEN 1234567890")
+  email: "sahmurov95@gmail.com", // ← dəstək / məxfilik üçün e-poçt
+  site: "https://flex-v2-production.up.railway.app",
+  updated: { az: "1 dekabr 2026", en: "1 December 2026" },
+};
+
+export type LegalLang = "az" | "en";
+export type LegalId = "terms" | "privacy" | "acceptable-use" | "ai-notice";
+
+export interface LegalDoc {
+  id: LegalId;
+  title: Record<LegalLang, string>;
+  summary: Record<LegalLang, string>;
+  body: Record<LegalLang, string>;
+}
+
+const { product: P, operator: O, email: E } = LEGAL;
+
+const terms: LegalDoc = {
+  id: "terms",
+  title: { az: "İstifadə şərtləri", en: "Terms of Use" },
+  summary: {
+    az: "Flex-dən istifadə qaydaları, hesab, kreditlər və məsuliyyət",
+    en: "Rules for using Flex, accounts, credits and liability",
+  },
+  body: {
+    az: `Bu şərtlər ${P} süni intellekt köməkçisindən (sayt, mobil tətbiq və API) istifadəni tənzimləyir. Xidmətin operatoru **${O}**-dir ("biz"). Hesab yaratmaqla və ya ${P}-dən istifadə etməklə bu şərtləri, [Məxfilik siyasətini](/privacy) və [Qəbuledilən istifadə qaydalarını](/acceptable-use) qəbul etmiş olursunuz.
+
+## 1. Xidmət
+${P} mətn yazışması, kod yazma, şəkil və video yaratma, səsli söhbət kimi funksiyalar təqdim edir. Cavablar Google Gemini və digər süni intellekt provayderlərinin modelləri ilə yaradılır. Funksiyalar, modellər və limitlər vaxtaşırı dəyişə, əlavə oluna və ya dayandırıla bilər.
+
+## 2. Kimlər istifadə edə bilər
+- ${P}-dən istifadə etmək üçün **ən azı 18 yaşınız** olmalıdır.
+- Şirkət adından istifadə edirsinizsə, həmin şirkəti bu şərtlərlə bağlamağa səlahiyyətiniz olduğunu təsdiq edirsiniz.
+- Hesabı əvvəllər qaydaları pozduğu üçün bağlanmış şəxslər yeni hesab aça bilməz.
+
+## 3. Hesabınız
+- Qeydiyyat zamanı düzgün məlumat verməlisiniz.
+- Şifrənizin və cihazınızın təhlükəsizliyinə siz cavabdehsiniz. Hesabınızdan edilən bütün fəaliyyət sizin adınıza sayılır.
+- Hesabınızdan icazəsiz istifadə olunduğunu düşünürsünüzsə, dərhal ${E} ünvanına yazın.
+- Hesabınızı istənilən vaxt **Ayarlar → Hesab → Hesabı sil** bölməsindən silə bilərsiniz.
+
+## 4. Sizin məzmununuz
+- Göndərdiyiniz mətn, fayl və şəkillər ("giriş") və ${P}-in sizə qaytardığı cavab, şəkil və videolar ("nəticə") birlikdə "məzmun" adlanır.
+- Qanunun icazə verdiyi həddə **məzmun sizə məxsusdur**. Biz nəticələr üzərində heç bir hüquq iddia etmirik.
+- Xidməti göstərmək üçün (cavab yaratmaq, söhbətlərinizi saxlamaq və sizə göstərmək, təhlükəsizliyi təmin etmək) məzmununuzu emal etməyimizə icazə verirsiniz.
+- **Söhbətlərinizi model öyrətmək üçün istifadə etmirik.**
+- Girişin qanuni olmasına və başqalarının hüquqlarını (müəllif hüququ, şəxsi həyat, ticarət nişanı) pozmamasına siz cavabdehsiniz.
+- Süni intellekt oxşar sorğulara oxşar nəticələr verə bilər. Başqa istifadəçilərin aldığı oxşar nəticələr sizin məzmununuz sayılmır.
+
+## 5. Süni intellekt nəticələrinin dəqiqliyi
+${P} səhv, natamam və ya köhnəlmiş məlumat verə bilər. Nəticələr tibbi, hüquqi, maliyyə və ya digər peşəkar məsləhət deyil. Vacib qərarlardan əvvəl məlumatı yoxlayın. Ətraflı: [Süni intellekt bildirişi](/ai-notice).
+
+## 6. Kreditlər və ödənişlər
+- Şəkil və video yaratmaq **kredit** tələb edir. Mətn söhbəti hazırda pulsuzdur.
+- Yeni hesablara başlanğıc kreditlər verilə bilər. Hər əməliyyatın qiyməti **Ayarlar → Kreditlər** bölməsində göstərilir.
+- Kreditlərin nağd pul dəyəri yoxdur. Onlar pula çevrilmir və başqa hesaba ötürülmür.
+- Yaratma texniki səbəbdən alınmasa, xərclənən kredit **avtomatik geri qaytarılır**.
+- Qiymətləri və kredit siyasətini dəyişə bilərik. Dəyişiklik əvvəlcədən sərf olunmuş kreditlərə şamil edilmir.
+- Pullu kredit satışı başlayanda ödəniş, geri qaytarma və vergi şərtləri ayrıca dərc olunacaq və həmin vaxtdan bu şərtlərin hissəsi sayılacaq.
+
+## 7. Qadağan olunan istifadə
+${P}-dən qanunsuz, zərərli və ya başqalarının hüquqlarını pozan məqsədlər üçün istifadə etmək olmaz. Tam siyahı: [Qəbuledilən istifadə qaydaları](/acceptable-use). Həmçinin aşağıdakılar qadağandır:
+- limitləri, təhlükəsizlik və ya ödəniş mexanizmlərini aşmağa cəhd etmək;
+- xidməti avtomatik vasitələrlə kütləvi şəkildə yükləmək (icazəsiz skreypinq);
+- xidməti və ya modelləri tərsinə mühəndislik etmək;
+- ${P}-in nəticələrindən rəqib süni intellekt modelini öyrətmək üçün istifadə etmək;
+- hesabı satmaq, icarəyə vermək və ya başqası ilə paylaşmaq.
+
+## 8. API (biznes inteqrasiyası)
+Biznes müştərilərinə (məs. tərəfdaş saytlar) \`/v1\` API-si üçün açar verilə bilər.
+- API açarı məxfidir və yalnız serverdən istifadə olunmalıdır.
+- API vasitəsilə göndərilən mesajlar ${P} tərəfindən saxlanılmır və jurnala yazılmır.
+- Tərəfdaş öz istifadəçilərinə qarşı məxfilik öhdəliklərinə özü cavabdehdir.
+- Açarı limitləri aşmaq və ya qaydaları pozmaq üçün istifadə edən tərəfdaşın açarı ləğv edilə bilər.
+
+## 9. Üçüncü tərəf xidmətləri
+${P} Google (Gemini, Google ilə giriş), Railway (hosting), fal.ai və Runway (video) kimi provayderlərə əsaslanır. Onların fasilələrinə və ya dəyişikliklərinə görə funksiyalar müvəqqəti işləməyə bilər.
+
+## 10. Əqli mülkiyyət
+${P} adı, loqosu, dizaynı və proqram təminatı bizə məxsusdur. Bu şərtlər sizə yalnız xidmətdən şəxsi və ya işgüzar məqsədlə istifadə hüququ verir. Başqa hüquq verilmir.
+
+## 11. Hesabın dayandırılması
+- Bu şərtləri pozduğunuzda, qanun tələb etdikdə və ya istifadəçilərə ya da xidmətə real risk olduqda hesabınızı məhdudlaşdıra, dayandıra və ya bağlaya bilərik.
+- Mümkün olduqda bu barədə sizə əvvəlcədən xəbər veririk.
+- Siz də istifadəni istənilən vaxt dayandıra və hesabınızı silə bilərsiniz.
+
+## 12. Zəmanətdən imtina
+Xidmət **"olduğu kimi"** və **"mövcud olduğu qədər"** təqdim olunur. Qanunun icazə verdiyi həddə xidmətin fasiləsiz və ya xətasız işləyəcəyinə, nəticələrin dəqiq olacağına və ya konkret məqsədə uyğun gələcəyinə zəmanət vermirik.
+
+## 13. Məsuliyyətin məhdudlaşdırılması
+- Qanunun icazə verdiyi həddə dolayı, təsadüfi və ya nəticə kimi yaranan zərərlərə (gəlir, məlumat itkisi və s.) görə məsuliyyət daşımırıq.
+- Hər halda ümumi məsuliyyətimiz son 12 ayda xidmət üçün bizə ödədiyiniz məbləğlə məhdudlaşır. Ödəniş etməmisinizsə, bu məbləğ 100 AZN-dir.
+- Bu bənd qanunla məhdudlaşdırıla bilməyən məsuliyyətə (məs. qəsdən vurulan zərər) şamil edilmir.
+
+## 14. Dəyişikliklər
+Bu şərtləri yeniləyə bilərik. Əhəmiyyətli dəyişikliklər barədə tətbiqdə və ya e-poçtla xəbər veririk. Dəyişiklikdən sonra istifadəni davam etdirmək yeni şərtləri qəbul etmək deməkdir.
+
+## 15. Tətbiq olunan hüquq
+Bu şərtlər **Azərbaycan Respublikasının qanunvericiliyi** ilə tənzimlənir. Mübahisələr əvvəlcə danışıqlar yolu ilə, alınmadıqda Azərbaycan Respublikasının məhkəmələrində həll edilir. İstehlakçı kimi sizə qanunla verilən hüquqlar bundan məhdudlaşmır.
+
+## 16. Əlaqə
+Suallar üçün: **${E}**`,
+
+    en: `These terms govern your use of the ${P} AI assistant (website, mobile app and API), operated by **${O}** ("we"). By creating an account or using ${P} you accept these terms, the [Privacy Policy](/privacy) and the [Acceptable Use Policy](/acceptable-use).
+
+## 1. The service
+${P} offers chat, coding help, image and video generation and voice conversation. Answers are generated with models from Google Gemini and other AI providers. Features, models and limits may change, be added or be discontinued.
+
+## 2. Eligibility
+- You must be **at least 18 years old** to use ${P}.
+- If you use ${P} for a company, you confirm that you can bind that company to these terms.
+- If we closed your account for breaking the rules, you may not open a new one.
+
+## 3. Your account
+- Provide accurate information when you sign up.
+- You are responsible for keeping your password and device secure. Activity in your account counts as yours.
+- If you think someone used your account without permission, tell us at ${E} right away.
+- You can delete your account at any time in **Settings → Account → Delete account**.
+
+## 4. Your content
+- "Content" means what you send (text, files and images, the "input") and what ${P} returns (answers, images and videos, the "output").
+- **As between you and us, you own your content** to the extent the law allows. We claim no rights in outputs.
+- You allow us to process your content to provide the service: generating answers, storing and showing your chats, and keeping the service secure.
+- **We do not use your chats to train models.**
+- You are responsible for making sure your input is lawful and doesn't infringe anyone's rights, such as copyright, privacy or trademarks.
+- AI may produce similar outputs for similar requests. Similar outputs that other users receive are not your content.
+
+## 5. Accuracy of AI output
+${P} can be wrong, incomplete or out of date. Output is not medical, legal, financial or other professional advice. Check important information before you rely on it. See the [AI notice](/ai-notice).
+
+## 6. Credits and payments
+- Generating images and video uses **credits**. Text chat is currently free.
+- New accounts may receive starter credits. Each action's price is shown in **Settings → Credits**.
+- Credits have no cash value. They cannot be exchanged for money or transferred to another account.
+- If a generation fails for technical reasons, its credits are **refunded automatically**.
+- We may change prices and the credit policy. A change does not affect credits you have already spent.
+- When we start selling paid credits, we will publish separate payment, refund and tax terms. From then on, they form part of these terms.
+
+## 7. Prohibited use
+Do not use ${P} for unlawful or harmful purposes, or in ways that violate others' rights. The full list is in the [Acceptable Use Policy](/acceptable-use). You also must not:
+- try to get around limits, safety measures or payment mechanisms;
+- bulk-download the service with automated tools (unauthorized scraping);
+- reverse engineer the service or its models;
+- use ${P} outputs to train a competing AI model;
+- sell, rent or share your account.
+
+## 8. API (business integrations)
+We may issue business customers, such as partner websites, a key for the \`/v1\` API.
+- API keys are secret and may only be used server-side.
+- ${P} does not store or log messages sent through the API.
+- Partners are responsible for their own privacy obligations to their users.
+- We may revoke a key that is used to get around limits or break these rules.
+
+## 9. Third-party services
+${P} relies on providers such as Google (Gemini, Google sign-in), Railway (hosting), fal.ai and Runway (video). Their outages or changes can make features temporarily unavailable.
+
+## 10. Intellectual property
+We own the ${P} name, logo, design and software. These terms give you only the right to use the service for personal or business purposes. No other rights are granted.
+
+## 11. Suspension and termination
+- We may limit, suspend or close your account if you break these terms, if the law requires it, or if there is a real risk to users or the service.
+- Where possible, we tell you in advance.
+- You can stop using ${P} and delete your account at any time.
+
+## 12. Disclaimer
+The service is provided **"as is"** and **"as available"**. To the extent the law allows, we make no warranty that it will be uninterrupted or error-free, that output will be accurate, or that it will fit a particular purpose.
+
+## 13. Limitation of liability
+- To the extent the law allows, we are not liable for indirect, incidental or consequential damages, such as lost profits or data.
+- Our total liability is limited to the amount you paid us for the service in the last 12 months. If you paid nothing, it is limited to AZN 100.
+- This section does not limit liability that cannot be limited by law, such as liability for intentional harm.
+
+## 14. Changes
+We may update these terms. We announce significant changes in the app or by email. If you keep using ${P} after a change, you accept the new terms.
+
+## 15. Governing law
+These terms are governed by the **laws of the Republic of Azerbaijan**. We will first try to settle any dispute by negotiation. If that fails, the courts of the Republic of Azerbaijan will decide. This does not limit the rights consumer law gives you.
+
+## 16. Contact
+Questions: **${E}**`,
+  },
+};
+
+const privacy: LegalDoc = {
+  id: "privacy",
+  title: { az: "Məxfilik siyasəti", en: "Privacy Policy" },
+  summary: {
+    az: "Hansı məlumatları toplayırıq, niyə, kimlə paylaşırıq və hüquqlarınız",
+    en: "What we collect, why, who we share it with and your rights",
+  },
+  body: {
+    az: `Bu siyasət ${P}-in fərdi məlumatlarınızı necə topladığını, istifadə etdiyini və qoruduğunu izah edir. Məlumatlar **"Fərdi məlumatlar haqqında" Azərbaycan Respublikasının Qanununa** (11 may 2010, №998-IIIQ) uyğun emal olunur. Məlumatların sahibi və operatoru **${O}**-dir.
+
+## Qısaca
+- Söhbətlərinizi **satmırıq** və **model öyrətmək üçün istifadə etmirik**.
+- Reklam və izləmə kukiləri istifadə etmirik.
+- Söhbətlərinizi və hesabınızı istənilən vaxt özünüz silə bilərsiniz.
+
+## 1. Topladığımız məlumatlar
+**Hesab məlumatları**
+- E-poçt ünvanı və ad.
+- Şifrənin yalnız geri çevrilməz heş (scrypt) forması. Şifrənin özünü saxlamırıq.
+- Google ilə daxil olsanız: Google hesab identifikatoru, ad və profil şəklinin ünvanı.
+
+**Məzmun**
+- Göndərdiyiniz mesajlar, fayllar və şəkillər.
+- Yaradılan cavablar, şəkillər və videolar.
+- Söhbət başlıqları.
+
+**Səsli söhbət**
+- Səsiniz cavab yaratmaq üçün real vaxtda Google-a ötürülür.
+- ${P} səs yazılarını saxlamır.
+
+**İstifadə məlumatları**
+- Əməliyyatın növü (məs. "şəkil yaradıldı"), sərf olunan kredit və vaxt.
+- Bunlar balansı hesablamaq və sui-istifadənin qarşısını almaq üçündür.
+
+**Texniki məlumatlar**
+- IP ünvanı müraciət limitləri üçün yalnız serverin müvəqqəti yaddaşında saxlanılır.
+- Xəta qeydlərində e-poçt, telefon və açarlar gizlədilir.
+
+**Cihazınızda saxlananlar**
+- Giriş tokeni, dil və mövzu seçimi brauzerin yerli yaddaşında (localStorage) saxlanılır.
+- Reklam və analitika kukiləri yoxdur.
+
+## 2. Niyə emal edirik
+| Məqsəd | Əsas |
+|---|---|
+| Hesab yaratmaq, giriş, söhbətləri göstərmək | Xidmət müqaviləsinin icrası |
+| Süni intellekt cavabları, şəkil, video, səs | Xidmət müqaviləsinin icrası |
+| Kreditlərin hesablanması | Xidmət müqaviləsinin icrası |
+| Təhlükəsizlik, sui-istifadə və spamın qarşısının alınması | Qanuni maraq |
+| Qanuni tələblərin yerinə yetirilməsi | Qanuni öhdəlik |
+| Xidmət barədə vacib bildirişlər | Xidmət müqaviləsinin icrası |
+
+Hesab yaradanda bu siyasətə əsasən məlumatlarınızın emalına razılıq vermiş olursunuz. Razılığınızı hesabınızı silməklə geri götürə bilərsiniz.
+
+## 3. Kimlərlə paylaşırıq
+Məlumatlarınızı **satmırıq**. Yalnız xidmətin işləməsi üçün aşağıdakı provayderlərə ötürürük:
+- **Google LLC.** Gemini API (mətn, şəkil, video, səs cavabları), Google ilə giriş və şriftlər (Google Fonts).
+- **Railway Corp.** Server və verilənlər bazası (hosting).
+- **fal.ai** və **Runway AI, Inc.** Bu video mühərriklərindən birini seçəndə sorğunuz onlara göndərilir.
+- **Dövlət orqanları.** Yalnız qanunla nəzərdə tutulmuş hallarda və qaydada.
+
+Provayderlər məlumatları öz şərtləri və məxfilik siyasətləri çərçivəsində, xidməti göstərmək üçün emal edir.
+
+## 4. Transsərhəd ötürmə
+Provayderlərimizin serverləri Azərbaycandan kənarda (əsasən ABŞ və Avropada) yerləşir. Ona görə məlumatlarınız xaricə ötürülür. Bunu qanunvericiliyə uyğun, şifrələnmiş kanallar (HTTPS/TLS) ilə və yalnız xidmət üçün lazım olan həcmdə edirik.
+
+## 5. Saxlama müddəti
+- **Söhbətlər və media** siz silənə qədər saxlanılır. Bir söhbəti, bütün söhbətləri (**Ayarlar → Məxfilik**) və ya bütün hesabı (**Ayarlar → Hesab**) silə bilərsiniz.
+- **Hesab silinəndə** profil, söhbətlər, mesajlar, şəkil və videolar dərhal silinir. İstifadə statistikası anonimləşdirilir.
+- Texniki ehtiyat nüsxələrdə məlumatlar qısa müddət qala bilər, sonra avtomatik silinir.
+- **API (biznes inteqrasiyası)** vasitəsilə gələn mesajlar ümumiyyətlə saxlanılmır.
+
+## 6. Təhlükəsizlik
+- Bütün bağlantılar şifrələnir (HTTPS).
+- Şifrələr heşlənir. API açarları yalnız SHA-256 heş kimi saxlanılır.
+- Giriş tokenləri imzalanır. İdarəetmə panelinə giriş məhduddur.
+
+Heç bir sistem tam təhlükəsiz deyil. Məlumat sızması baş versə, qanunun tələb etdiyi qaydada sizə və müvafiq orqanlara məlumat veririk.
+
+## 7. Hüquqlarınız
+Qanuna əsasən aşağıdakı hüquqlarınız var:
+- haqqınızda hansı məlumatların emal olunduğunu bilmək və onların surətini almaq;
+- səhv məlumatları düzəltmək (ad **Ayarlar → Profil**-də dəyişir);
+- məlumatlarınızın silinməsini tələb etmək;
+- emala etiraz etmək və razılığı geri götürmək;
+- hüquqlarınız pozulduğunu düşünürsünüzsə, səlahiyyətli dövlət orqanına və ya məhkəməyə müraciət etmək.
+
+Sorğu üçün **${E}** ünvanına yazın. 30 gün ərzində cavab veririk.
+
+## 8. Uşaqlar
+${P} 18 yaşdan kiçik şəxslər üçün nəzərdə tutulmayıb. Belə şəxsin məlumatlarını topladığımızı aşkar etsək, onları silirik.
+
+## 9. Dəyişikliklər
+Bu siyasəti yeniləyə bilərik. Əhəmiyyətli dəyişikliklər barədə tətbiqdə xəbər veririk. Səhifənin yuxarısındakı tarix son yenilənməni göstərir.
+
+## 10. Əlaqə
+Məxfilik sualları üçün: **${E}**`,
+
+    en: `This policy explains how ${P} collects, uses and protects your personal data. We process data in line with the **Law of the Republic of Azerbaijan "On Personal Data"** (11 May 2010, No. 998-IIIQ). The owner and operator of the data is **${O}**.
+
+## In short
+- We **don't sell** your chats and **don't use them to train models**.
+- We use no advertising or tracking cookies.
+- You can delete your chats and your account yourself at any time.
+
+## 1. What we collect
+**Account**
+- Email address and name.
+- A one-way hash (scrypt) of your password. We never store the password itself.
+- If you sign in with Google: your Google account ID, name and profile picture URL.
+
+**Content**
+- Messages, files and images you send.
+- Generated answers, images and videos.
+- Chat titles.
+
+**Voice**
+- Your voice is streamed to Google in real time to generate replies.
+- ${P} does not store recordings.
+
+**Usage**
+- The type of action (for example, "image generated"), credits spent and the time.
+- We use this to keep your balance and prevent abuse.
+
+**Technical**
+- Your IP address, kept only in server memory for rate limiting.
+- Error records, with emails, phone numbers and keys redacted.
+
+**On your device**
+- Your sign-in token, language and theme, kept in local storage.
+- No advertising or analytics cookies.
+
+## 2. Why we process it
+| Purpose | Basis |
+|---|---|
+| Account, sign-in, showing your chats | Performance of contract |
+| AI answers, images, video, voice | Performance of contract |
+| Credit accounting | Performance of contract |
+| Security, abuse and spam prevention | Legitimate interest |
+| Complying with the law | Legal obligation |
+| Important service notices | Performance of contract |
+
+By creating an account you consent to processing as described here. You can withdraw consent by deleting your account.
+
+## 3. Who we share it with
+We **do not sell** your data. We pass it only to providers that run the service:
+- **Google LLC.** The Gemini API (text, image, video and voice), Google sign-in, and fonts (Google Fonts).
+- **Railway Corp.** Servers and database (hosting).
+- **fal.ai** and **Runway AI, Inc.** They receive your request when you choose one of their video engines.
+- **Authorities.** Only where and as the law requires.
+
+Providers process data under their own terms and privacy policies, only to provide the service.
+
+## 4. International transfers
+Our providers' servers are outside Azerbaijan, mainly in the US and Europe, so your data is transferred abroad. We do this as the law allows, over encrypted channels (HTTPS/TLS), and only as far as the service needs.
+
+## 5. Retention
+- **Chats and media** are kept until you delete them. You can delete one chat, all chats (**Settings → Privacy**) or your whole account (**Settings → Account**).
+- **When you delete your account**, your profile, chats, messages, images and videos are deleted immediately. Usage statistics are anonymized.
+- Technical backups may keep data for a short time before it is deleted automatically.
+- Messages sent through the **business API** are not stored at all.
+
+## 6. Security
+- All connections use HTTPS.
+- Passwords are hashed. API keys are stored only as SHA-256 hashes.
+- Sign-in tokens are signed, and admin access is restricted.
+
+No system is perfectly secure. If a breach happens, we notify you and the authorities as the law requires.
+
+## 7. Your rights
+Under the law, you have these rights:
+- to know what data about you is processed, and to get a copy;
+- to correct inaccurate data (change your name in **Settings → Profile**);
+- to have your data deleted;
+- to object to processing and withdraw consent;
+- to complain to the competent authority or a court if you believe your rights were violated.
+
+Send requests to **${E}**. We reply within 30 days.
+
+## 8. Children
+${P} is not intended for anyone under 18. If we learn we hold such a person's data, we delete it.
+
+## 9. Changes
+We may update this policy and will announce significant changes in the app. The date at the top shows the last update.
+
+## 10. Contact
+Privacy questions: **${E}**`,
+  },
+};
+
+const acceptableUse: LegalDoc = {
+  id: "acceptable-use",
+  title: { az: "Qəbuledilən istifadə qaydaları", en: "Acceptable Use Policy" },
+  summary: {
+    az: "Flex ilə nəyi etmək olmaz",
+    en: "What you may not do with Flex",
+  },
+  body: {
+    az: `${P}-dən məsuliyyətlə istifadə edin. Aşağıdakılar **qadağandır** və hesabın bağlanmasına səbəb ola bilər.
+
+## Qanunsuz və təhlükəli fəaliyyət
+- Qanunsuz fəaliyyəti planlaşdırmaq və ya ona kömək etmək.
+- Silah, partlayıcı, kimyəvi, bioloji, radioloji və ya nüvə təhlükəsi yaradan vasitələrin hazırlanması.
+- Zərərli proqram, viruslar, fişinq, sistemlərə icazəsiz giriş.
+- Terrorizmi, zorakılığı və ya ekstremizmi təbliğ etmək.
+
+## Uşaqların təhlükəsizliyi
+- Yetkinlik yaşına çatmayanları cinsi xarakterli və ya istismara yönəlmiş şəkildə təsvir edən **istənilən məzmun mütləq qadağandır**.
+- Belə hallar barədə səlahiyyətli orqanlara məlumat verilir.
+
+## Başqalarına zərər
+- Təhqir, hədə, təqib, nifrət nitqi, ayrı-seçkilik.
+- Real şəxslərin razılığı olmadan intim, alçaldıcı və ya aldadıcı təsvirlərini (deepfake) yaratmaq.
+- Başqasının şəxsi məlumatlarını (ünvan, telefon, sənədlər) toplamaq və ya yaymaq.
+- Başqa şəxsi, şirkəti və ya dövlət orqanını təqlid etmək.
+
+## Aldatma
+- Fırıldaqçılıq, saxta sənəd, saxta rəy və ya saxta qəbz hazırlamaq.
+- Seçkilər, sağlamlıq və ya fövqəladə hallar barədə qəsdən yanlış məlumat yaymaq.
+- Süni intellektlə yaradılan məzmunu aldatmaq məqsədilə insan işi kimi təqdim etmək.
+
+## Hüquq pozuntuları
+- Müəllif hüququ, ticarət nişanı və ya digər əqli mülkiyyət hüquqlarını pozmaq.
+- Başqasının əsərini icazəsiz surətdə çıxarıb yaymaq.
+
+## Xidmətə qarşı hərəkətlər
+- Limitləri, təhlükəsizlik filtrlərini və ya kredit sistemini aşmağa cəhd.
+- Spam, botlarla kütləvi sorğu, xidmətin işini pozmaq.
+- Hesabı və ya API açarını başqaları ilə paylaşmaq və ya satmaq.
+
+## Yüksək riskli sahələr
+Tibb, hüquq, maliyyə, işə qəbul və ya kredit kimi insanlara ciddi təsir edən qərarlarda ${P}-in nəticələrindən istifadə edirsinizsə, son qərarı səlahiyyətli insan verməlidir.
+
+## Pozuntu barədə məlumat vermək
+Qaydaların pozulduğunu görsəniz, **${E}** ünvanına yazın.`,
+
+    en: `Use ${P} responsibly. The following is **prohibited** and may lead to account closure.
+
+## Illegal and dangerous activity
+- Planning or assisting illegal activity.
+- Developing weapons, explosives, or chemical, biological, radiological or nuclear threats.
+- Malware, viruses, phishing and unauthorized access to systems.
+- Promoting terrorism, violence or extremism.
+
+## Child safety
+- **Any content that sexualizes or exploits minors is strictly prohibited.**
+- We report such cases to the authorities.
+
+## Harming others
+- Harassment, threats, stalking, hate speech and discrimination.
+- Intimate, degrading or deceptive images of real people without their consent (deepfakes).
+- Collecting or exposing other people's personal data, such as addresses, phone numbers or documents.
+- Impersonating a person, company or government body.
+
+## Deception
+- Fraud, or fake documents, reviews or receipts.
+- Deliberately spreading false information about elections, health or emergencies.
+- Presenting AI-generated content as human-made in order to deceive.
+
+## Rights violations
+- Infringing copyright, trademarks or other intellectual property.
+- Copying and distributing others' works without permission.
+
+## Abusing the service
+- Trying to get around limits, safety filters or the credit system.
+- Spam, bulk automated requests, or disrupting the service.
+- Sharing or selling your account or API key.
+
+## High-stakes decisions
+If you use ${P} output in decisions that seriously affect people, such as medical, legal, financial, hiring or credit decisions, a qualified person must make the final call.
+
+## Reporting
+Report violations to **${E}**.`,
+  },
+};
+
+const aiNotice: LegalDoc = {
+  id: "ai-notice",
+  title: { az: "Süni intellekt bildirişi", en: "AI Notice" },
+  summary: {
+    az: "Flex necə işləyir və nəticələrə nə qədər güvənmək olar",
+    en: "How Flex works and how far to trust its output",
+  },
+  body: {
+    az: `## Siz süni intellektlə danışırsınız
+${P} insan deyil. Cavablar Google Gemini və digər süni intellekt modelləri ilə avtomatik yaradılır.
+
+## Nəticələr səhv ola bilər
+- ${P} inamlı tonda, amma yanlış məlumat verə bilər.
+- Faktları, rəqəmləri, mənbələri və kodu yoxlayın.
+- Biliklərin müəyyən kəsim tarixi var. Son hadisələri bilməyə bilər.
+- Tibbi, hüquqi, maliyyə və psixoloji mövzularda nəticələr məlumat xarakterlidir. Mütəxəssis məsləhətini əvəz etmir.
+
+## Yaradılan şəkil və videolar
+- Süni intellektlə yaradılıb və real hadisələri əks etdirmir.
+- Real insanlar kimi görünən şəxslər uydurmadır, əgər siz real şəxsin təsvirini istəməmisinizsə. Bu halda məsuliyyət sizin üzərinizdədir.
+- Paylaşanda bunların süni intellektlə yaradıldığını qeyd etməyiniz tövsiyə olunur.
+
+## Kod
+${P}-in yazdığı kodu istifadədən əvvəl yoxlayın və test edin. Önizləmə funksiyası kodu təcrid olunmuş mühitdə işlədir və hesabınıza toxunmur.
+
+## Təhlükəsizlik
+${P} zərərli sorğuları rədd etmək üçün qurulub, amma heç bir filtr mükəmməl deyil. Uyğunsuz cavab görsəniz, **${E}** ünvanına bildirin.
+
+## Böhran vəziyyəti
+Özünüzə və ya başqasına zərər vermək fikriniz varsa, dərhal **112**-yə zəng edin və ya yaxın birinə müraciət edin. ${P} təcili yardım xidməti deyil.`,
+
+    en: `## You are talking to AI
+${P} is not a person. Answers are generated automatically by Google Gemini and other AI models.
+
+## Output can be wrong
+- ${P} can sound confident and still be wrong.
+- Check facts, numbers, sources and code.
+- Its knowledge has a cutoff, so it may not know recent events.
+- Medical, legal, financial and psychological output is for information only and does not replace a professional.
+
+## Generated images and video
+- They are made by AI and don't show real events.
+- People who look real are fictional, unless you asked for a real person. In that case you are responsible.
+- When you share them, we recommend saying they are AI-generated.
+
+## Code
+Review and test code from ${P} before you use it. The preview feature runs code in an isolated sandbox that cannot touch your account.
+
+## Safety
+${P} is built to refuse harmful requests, but no filter is perfect. Report inappropriate answers to **${E}**.
+
+## Crisis
+If you are thinking about harming yourself or someone else, call **112** now or reach out to someone close to you. ${P} is not an emergency service.`,
+  },
+};
+
+export const LEGAL_DOCS: LegalDoc[] = [terms, privacy, acceptableUse, aiNotice];
+export const getLegalDoc = (id: string) => LEGAL_DOCS.find((d) => d.id === id);
