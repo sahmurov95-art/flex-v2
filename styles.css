@@ -694,6 +694,10 @@ a.file-chip:hover { background: var(--bg-hover); }
 
 .lang-select { width: auto; min-width: 190px; height: 38px; padding: 0 12px; font-size: 15px; }
 
+.mic-btn { color: var(--text-2); }
+.mic-btn.on { color: #fff; background: #e5484d; animation: mic-pulse 1.2s ease-in-out infinite; }
+@keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.45); } 50% { box-shadow: 0 0 0 7px rgba(229, 72, 77, 0); } }
+
 /* ---------- Admin tabs ---------- */
 .admin-tabs { display: flex; width: fit-content; max-width: 100%; overflow-x: auto; margin: 0 0 18px; scrollbar-width: none; }
 .admin-tabs button { flex: none; }

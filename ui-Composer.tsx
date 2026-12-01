@@ -1,8 +1,10 @@
+import { startDictation } from "./lib-dictation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FILE_ACCEPT, fileToAttachment } from "./lib-api";
 import { useApp, useDismiss } from "./state";
 import {
   IconArrowUp,
+  IconMic,
   IconBulb,
   IconCheck,
   IconChevronDown,
@@ -55,7 +57,7 @@ interface Props {
 const isTouch = () => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
 export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onVoice, autoFocus, prefill }: Props) {
-  const { t, config, toast, user } = useApp();
+  const { t, config, toast, user, lang } = useApp();
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -97,6 +99,27 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
   };
 
   const canSend = !busy && (text.trim().length > 0 || (opts.mode === "chat" && !!attachment));
+
+  // Dictation: speak instead of typing; words land in the message box (user still presses send).
+  const [dictation, setDictation] = useState<"idle" | "listening" | "processing">("idle");
+  const dictRef = useRef<{ stop: () => void } | null>(null);
+  const baseRef = useRef("");
+  useEffect(() => () => dictRef.current?.stop(), []);
+  const toggleDictation = () => {
+    if (dictation === "listening") {
+      dictRef.current?.stop();
+      return;
+    }
+    baseRef.current = text.trim();
+    dictRef.current = startDictation(lang, {
+      onText: (spoken) => setText(baseRef.current ? `${baseRef.current} ${spoken}` : spoken),
+      onState: (s) => {
+        setDictation(s);
+        if (s === "idle") dictRef.current = null;
+      },
+      onError: (m) => toast(m),
+    });
+  };
   const submit = () => {
     if (!canSend) return;
     if (attachment?.kind === "file" && opts.mode !== "chat") return toast(t("fileChatOnly"));
@@ -317,6 +340,17 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
             </div>
           )}
 
+          {!busy && (
+            <button
+              className={`icon-btn mic-btn${dictation !== "idle" ? " on" : ""}`}
+              onClick={toggleDictation}
+              aria-label={t("dictate")}
+              title={t("dictate")}
+              disabled={dictation === "processing"}
+            >
+              {dictation === "processing" ? <span className="spinner xs" /> : <IconMic size={18} />}
+            </button>
+          )}
           {busy ? (
             <button className="send-btn" onClick={onStop} aria-label={t("stop")}>
               <IconStop size={16} />

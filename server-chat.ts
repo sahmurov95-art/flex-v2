@@ -110,6 +110,51 @@ export function chatRouter(): Router {
     })
   );
 
+  // Dictation fallback: short voice note → text (browsers without built-in speech recognition, iPhone home-screen app).
+  const transcribeLimiter = rateLimit({ windowMs: 60_000, max: 20, key: (req) => `stt:${(req as AuthedRequest).user!.id}` });
+  r.post(
+    "/transcribe",
+    transcribeLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      const data = String(req.body?.data ?? "");
+      const raw = String(req.body?.mimeType ?? "audio/mp4").split(";")[0].toLowerCase();
+      if (!data || data.length > 10_000_000 || !/^audio\/(mp4|m4a|aac|webm|ogg|wav|mpeg|mp3|x-m4a)$/.test(raw)) throw new HttpError(400, "Səs yazısı qəbul olunmadı.");
+      const mimeType = raw === "audio/x-m4a" || raw === "audio/m4a" ? "audio/mp4" : raw;
+      const language = LANGUAGE_NAMES[String(req.body?.language ?? "")] ?? "the speaker's language";
+      let lastErr: unknown;
+      for (const model of modelAttempts(CHAT_MODELS["flex-flash"].id)) {
+        try {
+          const r2 = await ai().models.generateContent({
+            model,
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  { inlineData: { data, mimeType } },
+                  {
+                    text:
+                      `Transcribe this voice message exactly as spoken (expected language: ${language}; keep the original language if different). ` +
+                      "Add normal punctuation. Output ONLY the transcript text, nothing else. If there is no speech, output nothing.",
+                  },
+                ],
+              },
+            ],
+            config: { temperature: 0 },
+          });
+          const tokens = { input: 0, output: 0 };
+          addTokens(tokens, r2.usageMetadata);
+          recordAiUsage({ kind: "chat", model, input: tokens.input, output: tokens.output, userId: req.user!.id });
+          return res.json({ text: (r2.text ?? "").trim() });
+        } catch (err) {
+          lastErr = err;
+          if (!isRetryable(err)) break;
+        }
+      }
+      const e = toUserError(lastErr);
+      throw new HttpError(e.status, e.message, e.code);
+    })
+  );
+
   // 👍 / 👎 on an answer (stored on the message; 0 clears it).
   r.patch(
     "/messages/:id/feedback",
