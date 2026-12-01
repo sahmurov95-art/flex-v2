@@ -11,7 +11,24 @@ import crypto from "crypto";
 import express from "express";
 import type { NextFunction, Request, Response, Router } from "express";
 import { ThinkingLevel } from "@google/genai";
-import { ai, CHAT_MODELS } from "./server-ai.ts";
+import { ai, CHAT_MODELS, FALLBACK_MODELS, isRetryable } from "./server-ai.ts";
+
+type GenParams = Parameters<ReturnType<typeof ai>["models"]["generateContent"]>[0];
+
+/** Fast model first, then backups — no sleeps, the 7.5 s deadline (abortSignal) still applies. */
+async function generateWithFallback(params: GenParams) {
+  const models = [params.model, ...FALLBACK_MODELS.filter((m) => m !== params.model)];
+  let lastErr: unknown;
+  for (const model of models) {
+    try {
+      return await ai().models.generateContent({ ...params, model });
+    } catch (err) {
+      lastErr = err;
+      if ((params.config as { abortSignal?: AbortSignal })?.abortSignal?.aborted || !isRetryable(err)) throw err;
+    }
+  }
+  throw lastErr;
+}
 import { one, q } from "./server-db.ts";
 
 // ---------------------------------------------------------------------------
@@ -205,7 +222,7 @@ export function v1Router(): Router {
       const abort = new AbortController();
       const timer = setTimeout(() => abort.abort(), DEADLINE_MS);
       try {
-        const response = await ai().models.generateContent({
+        const response = await generateWithFallback({
           model: MODEL,
           contents: body.messages.map((m) => ({
             role: m.role === "assistant" ? "model" : "user",

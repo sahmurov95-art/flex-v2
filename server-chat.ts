@@ -1,7 +1,7 @@
 import express from "express";
 import type { Router, Response } from "express";
 import { ThinkingLevel } from "@google/genai";
-import { ai, CHAT_MODELS, LANGUAGE_NAMES, toUserError } from "./server-ai.ts";
+import { ai, CHAT_MODELS, errorText, isRetryable, LANGUAGE_NAMES, modelAttempts, sleep, toUserError } from "./server-ai.ts";
 import type { ChatModelKey } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
@@ -171,33 +171,46 @@ export function chatRouter(): Router {
       let full = "";
       const sources = new Map<string, string>();
       try {
-        const stream = await ai().models.generateContentStream({
-          model: model.id,
-          contents,
-          config: {
-            abortSignal: abort.signal,
-            systemInstruction: systemPrompt({
-              modelLabel: model.label,
-              language: LANGUAGE_NAMES[body.language] ?? "Azerbaijani",
-              custom: typeof body.instructions === "string" ? body.instructions.trim().slice(0, 2000) : "",
-              think,
-              research,
-              code,
-            }),
-            ...(think || research ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } } : {}),
-            ...(research ? { tools: [{ googleSearch: {} }] } : {}),
-          },
-        });
+        // Try the chosen model, retry once, then fall back to backup models if Google is overloaded.
+        const attempts = modelAttempts(model.id);
+        for (let i = 0; i < attempts.length; i++) {
+          const modelId = attempts[i];
+          try {
+            const stream = await ai().models.generateContentStream({
+              model: modelId,
+              contents,
+              config: {
+                abortSignal: abort.signal,
+                systemInstruction: systemPrompt({
+                  modelLabel: model.label,
+                  language: LANGUAGE_NAMES[body.language] ?? "Azerbaijani",
+                  custom: typeof body.instructions === "string" ? body.instructions.trim().slice(0, 2000) : "",
+                  think,
+                  research,
+                  code,
+                }),
+                ...(think || research ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } } : {}),
+                ...(research ? { tools: [{ googleSearch: {} }] } : {}),
+              },
+            });
 
-        for await (const chunk of stream) {
-          if (abort.signal.aborted) break;
-          const text = chunk.text;
-          if (text) {
-            full += text;
-            send({ type: "delta", text });
-          }
-          for (const g of chunk.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) {
-            if (g.web?.uri && !sources.has(g.web.uri)) sources.set(g.web.uri, g.web.title || g.web.uri);
+            for await (const chunk of stream) {
+              if (abort.signal.aborted) break;
+              const text = chunk.text;
+              if (text) {
+                full += text;
+                send({ type: "delta", text });
+              }
+              for (const g of chunk.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) {
+                if (g.web?.uri && !sources.has(g.web.uri)) sources.set(g.web.uri, g.web.title || g.web.uri);
+              }
+            }
+            break;
+          } catch (err) {
+            const last = i === attempts.length - 1;
+            if (abort.signal.aborted || full || last || !isRetryable(err)) throw err;
+            console.warn(`[chat] ${modelId} cavab vermədi (${errorText(err).slice(0, 120)}), növbəti cəhd...`);
+            if (attempts[i + 1] === modelId) await sleep(900);
           }
         }
 

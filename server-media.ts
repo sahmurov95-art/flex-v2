@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import express from "express";
 import type { Router } from "express";
-import { ai, IMAGE_MODEL, toUserError, VIDEO_MODEL } from "./server-ai.ts";
+import { ai, IMAGE_MODEL, isRetryable, sleep, toUserError, VIDEO_MODEL } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { config } from "./server-config.ts";
@@ -26,10 +26,17 @@ async function generatePrimaryImage(prompt: string, aspectRatio: string, attachm
   if (attachment) parts.push({ inlineData: attachment });
   parts.push({ text: prompt });
 
-  const response = await ai().models.generateContent({
-    model: IMAGE_MODEL,
-    contents: { parts },
-    config: { imageConfig: { aspectRatio } },
+  const request = () =>
+    ai().models.generateContent({
+      model: IMAGE_MODEL,
+      contents: { parts },
+      config: { imageConfig: { aspectRatio } },
+    });
+  // One short retry when Google reports the image model as temporarily overloaded.
+  const response = await request().catch(async (err) => {
+    if (!isRetryable(err)) throw err;
+    await sleep(1200);
+    return request();
   });
   let caption = "";
   for (const part of response.candidates?.[0]?.content?.parts ?? []) {

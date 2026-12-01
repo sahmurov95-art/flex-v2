@@ -24,6 +24,31 @@ export const CHAT_MODELS = {
 } as const;
 export type ChatModelKey = keyof typeof CHAT_MODELS;
 
+/**
+ * Backup chat models used when the chosen one is overloaded (Google 503 "high demand") or missing.
+ * Override with FLEX_MODEL_FALLBACK="model-a,model-b" in Railway → Variables.
+ */
+export const FALLBACK_MODELS = (process.env.FLEX_MODEL_FALLBACK || "gemini-3.8-flash,gemini-3.5-flash")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+/** Order of models to try for one request: the chosen model twice (short retry), then backups. */
+export function modelAttempts(primary: string): string[] {
+  const backups = [...FALLBACK_MODELS, CHAT_MODELS["flex-pro"].id, CHAT_MODELS["flex-flash"].id].filter(
+    (m, i, a) => m !== primary && a.indexOf(m) === i
+  );
+  return [primary, primary, ...backups];
+}
+
+/** True for temporary provider-side problems worth retrying on another attempt/model. */
+export function isRetryable(err: unknown): boolean {
+  const t = errorText(err);
+  return /\b(503|429|500|404)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|NOT_FOUND|not found|INTERNAL/i.test(t);
+}
+
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export const IMAGE_MODEL = envModel("FLEX_MODEL_IMAGE", "gemini-3.1-flash-lite-image");
 export const VIDEO_MODEL = envModel("FLEX_MODEL_VIDEO", "gemini-omni-1.2-flash");
 
@@ -84,7 +109,7 @@ export function toUserError(err: unknown): { status: number; message: string; co
   if (raw.includes("API_KEY_INVALID") || (raw.includes("400") && raw.includes("API key"))) {
     return { status: 502, code: "PROVIDER_AUTH", message: "AI xidməti hazırda əlçatan deyil." };
   }
-  if (raw.includes("RESOURCE_EXHAUSTED") || raw.includes("429")) {
+  if (/RESOURCE_EXHAUSTED|\b429\b|\b503\b|UNAVAILABLE|high demand|overloaded/i.test(raw)) {
     return {
       status: 503,
       code: "PROVIDER_BUSY",
