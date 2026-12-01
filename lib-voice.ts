@@ -3,14 +3,24 @@
 export type VoiceState = "connecting" | "listening" | "speaking" | "error" | "closed";
 export type VideoSource = "camera" | "screen";
 
-/** Screen sharing exists on desktop browsers (and Android Chrome), not on iPhone/iPad Safari. */
-export const canShareScreen = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
+/**
+ * Screen sharing works in desktop browsers only. Phones/tablets (iOS Safari, Android Chrome) either lack
+ * getDisplayMedia or expose it but always reject — sharing a phone screen needs a native app.
+ */
+export const canShareScreen = () => {
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) return false;
+  const uaMobile = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile;
+  const touchMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1; // iPadOS
+  return !(uaMobile || touchMac || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent));
+};
 
 export interface VoiceHandlers {
   onState: (s: VoiceState) => void;
   onTranscript: (who: "user" | "flex", text: string) => void;
   onLevel: (level: number) => void;
   onError: (message: string) => void;
+  /** Flex points at something on the camera/screen frame (0–1000 coordinates). */
+  onPoint?: (x: number, y: number, label: string) => void;
 }
 
 const WORKLET = `
@@ -121,8 +131,11 @@ export class VoiceSession {
     }
   }
 
-  private onMessage(msg: { type: string; data?: string; text?: string; error?: string }) {
+  private onMessage(msg: { type: string; data?: string; text?: string; error?: string; x?: number; y?: number; label?: string }) {
     switch (msg.type) {
+      case "point":
+        if (typeof msg.x === "number" && typeof msg.y === "number") this.h.onPoint?.(msg.x, msg.y, msg.label || "");
+        break;
       case "ready":
         this.ready = true;
         this.h.onState("listening");

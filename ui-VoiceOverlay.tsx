@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type React from "react";
 import { session } from "./lib-api";
 import { canShareScreen, VoiceSession } from "./lib-voice";
 import type { VideoSource, VoiceState } from "./lib-voice";
@@ -17,6 +18,13 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
   const previewRef = useRef<HTMLVideoElement>(null);
   const [video, setVideo] = useState<VideoSource | null>(null);
   const [facing, setFacing] = useState<"user" | "environment">("environment");
+  const [aspect, setAspect] = useState(16 / 9);
+  const [marker, setMarker] = useState<{ x: number; y: number; label: string; id: number } | null>(null);
+  useEffect(() => {
+    if (!marker) return;
+    const tm = setTimeout(() => setMarker((m) => (m?.id === marker.id ? null : m)), 8000);
+    return () => clearTimeout(tm);
+  }, [marker]);
 
   const toggleVideo = async (source: VideoSource, nextFacing = facing) => {
     const s = sessionRef.current;
@@ -28,7 +36,12 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
     }
     try {
       const stream = await s.startVideo(source, nextFacing);
-      if (previewRef.current) previewRef.current.srcObject = stream;
+      if (previewRef.current) {
+        const v = previewRef.current;
+        v.srcObject = stream;
+        v.onloadedmetadata = () => v.videoWidth && setAspect(v.videoWidth / v.videoHeight);
+      }
+      setMarker(null);
       setVideo(source);
       setFacing(nextFacing);
       setError("");
@@ -45,6 +58,7 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
         setLine((prev) => (lastWho.current === who ? prev + text : text));
         lastWho.current = who;
       },
+      onPoint: (x, y, label) => setMarker({ x, y, label, id: Date.now() }),
       onLevel: (level) => {
         if (orbRef.current) orbRef.current.style.transform = `scale(${1 + Math.min(level, 0.6) * 0.35})`;
       },
@@ -69,13 +83,26 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
     <div className={`voice${video ? " with-video" : ""}`} role="dialog" aria-modal="true" aria-label={t("voice")}>
       <div />
       <div className="voice-stage">
-        <video
-          ref={previewRef}
-          className={`voice-preview${video ? " on" : ""}${video === "camera" && facing === "user" ? " mirror" : ""}`}
-          muted
-          playsInline
-          autoPlay
-        />
+        <div className={`voice-frame${video ? " on" : ""}`} style={{ aspectRatio: String(aspect), ["--ar" as string]: aspect } as React.CSSProperties}>
+          <video
+            ref={previewRef}
+            className={`voice-preview${video === "camera" && facing === "user" ? " mirror" : ""}`}
+            muted
+            playsInline
+            autoPlay
+          />
+          {video && marker && (
+            <div
+              key={marker.id}
+              className="voice-marker"
+              // Frames are sent un-mirrored; the selfie preview is mirrored, so mirror the marker too.
+              style={{ left: `${(video === "camera" && facing === "user" ? 1000 - marker.x : marker.x) / 10}%`, top: `${marker.y / 10}%` }}
+            >
+              <span className="ring" />
+              {marker.label && <span className="tag">{marker.label}</span>}
+            </div>
+          )}
+        </div>
         <div ref={orbRef} className={`orb${state === "connecting" ? " idle" : ""}${video ? " small" : ""}`} />
         <div className="voice-status">{status}</div>
       </div>

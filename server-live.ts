@@ -1,6 +1,6 @@
 import type http from "http";
 import { WebSocketServer, WebSocket } from "ws";
-import { Modality } from "@google/genai";
+import { Modality, Type } from "@google/genai";
 import type { LiveServerMessage } from "@google/genai";
 import { ai, errorText, IDENTITY_RULES, LANGUAGE_NAMES, LIVE_MODELS, logLiveModels, toUserError } from "./server-ai.ts";
 import { userFromToken } from "./server-auth.ts";
@@ -12,6 +12,28 @@ import { voiceMinutesLeft } from "./server-billing.ts";
 import { liveStatus, recordError } from "./server-system.ts";
 
 const MAX_SESSION_MS = 15 * 60_000;
+
+/** Lets Flex point at something on the camera/screen frame; the app draws a marker on its preview. */
+const POINT_TOOL = {
+  functionDeclarations: [
+    {
+      name: "point_at",
+      description:
+        "Show the user exactly where something is on the latest camera or screen frame by drawing a marker there " +
+        "(e.g. which button to tap, which object you mean). Coordinates are on the frame: x from 0 (left) to 1000 (right), " +
+        "y from 0 (top) to 1000 (bottom). Always also say it out loud.",
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          x: { type: Type.NUMBER, description: "Horizontal position 0–1000 (left → right)" },
+          y: { type: Type.NUMBER, description: "Vertical position 0–1000 (top → bottom)" },
+          label: { type: Type.STRING, description: "Very short label shown next to the marker, in the user's language" },
+        },
+        required: ["x", "y"],
+      },
+    },
+  ],
+};
 const activeByUser = new Map<string, number>();
 const activeByKey = new Map<string, number>();
 const MAX_PER_KEY = Number(process.env.V1_VOICE_MAX_PARALLEL) || 20;
@@ -66,7 +88,7 @@ export function attachLive(server: http.Server): void {
     }, MAX_SESSION_MS);
 
     /** Opens a Gemini Live session (tries every model × API version). Null = failed (client already told). */
-    const connectLive = async (systemInstruction: string): Promise<typeof session> => {
+    const connectLive = async (systemInstruction: string, withVision = false): Promise<typeof session> => {
         // Try each model on the default API version, then v1alpha, until one connects.
         const attempts = LIVE_MODELS.flatMap((model) => [
           { model, apiVersion: undefined as string | undefined },
@@ -86,6 +108,7 @@ export function attachLive(server: http.Server): void {
                 outputAudioTranscription: {},
                 // Camera/screen frames fill the context fast (audio+video sessions are otherwise cut at ~2 min).
                 contextWindowCompression: { slidingWindow: {} },
+                ...(withVision ? { tools: [POINT_TOOL] } : {}),
                 systemInstruction,
               },
               callbacks: {
@@ -98,6 +121,24 @@ export function attachLive(server: http.Server): void {
                     if (part.inlineData?.data) send({ type: "audio", data: part.inlineData.data });
                   }
                   if (c?.interrupted) send({ type: "interrupted" });
+                  const calls = m.toolCall?.functionCalls ?? [];
+                  if (calls.length) {
+                    for (const fc of calls) {
+                      const a = (fc.args ?? {}) as { x?: unknown; y?: unknown; label?: unknown };
+                      const x = Number(a.x);
+                      const y = Number(a.y);
+                      if (fc.name === "point_at" && Number.isFinite(x) && Number.isFinite(y)) {
+                        send({ type: "point", x: Math.max(0, Math.min(1000, x)), y: Math.max(0, Math.min(1000, y)), label: String(a.label ?? "").slice(0, 60) });
+                      }
+                    }
+                    try {
+                      session?.sendToolResponse({
+                        functionResponses: calls.map((fc) => ({ id: fc.id, name: fc.name, response: { result: "marker shown" } })),
+                      });
+                    } catch {
+                      /* session closing */
+                    }
+                  }
                   if (c?.turnComplete) send({ type: "turnComplete" });
                 },
                 onerror: (err: unknown) => {
@@ -195,8 +236,11 @@ export function attachLive(server: http.Server): void {
           `You are Flex, a warm, intelligent and concise real-time voice assistant. Speak naturally in ${language} unless asked to switch.\n` +
           `The user can turn on their camera or share their screen; you then receive live image frames. When frames arrive, ` +
           `look at them carefully and answer about what you actually see (objects, text, code, errors, places). Never claim to see ` +
-          `something when no frames have arrived; if asked, tell them to tap the camera or screen button.\n${IDENTITY_RULES}`;
-        session = await connectLive(systemInstruction);
+          `something when no frames have arrived; if asked, tell them to tap the camera or screen button. ` +
+          `When the user asks where to tap/click, which thing you mean, or to mark/show something, call point_at with its ` +
+          `position on the latest frame and explain it in words too (e.g. "the blue button at the top right"). ` +
+          `Guide step by step: one action at a time, then wait for the next frame to confirm.\n${IDENTITY_RULES}`;
+        session = await connectLive(systemInstruction, true);
         if (!session) return;
         clearTimeout(setupTimer);
         await logUsage(user.id, "voice");

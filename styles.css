@@ -894,8 +894,14 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 .cost-alert a.btn, .cost-row a.btn { text-decoration: none; }
 /* Voice + camera / screen share */
 .voice-stage { display: flex; flex-direction: column; align-items: center; width: 100%; }
-.voice-preview { display: none; width: 100%; max-width: 560px; max-height: 52vh; border-radius: var(--radius-lg); background: #000; object-fit: cover; border: 1px solid var(--border); }
-.voice-preview.on { display: block; }
+.voice-frame { display: none; position: relative; border-radius: var(--radius-lg); overflow: hidden; background: #000; border: 1px solid var(--border); }
+.voice-frame.on { display: block; }
+.voice-frame { width: min(100%, 560px, calc(52vh * var(--ar, 1.78))); }
+.voice-preview { display: block; width: 100%; height: 100%; object-fit: contain; }
+.voice-marker { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
+.voice-marker .ring { display: block; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #ffd60a; box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.35), 0 0 18px rgba(255, 214, 10, 0.8); animation: mark-pulse 1.1s ease-in-out infinite; }
+.voice-marker .tag { position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; background: #ffd60a; color: #111; font-size: 13px; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
+@keyframes mark-pulse { 50% { transform: scale(1.18); } }
 .voice-preview.mirror { transform: scaleX(-1); }
 .voice.with-video .orb.small { width: 54px; height: 54px; margin-top: -27px; position: relative; z-index: 1; box-shadow: 0 0 30px rgba(220, 220, 210, 0.25); }
 .voice.with-video .voice-status { margin-top: 10px; }
