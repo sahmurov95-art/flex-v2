@@ -3,6 +3,25 @@ import { App } from "./App";
 import { AppProvider } from "./state";
 import "./styles.css";
 
+// iPhone home-screen app: iOS reports a viewport that is shorter than the screen (status bar height),
+// which left an empty strip under the message box. Pin the app to the real screen and lift it above
+// the keyboard ourselves using visualViewport.
+const standalone =
+  matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+if (standalone) {
+  document.documentElement.classList.add("standalone");
+  const vv = window.visualViewport;
+  const sync = () => {
+    const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    document.documentElement.style.setProperty("--kb", `${kb}px`);
+    document.documentElement.classList.toggle("kb-open", kb > 80);
+    if (window.scrollY) window.scrollTo(0, 0);
+  };
+  vv?.addEventListener("resize", sync);
+  vv?.addEventListener("scroll", sync);
+  sync();
+}
+
 // No StrictMode: its double-run of effects would open two voice sockets and replay one-time OAuth codes.
 createRoot(document.getElementById("root")!).render(
   <AppProvider>
