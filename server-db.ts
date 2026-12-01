@@ -88,6 +88,9 @@ create table if not exists api_keys (
   revoked_at   timestamptz
 );
 
+-- Assistant profile per API key: name, instructions, knowledge base, topic restriction.
+alter table api_keys add column if not exists profile jsonb not null default '{}'::jsonb;
+
 create table if not exists settings (
   key   text primary key,
   value jsonb not null

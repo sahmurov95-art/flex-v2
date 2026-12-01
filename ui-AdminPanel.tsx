@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
 import { IconSearch } from "./ui-Icons";
+import { AssistantProfileEditor } from "./ui-AssistantProfile";
 
 interface AdminUser {
   id: string;
@@ -289,6 +290,7 @@ function ApiKeys() {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [name, setName] = useState("viviinn");
   const [fresh, setFresh] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ApiKey | null>(null);
 
   const load = useCallback(() => {
     api<{ keys: ApiKey[] }>("/admin/api-keys")
@@ -367,9 +369,14 @@ function ApiKeys() {
                     <td>{k.revoked_at ? <span className="badge bad">Ləğv edilib</span> : <span className="badge">Aktiv</span>}</td>
                     <td>
                       {!k.revoked_at && (
-                        <button className="btn btn-ghost btn-danger" style={{ height: 30, fontSize: 13 }} onClick={() => revoke(k)}>
-                          Ləğv et
-                        </button>
+                        <div className="row" style={{ flexWrap: "nowrap", gap: 4 }}>
+                          <button className="btn btn-secondary" style={{ height: 30, fontSize: 13 }} onClick={() => setEditing(k)}>
+                            Asistent
+                          </button>
+                          <button className="btn btn-ghost btn-danger" style={{ height: 30, fontSize: 13 }} onClick={() => revoke(k)}>
+                            Ləğv et
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -378,6 +385,7 @@ function ApiKeys() {
             </table>
           </div>
         )}
+        {editing && <AssistantProfileEditor key={editing.id} keyId={editing.id} keyName={editing.name} onClose={() => setEditing(null)} />}
       </div>
     </>
   );

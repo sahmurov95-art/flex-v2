@@ -5,7 +5,7 @@ import { isAdminEmail } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { getSettings, saveSettings } from "./server-settings.ts";
-import { createApiKey, listApiKeys, revokeApiKey } from "./server-v1.ts";
+import { createApiKey, generateAnswer, getProfile, listApiKeys, revokeApiKey, saveProfile } from "./server-v1.ts";
 import { systemReport } from "./server-system.ts";
 
 export function adminRouter(): Router {
@@ -107,6 +107,42 @@ export function adminRouter(): Router {
       const n = await revokeApiKey(req.params.id);
       if (!n) throw new HttpError(404, "Açar tapılmadı və ya artıq ləğv edilib.");
       res.json({ ok: true });
+    })
+  );
+
+  // ---- Assistant profile per key (e.g. viviinn "Vi") ----
+  r.get(
+    "/api-keys/:id/profile",
+    ah(async (req, res) => {
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(400, "Yanlış açar.");
+      res.json({ profile: await getProfile(req.params.id) });
+    })
+  );
+
+  r.put(
+    "/api-keys/:id/profile",
+    ah(async (req, res) => {
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(400, "Yanlış açar.");
+      res.json({ profile: await saveProfile(req.params.id, req.body ?? {}) });
+    })
+  );
+
+  // Ask the assistant exactly as the partner site would (same profile, rules and model).
+  r.post(
+    "/api-keys/:id/test",
+    ah(async (req, res) => {
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(400, "Yanlış açar.");
+      const question = String(req.body?.question ?? "").trim().slice(0, 1000);
+      if (!question) throw new HttpError(400, "Sual yazın.");
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 15_000);
+      try {
+        const t0 = Date.now();
+        const r2 = await generateAnswer(req.params.id, { messages: [{ role: "user", content: question }], max_tokens: 500 }, abort.signal);
+        res.json({ text: (r2.text ?? "").trim(), ms: Date.now() - t0 });
+      } finally {
+        clearTimeout(timer);
+      }
     })
   );
 
