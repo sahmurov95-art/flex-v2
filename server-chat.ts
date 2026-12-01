@@ -313,7 +313,10 @@ export function chatRouter(): Router {
               const last = i === attempts.length - 1;
               if (abort.signal.aborted || full.length > before || last || !isRetryable(err)) throw err;
               console.warn(`[chat] ${modelId} cavab vermədi (${errorText(err).slice(0, 120)}), növbəti cəhd...`);
-              if (attempts[i + 1] === modelId) await sleep(900);
+              // Quota (429) won't clear in a second: skip straight to the next model instead of burning requests.
+              if (/RESOURCE_EXHAUSTED|\b429\b/i.test(errorText(err))) {
+                while (attempts[i + 1] === modelId) i++;
+              } else if (attempts[i + 1] === modelId) await sleep(900);
             }
           }
 
