@@ -4,7 +4,7 @@ import type { Message } from "./lib-api";
 import { renderMarkdown } from "./lib-markdown";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconRefresh, IconVideo } from "./ui-Icons";
+import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
 import { FileChip } from "./ui-Composer";
 
 async function copyText(text: string) {
@@ -52,29 +52,96 @@ interface Props {
   isLast: boolean;
   streaming: boolean;
   onRetry?: () => void;
+  /** Edit & resend a user message (only offered for saved chat messages). */
+  onEdit?: (m: Message, text: string) => void;
+  onFeedback?: (m: Message, value: 1 | -1 | 0) => void;
 }
 
-export function MessageView({ m, isLast, streaming, onRetry }: Props) {
+function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
+  const { t } = useApp();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(m.content);
+  const [copied, setCopied] = useState(false);
+  const fileName = m.localFile || (typeof m.meta?.fileName === "string" ? m.meta.fileName : "");
+  const thumb = fileName ? "" : m.localAttachment || m.meta?.attachmentUrl;
+  const save = () => {
+    const text = draft.trim();
+    if (!text) return;
+    setEditing(false);
+    if (text !== m.content) onEdit?.(m, text);
+  };
+  return (
+    <div className="msg msg-user">
+      {thumb && <img className="thumb" src={thumb} alt="" />}
+      {fileName && <FileChip name={fileName} mime={m.meta?.fileMime as string | undefined} href={m.meta?.attachmentUrl} />}
+      {m.meta?.mode && (
+        <span className="mode-tag">
+          {m.meta.mode === "image" ? <IconImage size={13} /> : <IconVideo size={13} />}
+          {m.meta.mode === "image" ? t("createImage") : t("createVideo")}
+        </span>
+      )}
+      {editing ? (
+        <div className="edit-box">
+          <textarea
+            className="input"
+            autoFocus
+            value={draft}
+            rows={Math.min(10, Math.max(2, draft.split("\n").length))}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setEditing(false);
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(hover: hover)").matches) {
+                e.preventDefault();
+                save();
+              }
+            }}
+          />
+          <div className="edit-actions">
+            <button className="btn btn-secondary" onClick={() => (setEditing(false), setDraft(m.content))}>
+              {t("cancel")}
+            </button>
+            <button className="btn btn-primary" onClick={save} disabled={!draft.trim()}>
+              {t("sendEdit")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {m.content && <div className="bubble">{m.content}</div>}
+          {m.content && (
+            <div className="msg-actions user">
+              <button
+                className="icon-btn sm"
+                aria-label={t("copy")}
+                title={copied ? t("copied") : t("copy")}
+                onClick={async () => {
+                  if (await copyText(m.content)) {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }
+                }}
+              >
+                {copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
+              </button>
+              {onEdit && (
+                <button className="icon-btn sm" aria-label={t("edit")} title={t("edit")} onClick={() => (setDraft(m.content), setEditing(true))}>
+                  <IconPencil size={15} />
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback }: Props) {
   const { t } = useApp();
   const [copied, setCopied] = useState(false);
 
-  if (m.role === "user") {
-    const fileName = m.localFile || (typeof m.meta?.fileName === "string" ? m.meta.fileName : "");
-    const thumb = fileName ? "" : m.localAttachment || m.meta?.attachmentUrl;
-    return (
-      <div className="msg msg-user">
-        {thumb && <img className="thumb" src={thumb} alt="" />}
-        {fileName && <FileChip name={fileName} mime={m.meta?.fileMime as string | undefined} href={m.meta?.attachmentUrl} />}
-        {m.meta?.mode && (
-          <span className="mode-tag">
-            {m.meta.mode === "image" ? <IconImage size={13} /> : <IconVideo size={13} />}
-            {m.meta.mode === "image" ? t("createImage") : t("createVideo")}
-          </span>
-        )}
-        {m.content && <div className="bubble">{m.content}</div>}
-      </div>
-    );
-  }
+  if (m.role === "user") return <UserMessage m={m} onEdit={onEdit} />;
+  const feedback = m.meta?.feedback as number | undefined;
 
   const waiting = m.pending && !m.content && m.kind === "text";
 
@@ -152,6 +219,26 @@ export function MessageView({ m, isLast, streaming, onRetry }: Props) {
               >
                 {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
               </button>
+            )}
+            {onFeedback && m.content && (
+              <>
+                <button
+                  className={`icon-btn sm${feedback === 1 ? " on" : ""}`}
+                  aria-label={t("good")}
+                  title={t("good")}
+                  onClick={() => onFeedback(m, feedback === 1 ? 0 : 1)}
+                >
+                  <IconThumbUp size={16} />
+                </button>
+                <button
+                  className={`icon-btn sm${feedback === -1 ? " on" : ""}`}
+                  aria-label={t("bad")}
+                  title={t("bad")}
+                  onClick={() => onFeedback(m, feedback === -1 ? 0 : -1)}
+                >
+                  <IconThumbDown size={16} />
+                </button>
+              </>
             )}
             {isLast && onRetry && (
               <button className="icon-btn sm" aria-label={t("retry")} title={t("retry")} onClick={onRetry}>

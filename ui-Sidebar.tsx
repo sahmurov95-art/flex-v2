@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./lib-api";
 import type { Conversation } from "./lib-api";
 import { useApp, useDismiss } from "./state";
@@ -7,6 +7,7 @@ import {
   IconChevronDown,
   IconLogout,
   IconPencil,
+  IconPin,
   IconPlus,
   IconSearch,
   IconSettings,
@@ -29,6 +30,7 @@ function groupByDate(list: Conversation[], t: ReturnType<typeof useApp>["t"]) {
   const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const day = 86_400_000;
   const groups: { label: string; items: Conversation[] }[] = [
+    { label: t("pinned"), items: [] },
     { label: t("today"), items: [] },
     { label: t("yesterday"), items: [] },
     { label: t("week"), items: [] },
@@ -36,7 +38,7 @@ function groupByDate(list: Conversation[], t: ReturnType<typeof useApp>["t"]) {
   ];
   for (const c of list) {
     const ts = new Date(c.updated_at).getTime();
-    const g = ts >= startToday ? 0 : ts >= startToday - day ? 1 : ts >= startToday - 7 * day ? 2 : 3;
+    const g = c.pinned ? 0 : ts >= startToday ? 1 : ts >= startToday - day ? 2 : ts >= startToday - 7 * day ? 3 : 4;
     groups[g].items.push(c);
   }
   return groups.filter((g) => g.items.length);
@@ -50,6 +52,33 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const menuRef = useDismiss(menuOpen, closeMenu);
+
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Shortcuts: ⌘/Ctrl+K search chats, ⌘/Ctrl+Shift+O new chat.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        onNavigate("");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onNavigate]);
+
+  const togglePin = async (c: Conversation) => {
+    upsertConversation({ ...c, pinned: !c.pinned });
+    try {
+      await api(`/conversations/${c.id}`, { method: "PATCH", body: { pinned: !c.pinned } });
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -105,7 +134,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
 
       <div className="search-box">
         <IconSearch size={15} />
-        <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} />
+        <input ref={searchRef} className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} />
       </div>
 
       <nav className="history scroll">
@@ -136,6 +165,17 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
                   <>
                     <span className="title">{c.title || t("newChat")}</span>
                     <span className="actions">
+                      <button
+                        className={`icon-btn sm${c.pinned ? " on" : ""}`}
+                        aria-label={c.pinned ? t("unpin") : t("pin")}
+                        title={c.pinned ? t("unpin") : t("pin")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          togglePin(c);
+                        }}
+                      >
+                        <IconPin size={15} />
+                      </button>
                       <button
                         className="icon-btn sm"
                         aria-label={t("rename")}

@@ -46,8 +46,8 @@ export function chatRouter(): Router {
     "/conversations",
     ah(async (req: AuthedRequest, res) => {
       const rows = await q(
-        `select id, title, updated_at from conversations
-         where user_id = $1 order by updated_at desc limit 200`,
+        `select id, title, updated_at, pinned from conversations
+         where user_id = $1 order by pinned desc, updated_at desc limit 200`,
         [req.user!.id]
       );
       res.json({ conversations: rows });
@@ -83,9 +83,15 @@ export function chatRouter(): Router {
   r.patch(
     "/conversations/:id",
     ah(async (req: AuthedRequest, res) => {
-      const title = String(req.body?.title ?? "").trim().slice(0, 120);
-      if (!title || !UUID_RE.test(req.params.id)) throw new HttpError(400, "Başlıq boş ola bilməz.");
-      await q("update conversations set title = $1 where id = $2 and user_id = $3", [title, req.params.id, req.user!.id]);
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(404, "Söhbət tapılmadı.");
+      if (typeof req.body?.pinned === "boolean") {
+        await q("update conversations set pinned = $1 where id = $2 and user_id = $3", [req.body.pinned, req.params.id, req.user!.id]);
+      }
+      if (req.body?.title !== undefined) {
+        const title = String(req.body.title).trim().slice(0, 120);
+        if (!title) throw new HttpError(400, "Başlıq boş ola bilməz.");
+        await q("update conversations set title = $1 where id = $2 and user_id = $3", [title, req.params.id, req.user!.id]);
+      }
       res.json({ ok: true });
     })
   );
@@ -95,6 +101,24 @@ export function chatRouter(): Router {
     ah(async (req: AuthedRequest, res) => {
       if (!UUID_RE.test(req.params.id)) throw new HttpError(404, "Söhbət tapılmadı.");
       await q("delete from conversations where id = $1 and user_id = $2", [req.params.id, req.user!.id]);
+      res.json({ ok: true });
+    })
+  );
+
+  // 👍 / 👎 on an answer (stored on the message; 0 clears it).
+  r.patch(
+    "/messages/:id/feedback",
+    ah(async (req: AuthedRequest, res) => {
+      const v = Number(req.body?.value);
+      if (!UUID_RE.test(req.params.id) || ![1, -1, 0].includes(v)) throw new HttpError(400, "Yanlış sorğu.");
+      const row = await one(
+        `update messages m set meta = case when $1 = 0 then m.meta - 'feedback' else jsonb_set(m.meta, '{feedback}', to_jsonb($1::int)) end
+         from conversations c
+         where m.id = $2 and m.role = 'assistant' and c.id = m.conversation_id and c.user_id = $3
+         returning m.id`,
+        [v, req.params.id, req.user!.id]
+      );
+      if (!row) throw new HttpError(404, "Mesaj tapılmadı.");
       res.json({ ok: true });
     })
   );
@@ -110,7 +134,7 @@ export function chatRouter(): Router {
       const user = req.user!;
       const body = req.body ?? {};
       const content = typeof body.content === "string" ? body.content.slice(0, 32_000) : "";
-      const attachment = isValidAttachment(body.attachment) ? body.attachment : null;
+      let attachment = isValidAttachment(body.attachment) ? body.attachment : null;
       if (!content.trim() && !attachment) throw new HttpError(400, "Mesaj boşdur.");
 
       const code = Boolean(body.code);
@@ -120,6 +144,7 @@ export function chatRouter(): Router {
       const research = Boolean(body.research);
       const regenerate = Boolean(body.regenerate);
 
+      let userMessageId: string | null = null;
       const fileName = attachment?.name ? String(attachment.name).replace(/[\r\n]/g, " ").slice(0, 120) : "";
       const conv = await ensureConversation(user.id, body.conversationId, content || fileName || "Şəkil");
 
@@ -131,9 +156,27 @@ export function chatRouter(): Router {
            ) and role = 'assistant'`,
           [conv.id]
         );
+      } else if (typeof body.editMessageId === "string" && UUID_RE.test(body.editMessageId)) {
+        // Edit & resend: drop the edited turn and everything after it, keep its attachment.
+        const old = await one<MessageRow>(
+          "select * from messages where id = $1 and conversation_id = $2 and role = 'user'",
+          [body.editMessageId, conv.id]
+        );
+        if (!old) throw new HttpError(404, "Mesaj tapılmadı.");
+        await q("delete from messages where conversation_id = $1 and created_at >= $2", [conv.id, old.created_at]);
+        const keep = (({ attachmentUrl, fileName, fileMime }) => ({ attachmentUrl, fileName, fileMime }))(old.meta as Record<string, unknown>);
+        const meta = Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined));
+        if (meta.attachmentUrl && !meta.fileMime) {
+          const id = String(meta.attachmentUrl).split("/").pop() ?? "";
+          const img = UUID_RE.test(id)
+            ? await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1 and user_id = $2", [id, user.id])
+            : null;
+          if (img) attachment = { data: img.data.toString("base64"), mimeType: img.mime_type };
+        }
+        userMessageId = (await addMessage(conv.id, { role: "user", content, meta })).id;
       } else {
         const attachmentUrl = attachment ? await saveMedia(user.id, attachment.mimeType, attachment.data) : null;
-        await addMessage(conv.id, {
+        userMessageId = (await addMessage(conv.id, {
           role: "user",
           content,
           meta: attachmentUrl
@@ -141,7 +184,7 @@ export function chatRouter(): Router {
               ? { attachmentUrl }
               : { attachmentUrl, fileName: fileName || "fayl", fileMime: attachment!.mimeType }
             : {},
-        });
+        })).id;
       }
 
       const history = await recentMessages(conv.id);
@@ -191,7 +234,7 @@ export function chatRouter(): Router {
       const send = (payload: object) => {
         if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
       };
-      send({ type: "meta", conversationId: conv.id, title: conv.title, created: conv.created });
+      send({ type: "meta", conversationId: conv.id, title: conv.title, created: conv.created, userMessageId });
 
       const abort = new AbortController();
       res.on("close", () => {

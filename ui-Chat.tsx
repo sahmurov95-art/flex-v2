@@ -7,7 +7,7 @@ import { Composer } from "./ui-Composer";
 import type { Attachment, ComposerOptions } from "./ui-Composer";
 import { MessageView } from "./ui-MessageView";
 import { FlexMark } from "./ui-Logo";
-import { IconCode, IconImage, IconPencil, IconSparkle } from "./ui-Icons";
+import { IconArrowDown, IconCode, IconImage, IconPencil, IconSparkle } from "./ui-Icons";
 
 interface Props {
   conversationId: string | null;
@@ -51,6 +51,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
+  const [showDown, setShowDown] = useState(false);
 
   useEffect(() => {
     try {
@@ -151,7 +152,17 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
           instructions,
         },
         (ev) => {
-          if (ev.type === "meta") adoptConversation(ev.conversationId, ev.title, ev.created);
+          if (ev.type === "meta") {
+            adoptConversation(ev.conversationId, ev.title, ev.created);
+            // Swap the optimistic id of the user turn for the saved one so it can be edited later.
+            if (ev.userMessageId)
+              setMessages((list) => {
+                const copy = list.slice();
+                const i = copy.length - 2;
+                if (copy[i]?.role === "user") copy[i] = { ...copy[i], id: ev.userMessageId! };
+                return copy;
+              });
+          }
           else if (ev.type === "delta") patchLast((m) => ({ ...m, content: m.content + ev.text }));
           else if (ev.type === "done")
             patchLast((m) => ({ ...m, id: ev.messageId || m.id, pending: false, meta: { ...m.meta, sources: ev.sources } }));
@@ -279,6 +290,28 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
     runChat({ regenerate: true });
   };
 
+  const editMessage = (m: Message, text: string) => {
+    if (busy) return;
+    setMessages((list) => {
+      const i = list.findIndex((x) => x.id === m.id);
+      if (i < 0) return list;
+      return [
+        ...list.slice(0, i),
+        { ...m, content: text },
+        { id: localId(), role: "assistant", kind: "text", content: "", media_url: null, meta: {}, pending: true },
+      ];
+    });
+    runChat({ content: text, editMessageId: m.id });
+  };
+
+  const feedback = (m: Message, value: 1 | -1 | 0) => {
+    setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, meta: { ...x.meta, feedback: value || undefined } } : x)));
+    if (value) toast(t("thanksFeedback"));
+    api(`/messages/${m.id}/feedback`, { method: "PATCH", body: { value } }).catch(() => {});
+  };
+
+  const isSaved = (m: Message) => !m.id.startsWith("local-");
+
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
   const empty = messages.length === 0 && !loading;
@@ -342,7 +375,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
         ref={scrollRef}
         onScroll={(e) => {
           const el = e.currentTarget;
-          stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+          const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+          stickRef.current = gap < 120;
+          setShowDown(gap > 400);
         }}
       >
         <div className="thread-inner">
@@ -358,10 +393,21 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
               isLast={i === messages.length - 1}
               streaming={busy}
               onRetry={i === messages.length - 1 && m.kind === "text" ? retry : undefined}
+              onEdit={m.role === "user" && !m.meta?.mode && isSaved(m) && !busy ? editMessage : undefined}
+              onFeedback={m.role === "assistant" && isSaved(m) ? feedback : undefined}
             />
           ))}
         </div>
       </div>
+      {showDown && (
+        <button
+          className="scroll-down"
+          aria-label={t("scrollDown")}
+          onClick={() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })}
+        >
+          <IconArrowDown size={18} />
+        </button>
+      )}
       {composer}
     </>
   );

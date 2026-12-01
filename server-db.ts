@@ -91,6 +91,9 @@ create table if not exists api_keys (
 -- Assistant profile per API key: name, instructions, knowledge base, topic restriction.
 alter table api_keys add column if not exists profile jsonb not null default '{}'::jsonb;
 
+-- Pinned chats float to the top of the sidebar.
+alter table conversations add column if not exists pinned boolean not null default false;
+
 create table if not exists settings (
   key   text primary key,
   value jsonb not null

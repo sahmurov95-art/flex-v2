@@ -13,6 +13,7 @@ export interface Conversation {
   id: string;
   title: string;
   updated_at: string;
+  pinned?: boolean;
 }
 
 export interface Message {
@@ -123,7 +124,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
 }
 
 export type ChatEvent =
-  | { type: "meta"; conversationId: string; title: string; created: boolean }
+  | { type: "meta"; conversationId: string; title: string; created: boolean; userMessageId?: string | null }
   | { type: "delta"; text: string }
   | { type: "done"; messageId?: string; sources?: { url: string; title: string }[] }
   | { type: "error"; error: string; code?: string };

@@ -280,6 +280,15 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical; line-height
 .msg-actions { display: flex; gap: 2px; margin-top: 6px; margin-left: -8px; opacity: 0; transition: opacity 0.15s; }
 .msg:hover .msg-actions, .msg.last .msg-actions { opacity: 1; }
 @media (hover: none) { .msg-actions { opacity: 1; } }
+.msg-actions.user { margin: 0 -6px 0 0; justify-content: flex-end; }
+.msg-user:not(:hover) .msg-actions.user { opacity: 0; }
+@media (hover: none) { .msg-user .msg-actions.user { opacity: 0.85; } }
+.icon-btn.on { color: var(--text); background: var(--bg-hover); }
+.edit-box { width: min(100%, 560px); display: grid; gap: 8px; }
+.edit-box textarea { width: 100%; resize: vertical; min-height: 64px; font: inherit; line-height: 1.5; padding: 12px 14px; border-radius: var(--radius); }
+.edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.scroll-down { position: absolute; left: 50%; transform: translateX(-50%); bottom: 150px; z-index: 5; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-elev, var(--bg)); color: var(--text); border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0,0,0,0.12); animation: fade 0.15s; cursor: pointer; }
+.scroll-down:hover { background: var(--bg-hover); }
 
 .thinking { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 14px; height: 28px; }
 .shimmer {
