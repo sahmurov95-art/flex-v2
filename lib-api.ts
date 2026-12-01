@@ -37,7 +37,8 @@ export interface Message {
 export interface AppConfig {
   googleAuth: boolean;
   studioImages: boolean;
-  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number };
+  runwayVideo?: boolean;
+  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost?: number };
   engines: Record<string, boolean>;
   announcement: string | null;
   version?: string;

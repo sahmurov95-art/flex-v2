@@ -33,7 +33,7 @@ let tempId = 0;
 const localId = () => `local-${++tempId}`;
 
 export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
-  const { t, lang, instructions, user, setCredits, upsertConversation, conversations, toast } = useApp();
+  const { t, lang, instructions, user, setCredits, upsertConversation, conversations, toast, config } = useApp();
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,6 +59,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
       /* ignore */
     }
   }, [opts.model]);
+
+  // Prefer the strongest video engine (Runway) once the server says it is available.
+  useEffect(() => {
+    if (config?.runwayVideo) setOpts((o) => (o.videoEngine === "cinema" ? { ...o, videoEngine: "runway" } : o));
+  }, [config?.runwayVideo]);
 
   // Load a conversation when the route changes (skip the one we just created mid-stream).
   useEffect(() => {

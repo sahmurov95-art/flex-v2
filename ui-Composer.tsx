@@ -246,6 +246,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                   <option>10s</option>
                 </select>
                 <select value={opts.videoEngine} onChange={(e) => set({ videoEngine: e.target.value })} aria-label={t("engine")}>
+                  {config?.runwayVideo && <option value="runway">Runway Gen-4.5 · ən güclü</option>}
                   <option value="cinema">Cinema 1080p</option>
                   <option value="motion">Motion</option>
                   <option value="fast">Fast 720p</option>

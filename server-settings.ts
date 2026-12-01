@@ -5,6 +5,7 @@ export interface AppSettings {
     starterFreeCredits: number;
     imageCreditCost: number;
     videoCreditCost: number;
+    runwayVideoCreditCost: number;
   };
   engines: {
     imagePrimary: boolean;
@@ -12,19 +13,21 @@ export interface AppSettings {
     videoCinema: boolean;
     videoMotion: boolean;
     videoFast: boolean;
+    videoRunway: boolean;
     voice: boolean;
   };
   announcement: { enabled: boolean; text: string };
 }
 
 const DEFAULTS: AppSettings = {
-  pricing: { starterFreeCredits: 25, imageCreditCost: 2, videoCreditCost: 8 },
+  pricing: { starterFreeCredits: 25, imageCreditCost: 2, videoCreditCost: 8, runwayVideoCreditCost: 20 },
   engines: {
     imagePrimary: true,
     imageStudio: true,
     videoCinema: true,
     videoMotion: true,
     videoFast: true,
+    videoRunway: true,
     voice: true,
   },
   announcement: { enabled: false, text: "" },

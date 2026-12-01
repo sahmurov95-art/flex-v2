@@ -20,6 +20,9 @@ ADMIN_EMAILS=sahmurov95@gmail.com
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
+# Runway açarı — ən güclü video (Gen-4.5). dev.runwayml.com → API Keys
+RUNWAY_API_KEY=
+
 # fal.ai açarı: "Vision Studio" şəkilləri və "Motion" videoları üçün
 FAL_KEY=
 

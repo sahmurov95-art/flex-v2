@@ -120,6 +120,7 @@ export function SystemStatus() {
           <span className="arch-arrow">→</span>
           {node("database", "Baza", byId.database?.provider ?? "")}
           {node("gemini", "Gemini AI", "chat · şəkil · video · səs")}
+          {node("runway", "Runway", "video · Gen-4.5")}
           {node("fal", "FAL", "istəyə bağlı")}
         </div>
       </div>

@@ -14,7 +14,7 @@ interface AdminUser {
   chats: number;
 }
 interface Settings {
-  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number };
+  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost: number };
   engines: Record<string, boolean>;
   announcement: { enabled: boolean; text: string };
 }
@@ -30,6 +30,7 @@ const ENGINE_LABELS: Record<string, string> = {
   videoCinema: "Video Cinema 1080p",
   videoMotion: "Video Motion",
   videoFast: "Video Fast 720p",
+  videoRunway: "Video Runway Gen-4.5 (RUNWAY_API_KEY)",
   voice: "Səsli söhbət",
 };
 
@@ -207,6 +208,7 @@ export function AdminPanel({ embedded = false }: { embedded?: boolean }) {
                 ["starterFreeCredits", "Yeni istifadəçiyə"],
                 ["imageCreditCost", "1 şəkil"],
                 ["videoCreditCost", "1 video"],
+                ["runwayVideoCreditCost", "1 Runway video"],
               ] as const
             ).map(([k, label]) => (
               <label key={k} className="field" style={{ marginTop: 0, width: 150 }}>

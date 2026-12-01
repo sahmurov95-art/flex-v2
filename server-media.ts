@@ -15,7 +15,7 @@ import { recordError } from "./server-system.ts";
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 const VIDEO_ASPECTS = new Set(["16:9", "9:16"]);
 const VIDEO_DURATIONS = new Set(["5s", "10s"]);
-const VIDEO_ENGINES = new Set(["cinema", "motion", "fast"]);
+const VIDEO_ENGINES = new Set(["runway", "cinema", "motion", "fast"]);
 
 // ---------------------------------------------------------------------------
 // Image generation
@@ -116,6 +116,55 @@ async function pollFal(queueUrl: string, payload: object): Promise<string> {
   throw new Error("Video yaradılmadı.");
 }
 
+// ---------------------------------------------------------------------------
+// Runway Gen-4.5 — strongest engine (text→video and image→video)
+// ---------------------------------------------------------------------------
+
+const RUNWAY_API = "https://api.dev.runwayml.com/v1";
+const RUNWAY_MODEL = process.env.RUNWAY_MODEL?.trim() || "gen4.5";
+
+async function runRunway(opts: { prompt: string; aspectRatio: string; duration: string; attachment: AttachmentPayload | null; userId: string }) {
+  const headers = {
+    Authorization: `Bearer ${config.runwayKey}`,
+    "X-Runway-Version": "2024-11-06",
+    "Content-Type": "application/json",
+  };
+  const body: Record<string, unknown> = {
+    model: RUNWAY_MODEL,
+    promptText: opts.prompt.slice(0, 1000),
+    ratio: opts.aspectRatio === "9:16" ? "720:1280" : "1280:720",
+    duration: opts.duration === "10s" ? 10 : 5,
+  };
+  if (opts.attachment) body.promptImage = `data:${opts.attachment.mimeType};base64,${opts.attachment.data}`;
+
+  const start = await fetch(`${RUNWAY_API}/${opts.attachment ? "image_to_video" : "text_to_video"}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+  const started = (await start.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (!start.ok || !started.id) throw new Error(`Runway ${start.status}: ${started.error ?? "tapşırıq yaradılmadı"}`);
+
+  const deadline = Date.now() + 10 * 60_000;
+  let wait = 4000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, wait));
+    wait = Math.min(wait + 1000, 10_000);
+    const res = await fetch(`${RUNWAY_API}/tasks/${started.id}`, { headers });
+    if (!res.ok) continue;
+    const task = (await res.json()) as { status?: string; output?: string[]; failure?: string };
+    if (task.status === "SUCCEEDED" && task.output?.[0]) {
+      // Runway links expire in 24–48 h, so keep our own copy.
+      const vid = await fetch(task.output[0]);
+      return saveMedia(opts.userId, "video/mp4", Buffer.from(await vid.arrayBuffer()).toString("base64"));
+    }
+    if (task.status === "FAILED" || task.status === "CANCELLED") {
+      throw new Error(`Runway: ${task.failure ?? "video yaradılmadı"}`);
+    }
+  }
+  throw new Error("Runway: vaxt limiti keçdi.");
+}
+
 async function runVideo(opts: {
   engine: string;
   prompt: string;
@@ -125,6 +174,7 @@ async function runVideo(opts: {
   attachment: AttachmentPayload | null;
   userId: string;
 }): Promise<string> {
+  if (opts.engine === "runway") return runRunway(opts);
   if (opts.engine === "motion" && config.falKey) {
     const base = "https://queue.fal.run/fal-ai/bytedance/seedance/v1/lite";
     const url = await pollFal(`${base}/${opts.attachment ? "image-to-video" : "text-to-video"}`, {
@@ -245,9 +295,12 @@ export function mediaRouter(): Router {
       const prompt = String(req.body?.prompt ?? "").trim().slice(0, 4000);
       if (!prompt) throw new HttpError(400, "Video üçün təsvir yazın.");
       const engine = VIDEO_ENGINES.has(req.body?.engine) ? req.body.engine : "cinema";
-      const enabled = { cinema: s.engines.videoCinema, motion: s.engines.videoMotion, fast: s.engines.videoFast }[
-        engine as "cinema"
-      ];
+      const enabled = {
+        runway: s.engines.videoRunway && Boolean(config.runwayKey),
+        cinema: s.engines.videoCinema,
+        motion: s.engines.videoMotion,
+        fast: s.engines.videoFast,
+      }[engine as "cinema"];
       if (!enabled) throw new HttpError(403, "Bu video mühərriki hazırda söndürülüb.");
 
       const running = [...jobs.values()].filter((j) => j.userId === user.id && j.status === "running").length;
@@ -264,7 +317,7 @@ export function mediaRouter(): Router {
       };
 
       const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
-      const cost = s.pricing.videoCreditCost;
+      const cost = engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost;
       const credits = await chargeCredits(user.id, cost, "video");
       await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "video", engine } });
 

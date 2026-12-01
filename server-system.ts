@@ -188,6 +188,17 @@ export async function systemReport(force = false): Promise<unknown> {
       details: [{ label: "API açarı", value: config.falKey ? "Quraşdırılıb" : "Qoşulmayıb (istəyə bağlı)" }],
     },
     {
+      id: "runway",
+      name: "Runway",
+      role: "Ən güclü video mühərriki (Gen-4.5): mətndən və şəkildən video",
+      provider: "Runway API",
+      state: config.runwayKey ? "ok" : "off",
+      details: [
+        { label: "API açarı", value: config.runwayKey ? "Quraşdırılıb" : "Qoşulmayıb (RUNWAY_API_KEY)" },
+        { label: "Model", value: process.env.RUNWAY_MODEL?.trim() || "gen4.5" },
+      ],
+    },
+    {
       id: "auth",
       name: "Giriş sistemi",
       role: "E-poçt/şifrə və Google ilə giriş, sessiyalar",

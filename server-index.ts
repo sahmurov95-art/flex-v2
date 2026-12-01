@@ -45,6 +45,7 @@ async function main() {
     res.json({
       googleAuth: Boolean(config.googleClientId && config.googleClientSecret),
       studioImages: Boolean(config.falKey) && s.engines.imageStudio,
+      runwayVideo: Boolean(config.runwayKey) && s.engines.videoRunway,
       pricing: s.pricing,
       engines: s.engines,
       announcement: s.announcement.enabled && s.announcement.text ? s.announcement.text : null,

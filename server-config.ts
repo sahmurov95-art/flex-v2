@@ -11,6 +11,7 @@ export const config = {
   sessionSecret: env("AUTH_SESSION_SECRET"),
   geminiKey: env("GEMINI_API_KEY"),
   falKey: env("FAL_KEY"),
+  runwayKey: env("RUNWAY_API_KEY") || env("RUNWAYML_API_SECRET"),
   googleClientId: env("GOOGLE_CLIENT_ID"),
   googleClientSecret: env("GOOGLE_CLIENT_SECRET"),
   adminEmails: env("ADMIN_EMAILS")
