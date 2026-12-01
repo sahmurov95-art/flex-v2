@@ -886,3 +886,5 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 .lp-top .lp-lang { width: auto; max-width: 132px; flex: none; }
 .lp-top .btn { white-space: nowrap; flex: none; }
 @media (max-width: 420px) { .lp-top { padding-left: 14px; padding-right: 14px; } .lp-top .lp-lang { max-width: 108px; } }
+.contact-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.wa-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
