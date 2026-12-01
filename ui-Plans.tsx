@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
 import { IconCheck, IconZap } from "./ui-Icons";
+import { ShowcaseStrip } from "./ui-Showcase";
 
 export interface PublicPlan {
   id: "free" | "plus" | "pro";
@@ -161,6 +162,8 @@ export function PlansSection() {
           </p>
         </>
       )}
+
+      <ShowcaseStrip />
 
       <div className="settings-label" style={{ marginTop: 22 }}>{t("stPricing")}</div>
       <div className="settings-card">

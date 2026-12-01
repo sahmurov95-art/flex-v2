@@ -7,6 +7,7 @@ import { FlexMark } from "./ui-Logo";
 import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
+import { FeatureToggle } from "./ui-Showcase";
 import type { Proposal } from "./ui-Proposal";
 
 async function copyText(text: string) {
@@ -177,6 +178,7 @@ export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback 
                 <a className="icon-btn dl" href={m.media_url} download="flex-image" aria-label={t("download")}>
                   <IconDownload size={17} />
                 </a>
+                <FeatureToggle messageId={m.id} />
               </div>
             )
           ))}
@@ -191,6 +193,7 @@ export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback 
                 <a className="icon-btn dl" href={m.media_url} download="flex-video.mp4" aria-label={t("download")}>
                   <IconDownload size={17} />
                 </a>
+                <FeatureToggle messageId={m.id} />
               </div>
             )
           ))}

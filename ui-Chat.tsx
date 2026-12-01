@@ -8,6 +8,7 @@ import type { Attachment, ComposerOptions } from "./ui-Composer";
 import { MessageView } from "./ui-MessageView";
 import { FlexMark } from "./ui-Logo";
 import { IconArrowDown, IconCode, IconImage, IconPencil, IconSparkle } from "./ui-Icons";
+import { ShowcaseGallery } from "./ui-Showcase";
 
 interface Props {
   conversationId: string | null;
@@ -354,6 +355,15 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
           </h1>
         </div>
         {composer}
+        {opts.mode === "image" || opts.mode === "video" ? (
+          <ShowcaseGallery
+            kind={opts.mode}
+            onUse={(it) => {
+              setOpts((o) => ({ ...o, mode: it.kind, code: false }));
+              setPrefill({ text: it.prompt, n: Date.now() });
+            }}
+          />
+        ) : (
         <div className="suggestions">
           {suggestions.map((s) => (
             <button
@@ -368,6 +378,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
             </button>
           ))}
         </div>
+        )}
       </div>
     );
   }

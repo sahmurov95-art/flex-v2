@@ -94,6 +94,18 @@ alter table api_keys add column if not exists profile jsonb not null default '{}
 -- Pinned chats float to the top of the sidebar.
 alter table conversations add column if not exists pinned boolean not null default false;
 
+-- Showcase gallery (admin-picked Flex results shown to everyone)
+create table if not exists showcase (
+  id          uuid primary key default gen_random_uuid(),
+  message_id  uuid unique not null,
+  kind        text not null,
+  media_url   text not null,
+  prompt      text not null default '',
+  meta        jsonb not null default '{}'::jsonb,
+  sort        integer not null default 0,
+  created_at  timestamptz not null default now()
+);
+
 -- Subscriptions
 alter table users add column if not exists plan text not null default 'free';
 alter table users add column if not exists plan_until timestamptz;
