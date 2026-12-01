@@ -41,3 +41,10 @@ PADDLE_API_KEY=
 PADDLE_CLIENT_TOKEN=
 PADDLE_WEBHOOK_SECRET=
 PADDLE_ENV=sandbox
+
+# Text-to-speech (/v1/tts) — optional overrides
+# FLEX_MODEL_TTS=gemini-3.8-flash-lite-tts
+# FLEX_TTS_VOICE_FEMALE=Kore
+# FLEX_TTS_VOICE_MALE=Charon
+# V1_TTS_DEADLINE_MS=4800
+# V1_TTS_RATE_LIMIT_PER_MIN=60

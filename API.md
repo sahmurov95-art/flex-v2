@@ -16,6 +16,7 @@ You get the URL after deploying (section 4). HTTPS is terminated by the host (Cl
 |--------|------------|------------------------------|-------------------------|
 | GET    | `/health`  | none                         | `200 {"ok": true}`      |
 | POST   | `/v1/chat` | `Authorization: Bearer <key>`| `200 {"text": "..."}`   |
+| POST   | `/v1/tts`  | `Authorization: Bearer <key>`| `200` MP3 (`audio/mpeg`) |
 
 ### Request: `POST /v1/chat`
 
@@ -122,6 +123,45 @@ A visitor's browser talks to the assistant in real time (mic → Flex → speake
 - Vi uses the same assistant profile (name, rules, knowledge base) as `/v1/chat`, spoken briefly and naturally.
 - A call lasts up to 10 minutes; up to 20 parallel calls per key (env `V1_VOICE_MAX_PARALLEL`).
 - Audio and transcripts are not stored. Test it in Flex: Settings → Admin → API keys → Asistent → "Səslə sına".
+
+## Text-to-speech — `POST /v1/tts`
+
+Turns text into spoken audio (e.g. read Vi's answer aloud on viviinn.com).
+
+```http
+POST /v1/tts
+Authorization: Bearer <FLEX_API_KEY>
+Content-Type: application/json
+
+{"text": "Salam! Qəbələ turu 120 manatdan başlayır.", "lang": "az", "voice": "female"}
+```
+
+| Field   | Type   | Rules |
+|---------|--------|-------|
+| `text`  | string | required, 1–1000 characters |
+| `lang`  | string | 2-letter code; `az`, `en`, `tr`, `ru` guaranteed (others auto-detected). Default `az` |
+| `voice` | string | `"female"` (default) or `"male"` |
+
+- **200** → body is the MP3 file (`Content-Type: audio/mpeg`, mono, 64 kbit/s). Play it directly: `new Audio(URL.createObjectURL(await res.blob())).play()`.
+- **400** `{"error":"bad_request"}` — missing/too long text, bad `lang` or `voice`.
+- **401** `{"error":"unauthorized"}` — missing or wrong key.
+- **429** `{"error":"rate_limit"}` — more than 60 TTS calls/min per key (env `V1_TTS_RATE_LIMIT_PER_MIN`) or the AI provider's quota is exhausted. Retry after a few seconds.
+- **500** `{"error":"server_error"}` — generation failed or took longer than ~4.8 s (env `V1_TTS_DEADLINE_MS`).
+- Long text is split into sentences and synthesized in parallel to stay within ~5 s.
+- Call it from your **server** (Supabase Edge Function), never from the browser — the key must stay secret.
+- Text and audio are not stored or logged. Voices: env `FLEX_TTS_VOICE_FEMALE` (default `Kore`), `FLEX_TTS_VOICE_MALE` (default `Charon`); model: `FLEX_MODEL_TTS`.
+
+```ts
+// Supabase Edge Function: proxy TTS for the browser
+const r = await fetch("https://flex-v2-production.up.railway.app/v1/tts", {
+  method: "POST",
+  headers: { Authorization: `Bearer ${Deno.env.get("FLEX_API_KEY")}`, "Content-Type": "application/json" },
+  body: JSON.stringify({ text, lang: "az", voice: "female" }),
+  signal: AbortSignal.timeout(6000),
+});
+if (!r.ok) return new Response(await r.text(), { status: r.status });
+return new Response(r.body, { headers: { "Content-Type": "audio/mpeg" } });
+```
 
 ## Example
 

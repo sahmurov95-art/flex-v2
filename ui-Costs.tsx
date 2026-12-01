@@ -12,6 +12,7 @@ interface Prices {
   videoFalPerSec: number;
   videoRunwayPerSec: number;
   voicePerMin: number;
+  ttsPerMin: number;
 }
 interface Subscription {
   id: string;
@@ -54,6 +55,7 @@ const PRICE_FIELDS: Array<[keyof Prices, string]> = [
   ["videoFalPerSec", "Video fal.ai, 1 saniyə"],
   ["videoRunwayPerSec", "Video Runway, 1 saniyə"],
   ["voicePerMin", "Səsli söhbət, 1 dəqiqə"],
+  ["ttsPerMin", "Mətndən səsə (TTS), 1 dəqiqə"],
 ];
 
 function daysUntil(date: string) {

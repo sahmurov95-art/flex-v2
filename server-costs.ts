@@ -10,7 +10,7 @@ import { config } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { revenueThisMonth } from "./server-billing.ts";
 
-export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice";
+export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts";
 
 export function recordAiUsage(e: {
   kind: UsageKind;
@@ -46,6 +46,7 @@ export interface Prices {
   videoFalPerSec: number;
   videoRunwayPerSec: number;
   voicePerMin: number;
+  ttsPerMin: number; // Gemini TTS, $ per minute of generated audio
 }
 
 export interface Subscription {
@@ -77,6 +78,7 @@ const DEFAULT_PRICES: Prices = {
   videoFalPerSec: 0.08,
   videoRunwayPerSec: 0.12,
   voicePerMin: 0.05,
+  ttsPerMin: 0.02,
 };
 
 const DEFAULT_SUBS: Subscription[] = [
@@ -189,6 +191,7 @@ const LABELS: Record<UsageKind, string> = {
   video_runway: "Video (Runway)",
   voice: "Səsli söhbət (Gemini Live)",
   api_voice: "viviinn səsli Vi (Gemini Live)",
+  api_tts: "viviinn mətndən səsə (Gemini TTS)",
 };
 
 const UNIT: Record<UsageKind, string> = {
@@ -201,6 +204,7 @@ const UNIT: Record<UsageKind, string> = {
   video_runway: "san",
   voice: "dəq",
   api_voice: "dəq",
+  api_tts: "dəq",
 };
 
 function costOf(kind: UsageKind, r: { input: number; output: number; units: number }, p: Prices): number {
@@ -221,6 +225,8 @@ function costOf(kind: UsageKind, r: { input: number; output: number; units: numb
     case "voice":
     case "api_voice":
       return r.units * p.voicePerMin;
+    case "api_tts":
+      return r.units * p.ttsPerMin;
   }
 }
 

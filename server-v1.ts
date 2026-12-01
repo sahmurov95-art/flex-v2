@@ -3,6 +3,7 @@
  *
  *   GET  /health   -> 200 {"ok":true}
  *   POST /v1/chat  -> 200 {"text":"..."}
+ *   POST /v1/tts   -> 200 audio/mpeg (MP3)
  *
  * Privacy: request/response bodies are never stored or logged. Logs contain only
  * key id, status, latency and token counts — never the key, message text, emails or phones.
@@ -32,6 +33,7 @@ async function generateWithFallback(params: GenParams) {
 }
 import { one, q } from "./server-db.ts";
 import { addTokens, recordAiUsage } from "./server-costs.ts";
+import { isTtsVoice, synthesize, TtsError, TTS_DEADLINE_MS, TTS_MAX_CHARS } from "./server-tts.ts";
 
 // ---------------------------------------------------------------------------
 // Limits (override with env)
@@ -461,6 +463,61 @@ export function v1Router(): Router {
         const reason = abort.signal.aborted ? "timeout" : redact(err instanceof Error ? err.message : "error");
         log({ key: keyId, status: 500, ms: Date.now() - started, reason });
         fail(res, "server_error");
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  );
+
+  // Text-to-speech for the partner's site: {"text","lang","voice"} → MP3 bytes (answers within ~5 s).
+  const ttsLimit = limiter(Number(process.env.V1_TTS_RATE_LIMIT_PER_MIN) || 60);
+  r.post(
+    "/v1/tts",
+    async (req: Request, res: Response, next: NextFunction) => {
+      const header = req.headers.authorization || "";
+      const key = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+      let keyId: string | null = null;
+      try {
+        keyId = key ? await resolveKey(key) : null;
+      } catch {
+        return fail(res, "server_error");
+      }
+      if (!keyId) {
+        if (!ipLimit(`ip:${req.ip}`)) return fail(res, "rate_limit");
+        return fail(res, "unauthorized");
+      }
+      if (!ttsLimit(`tts:${keyId}`)) {
+        log({ key: keyId, route: "v1.tts", status: 429 });
+        return fail(res, "rate_limit");
+      }
+      res.locals.keyId = keyId;
+      next();
+    },
+    express.json({ limit: "16kb" }),
+    async (req: Request, res: Response) => {
+      const started = Date.now();
+      const keyId = res.locals.keyId as string;
+      const b = (req.body ?? {}) as { text?: unknown; lang?: unknown; voice?: unknown };
+      const text = typeof b.text === "string" ? b.text.trim() : "";
+      const lang = typeof b.lang === "string" ? b.lang.trim().toLowerCase().slice(0, 2) : "az";
+      const voice = b.voice === undefined ? "female" : b.voice;
+      if (!text || text.length > TTS_MAX_CHARS || !/^[a-z]{2}$/.test(lang) || !isTtsVoice(voice)) {
+        log({ key: keyId, route: "v1.tts", status: 400 });
+        return fail(res, "bad_request");
+      }
+
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), TTS_DEADLINE_MS);
+      try {
+        const { mp3, seconds } = await synthesize(text, lang, voice, abort.signal);
+        recordAiUsage({ kind: "api_tts", model: "gemini-tts", units: seconds / 60 });
+        log({ key: keyId, route: "v1.tts", status: 200, ms: Date.now() - started, chars: text.length, bytes: mp3.length });
+        res.status(200).set({ "Content-Type": "audio/mpeg", "Content-Length": String(mp3.length), "Cache-Control": "no-store" }).end(mp3);
+      } catch (err) {
+        const quota = err instanceof TtsError && err.code === "rate_limit";
+        const reason = abort.signal.aborted ? "timeout" : quota ? "provider_quota" : redact(err instanceof Error ? err.message : "error");
+        log({ key: keyId, route: "v1.tts", status: quota ? 429 : 500, ms: Date.now() - started, reason });
+        fail(res, quota ? "rate_limit" : "server_error");
       } finally {
         clearTimeout(timer);
       }
