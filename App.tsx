@@ -6,7 +6,7 @@ import { useApp } from "./state";
 import { AuthScreen } from "./ui-AuthScreen";
 import { Chat } from "./ui-Chat";
 import { FlexMark } from "./ui-Logo";
-import { IconMegaphone, IconPlus, IconSidebar, IconX } from "./ui-Icons";
+import { IconAlert, IconMegaphone, IconPlus, IconSidebar, IconX } from "./ui-Icons";
 import { isSettingsSection, Settings } from "./ui-Settings";
 import type { SettingsSection } from "./ui-Settings";
 import { Sidebar } from "./ui-Sidebar";
@@ -36,6 +36,22 @@ export function App() {
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [hideAnnouncement, setHideAnnouncement] = useState(false);
+  // Admin-only: payments due within 7 days / overdue (Settings → Xərclər). Hidden for the day once closed.
+  const [payAlerts, setPayAlerts] = useState<Array<{ id: string; name: string; amount: number; days: number; url: string; method: string }>>([]);
+  const payKey = `flex.payAlerts.${new Date().toISOString().slice(0, 10)}`;
+  const [hidePay, setHidePay] = useState(() => {
+    try {
+      return localStorage.getItem(payKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    if (!user?.isAdmin) return;
+    api<{ alerts: typeof payAlerts }>("/admin/payment-alerts")
+      .then((r) => setPayAlerts(r.alerts))
+      .catch(() => {});
+  }, [user?.isAdmin, route.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Boot: finish OAuth hand-off, then restore the session.
   useEffect(() => {
@@ -136,6 +152,35 @@ export function App() {
             <IconPlus />
           </button>
         </header>
+
+        {payAlerts.length > 0 && !hidePay && !(route.name === "settings" && route.section === "costs") && (
+          <div className="announcement pay-alert">
+            <IconAlert size={16} />
+            <span style={{ flex: 1 }}>
+              {payAlerts
+                .slice(0, 2)
+                .map((a) => `${a.name}: $${a.amount} — ${a.days < 0 ? `${-a.days} gün gecikib` : a.days === 0 ? "bu gün" : `${a.days} gün sonra`}${a.method === "auto" ? " (avtomatik)" : ""}`)
+                .join(" · ")}
+            </span>
+            <button className="btn btn-secondary sm" onClick={() => navigate("/settings/costs")}>
+              Bax
+            </button>
+            <button
+              className="icon-btn sm"
+              onClick={() => {
+                setHidePay(true);
+                try {
+                  localStorage.setItem(payKey, "1");
+                } catch {
+                  /* ignore */
+                }
+              }}
+              aria-label="Bağla"
+            >
+              <IconX size={14} />
+            </button>
+          </div>
+        )}
 
         {config?.announcement && !hideAnnouncement && (
           <div className="announcement">

@@ -55,6 +55,11 @@ export interface Subscription {
   nextDate: string; // YYYY-MM-DD or ""
   url: string;
   note: string;
+  /** auto = provider charges the card itself; manual = someone must pay; none = nothing set up yet */
+  method: "auto" | "manual" | "none";
+  /** Label only, e.g. "Visa •••• 4242" — never a full card number. */
+  card: string;
+  history: Array<{ date: string; amount: number }>;
 }
 
 export interface CostSettings {
@@ -74,22 +79,63 @@ const DEFAULT_PRICES: Prices = {
 };
 
 const DEFAULT_SUBS: Subscription[] = [
-  { id: "railway", name: "Railway (server + baza)", amount: 5, period: "month", nextDate: "", url: "https://railway.com/account/billing", note: "Hobby plan; istifadə çox olsa artır" },
-  { id: "gemini", name: "Google Gemini API", amount: 0, period: "usage", nextDate: "", url: "https://aistudio.google.com/usage", note: "Söhbət, şəkil, video, səs — aşağıdakı təxmin" },
-  { id: "runway", name: "Runway (video)", amount: 0, period: "usage", nextDate: "", url: "https://dev.runwayml.com/", note: "Kredit alınır" },
-  { id: "fal", name: "fal.ai (studio şəkil, video)", amount: 0, period: "usage", nextDate: "", url: "https://fal.ai/dashboard/billing", note: "" },
-  { id: "domain", name: "Domen flexmind.app", amount: 15, period: "year", nextDate: "", url: "https://dash.cloudflare.com/", note: "Hələ alınmayıb" },
-  { id: "github", name: "GitHub", amount: 0, period: "free", nextDate: "", url: "https://github.com/settings/billing", note: "" },
-  { id: "supabase", name: "Supabase (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://supabase.com/dashboard/org/_/billing", note: "Planınızı yazın" },
-  { id: "cloudflare", name: "Cloudflare (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://dash.cloudflare.com/", note: "" },
+  { id: "railway", name: "Railway (server + baza)", amount: 5, period: "month", nextDate: "2026-12-31", url: "https://railway.com/account/billing", note: "Sınaq ~31 dekabrda bitir — Hobby plana keçin, yoxsa Flex dayanır", method: "none", card: "", history: [] },
+  { id: "gemini", name: "Google Gemini API", amount: 0, period: "usage", nextDate: "", url: "https://aistudio.google.com/usage", note: "Söhbət, şəkil, video, səs — aşağıdakı təxmin", method: "none", card: "", history: [] },
+  { id: "runway", name: "Runway (video)", amount: 0, period: "usage", nextDate: "", url: "https://dev.runwayml.com/", note: "Kredit alınır", method: "none", card: "", history: [] },
+  { id: "fal", name: "fal.ai (studio şəkil, video)", amount: 0, period: "usage", nextDate: "", url: "https://fal.ai/dashboard/billing", note: "", method: "none", card: "", history: [] },
+  { id: "domain", name: "Domen flexmind.app", amount: 15, period: "year", nextDate: "", url: "https://dash.cloudflare.com/", note: "Hələ alınmayıb", method: "none", card: "", history: [] },
+  { id: "github", name: "GitHub", amount: 0, period: "free", nextDate: "", url: "https://github.com/settings/billing", note: "", method: "none", card: "", history: [] },
+  { id: "supabase", name: "Supabase (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://supabase.com/dashboard/org/_/billing", note: "Planınızı yazın", method: "none", card: "", history: [] },
+  { id: "cloudflare", name: "Cloudflare (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://dash.cloudflare.com/", note: "", method: "none", card: "", history: [] },
 ];
+
+/** Card label only ("Visa •••• 4242"). Anything that looks like a full card number is refused. */
+function cardLabel(v: unknown): string {
+  const s = String(v ?? "").trim().slice(0, 30);
+  if (/\d[\d\s-]{7,}\d/.test(s)) return ""; // 8+ digits in a row → not a label, don't store it
+  return s;
+}
+
+const withDefaults = (s: Partial<Subscription>): Subscription =>
+  ({ method: "none", card: "", history: [], ...s }) as Subscription;
 
 export async function getCostSettings(): Promise<CostSettings> {
   const row = await one<{ value: Partial<CostSettings> }>("select value from settings where key = 'costs'");
   return {
     prices: { ...DEFAULT_PRICES, ...(row?.value?.prices ?? {}) },
-    subscriptions: row?.value?.subscriptions ?? DEFAULT_SUBS,
+    subscriptions: (row?.value?.subscriptions ?? DEFAULT_SUBS).map(withDefaults),
   };
+}
+
+/** "Ödənildi": log the payment and move the next due date one period ahead. */
+export async function markPaid(id: string): Promise<void> {
+  const cs = await getCostSettings();
+  const s = cs.subscriptions.find((x) => x.id === id);
+  if (!s) throw new Error("Tapılmadı.");
+  const today = new Date().toISOString().slice(0, 10);
+  s.history = [...s.history, { date: today, amount: s.amount }].slice(-24);
+  if (s.nextDate && (s.period === "month" || s.period === "year")) {
+    const d = new Date(s.nextDate + "T00:00:00Z");
+    do {
+      if (s.period === "month") d.setUTCMonth(d.getUTCMonth() + 1);
+      else d.setUTCFullYear(d.getUTCFullYear() + 1);
+    } while (d.toISOString().slice(0, 10) <= today);
+    s.nextDate = d.toISOString().slice(0, 10);
+  }
+  await saveCostSettings(cs);
+}
+
+/** Payments due within 7 days or overdue — shown as a banner to admins. */
+export async function paymentAlerts() {
+  const cs = await getCostSettings();
+  const today = Date.parse(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+  const alerts = cs.subscriptions
+    .filter((s) => s.nextDate && s.period !== "free" && s.period !== "usage")
+    .map((s) => ({ id: s.id, name: s.name, amount: s.amount, url: s.url, method: s.method, nextDate: s.nextDate, days: Math.round((Date.parse(s.nextDate + "T00:00:00Z") - today) / 86_400_000) }))
+    .filter((a) => a.days <= 7)
+    .sort((a, b) => a.days - b.days);
+  const missing = cs.subscriptions.filter((s) => s.period !== "free" && s.method === "none").map((s) => s.name);
+  return { alerts, missing };
 }
 
 const num = (v: unknown, max = 100_000) => {
@@ -104,7 +150,7 @@ export async function saveCostSettings(input: Partial<CostSettings>): Promise<Co
   for (const k of Object.keys(DEFAULT_PRICES) as (keyof Prices)[]) {
     if (input.prices && k in input.prices) prices[k] = num((input.prices as any)[k], 1000);
   }
-  const subscriptions = Array.isArray(input.subscriptions)
+  const subscriptions: Subscription[] = Array.isArray(input.subscriptions)
     ? input.subscriptions.slice(0, 40).map((s, i) => ({
         id: txt(s.id, 40) || `s${Date.now()}${i}`,
         name: txt(s.name, 80) || "—",
@@ -113,6 +159,11 @@ export async function saveCostSettings(input: Partial<CostSettings>): Promise<Co
         nextDate: /^\d{4}-\d{2}-\d{2}$/.test(String(s.nextDate)) ? String(s.nextDate) : "",
         url: /^https:\/\/[^\s]+$/.test(String(s.url)) ? txt(s.url, 300) : "",
         note: txt(s.note, 160),
+        method: (["auto", "manual", "none"].includes(s.method) ? s.method : "none") as Subscription["method"],
+        card: cardLabel(s.card),
+        history: Array.isArray(s.history)
+          ? s.history.slice(-24).map((h) => ({ date: /^\d{4}-\d{2}-\d{2}$/.test(String(h?.date)) ? String(h.date) : "", amount: num(h?.amount) })).filter((h) => h.date)
+          : current.subscriptions.find((c) => c.id === s.id)?.history ?? [],
       }))
     : current.subscriptions;
   const value: CostSettings = { prices, subscriptions };
@@ -246,6 +297,7 @@ export async function costReport() {
     breakdown,
     days,
     balances: { runwayCredits: await runwayBalance() },
+    ...(await paymentAlerts()),
     creditsSpentByUsers: credits?.spent ?? 0,
     revenueMonth: 0, // no paid credits yet
     settings,

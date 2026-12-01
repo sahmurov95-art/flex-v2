@@ -8,7 +8,7 @@ import { getSettings, saveSettings } from "./server-settings.ts";
 import { makeVoiceToken } from "./server-v1.ts";
 import { createApiKey, generateAnswer, getProfile, listApiKeys, revokeApiKey, saveProfile } from "./server-v1.ts";
 import { systemReport } from "./server-system.ts";
-import { costReport, saveCostSettings } from "./server-costs.ts";
+import { costReport, markPaid, paymentAlerts, saveCostSettings } from "./server-costs.ts";
 
 export function adminRouter(): Router {
   const r = express.Router();
@@ -47,6 +47,25 @@ export function adminRouter(): Router {
     "/costs",
     ah(async (_req, res) => {
       res.json(await costReport());
+    })
+  );
+
+  r.post(
+    "/costs/:id/paid",
+    ah(async (req, res) => {
+      try {
+        await markPaid(String(req.params.id).slice(0, 40));
+      } catch (e) {
+        throw new HttpError(404, (e as Error).message);
+      }
+      res.json(await costReport());
+    })
+  );
+
+  r.get(
+    "/payment-alerts",
+    ah(async (_req, res) => {
+      res.json(await paymentAlerts());
     })
   );
 

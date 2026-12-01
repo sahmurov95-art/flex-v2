@@ -21,8 +21,13 @@ interface Subscription {
   nextDate: string;
   url: string;
   note: string;
+  method: "auto" | "manual" | "none";
+  card: string;
+  history: Array<{ date: string; amount: number }>;
 }
 interface Report {
+  alerts: Array<{ id: string; name: string; amount: number; days: number; url: string; method: string; nextDate: string }>;
+  missing: string[];
   month: string;
   variableMonth: number;
   variableProjected: number;
@@ -38,6 +43,7 @@ interface Report {
 const usd = (n: number) => (n < 10 ? `$${n.toFixed(2)}` : `$${Math.round(n).toLocaleString()}`);
 const fmtN = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : `${Math.round(n * 10) / 10}`);
 const PERIOD: Record<Subscription["period"], string> = { month: "ayda", year: "ildə", usage: "istifadəyə görə", free: "pulsuz" };
+const METHOD: Record<Subscription["method"], string> = { auto: "Avtomatik (kartdan)", manual: "Əllə ödənilir", none: "Ödəniş qoşulmayıb" };
 
 const PRICE_FIELDS: Array<[keyof Prices, string]> = [
   ["textInputPerM", "Mətn — giriş, 1M token"],
@@ -89,9 +95,20 @@ export function CostsSection() {
   const total = r.fixedMonthly + r.variableProjected;
   const maxDay = Math.max(0.01, ...r.days.map((d) => d.cost));
   const upcoming = subs
+    .filter((s) => s.period === "month" || s.period === "year")
     .map((s) => ({ s, d: daysUntil(s.nextDate) }))
-    .filter((x) => x.d !== null && x.d >= 0 && x.d <= 14)
+    .filter((x) => x.d !== null && x.d <= 14)
     .sort((a, b) => a.d! - b.d!);
+
+  const markPaid = async (s: Subscription) => {
+    if (!confirm(`${s.name}: $${s.amount} ödənildi kimi qeyd edilsin?${s.nextDate ? " Növbəti tarix avtomatik irəli çəkiləcək." : ""}`)) return;
+    try {
+      apply(await api<Report>(`/admin/costs/${encodeURIComponent(s.id)}/paid`, { method: "POST" }));
+      toast("Qeyd edildi");
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
 
   const patchSub = (i: number, p: Partial<Subscription>) => setSubs((list) => list.map((s, j) => (j === i ? { ...s, ...p } : s)));
 
@@ -125,10 +142,25 @@ export function CostsSection() {
       {upcoming.length > 0 && (
         <div className="cost-alert">
           {upcoming.map(({ s, d }) => (
-            <div key={s.id}>
-              <strong>{s.name}</strong> — {usd(s.amount)} · {d === 0 ? "bu gün" : `${d} gün sonra`} ({s.nextDate})
+            <div key={s.id} className="cost-alert-row">
+              <span>
+                <strong>{s.name}</strong> — {usd(s.amount)} · {d! < 0 ? `${-d!} gün gecikib!` : d === 0 ? "bu gün" : `${d} gün sonra`} ({s.nextDate})
+                {s.method === "auto" ? " · avtomatik çəkiləcək" : ""}
+              </span>
+              <span style={{ display: "flex", gap: 6 }}>
+                {s.url && (
+                  <a className="btn btn-secondary sm" href={s.url} target="_blank" rel="noreferrer">Ödə</a>
+                )}
+                <button className="btn btn-secondary sm" onClick={() => markPaid(s)}>✓ Ödənildi</button>
+              </span>
             </div>
           ))}
+        </div>
+      )}
+      {r.missing.length > 0 && (
+        <div className="cost-alert soft">
+          Ödəniş üsulu qeyd olunmayıb: <strong>{r.missing.join(", ")}</strong>. Hər xidmətin öz saytında kartı qoşub avtomatik ödənişi açın, sonra burada
+          “Redaktə et” → “Avtomatik” seçin.
         </div>
       )}
 
@@ -180,6 +212,18 @@ export function CostsSection() {
               <input className="input" type="date" value={s.nextDate} onChange={(e) => patchSub(i, { nextDate: e.target.value })} />
               <input className="input" value={s.url} onChange={(e) => patchSub(i, { url: e.target.value })} placeholder="https://… (ödəniş səhifəsi)" />
               <input className="input" value={s.note} onChange={(e) => patchSub(i, { note: e.target.value })} placeholder="Qeyd" />
+              <select className="input" value={s.method} onChange={(e) => patchSub(i, { method: e.target.value as Subscription["method"] })}>
+                {Object.entries(METHOD).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+              <input
+                className="input"
+                value={s.card}
+                maxLength={30}
+                onChange={(e) => patchSub(i, { card: e.target.value })}
+                placeholder="Kart adı: Visa •••• 4242 (tam nömrə YOX)"
+              />
               <button className="icon-btn" aria-label="Sil" onClick={() => setSubs((l) => l.filter((_, j) => j !== i))}>
                 <IconTrash size={16} />
               </button>
@@ -197,6 +241,13 @@ export function CostsSection() {
               <span className="faint cost-qty">
                 {PERIOD[s.period]}
                 {s.nextDate ? ` · növbəti ${s.nextDate}` : ""}
+                {s.period !== "free" && (
+                  <span className={`pay-method ${s.method}`}>
+                    {METHOD[s.method]}
+                    {s.card ? ` · ${s.card}` : ""}
+                  </span>
+                )}
+                {s.history.length > 0 && <span>son ödəniş {s.history[s.history.length - 1].date}</span>}
               </span>
               <span className="cost-val">{s.period === "usage" ? "—" : s.period === "free" ? "$0" : usd(s.amount)}</span>
             </div>
@@ -206,7 +257,9 @@ export function CostsSection() {
           <button
             className="btn btn-ghost"
             style={{ margin: 8 }}
-            onClick={() => setSubs((l) => [...l, { id: `s${Date.now()}`, name: "", amount: 0, period: "month", nextDate: "", url: "", note: "" }])}
+            onClick={() =>
+              setSubs((l) => [...l, { id: `s${Date.now()}`, name: "", amount: 0, period: "month", nextDate: "", url: "", note: "", method: "none", card: "", history: [] }])
+            }
           >
             <IconPlus size={15} /> Əlavə et
           </button>
