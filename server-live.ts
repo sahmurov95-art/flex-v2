@@ -2,7 +2,7 @@ import type http from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { Modality } from "@google/genai";
 import type { LiveServerMessage } from "@google/genai";
-import { ai, LANGUAGE_NAMES, LIVE_MODEL, toUserError } from "./server-ai.ts";
+import { ai, errorText, LANGUAGE_NAMES, LIVE_MODELS, logLiveModels, toUserError } from "./server-ai.ts";
 import { userFromToken } from "./server-auth.ts";
 import { getSettings } from "./server-settings.ts";
 import { logUsage } from "./server-store.ts";
@@ -45,7 +45,7 @@ export function attachLive(server: http.Server): void {
         send({ type: "error", error: "Bağlantı vaxtı bitdi." });
         shutdown();
       }
-    }, 10_000);
+    }, 30_000);
     const maxTimer = setTimeout(() => {
       send({ type: "error", error: "Səsli söhbətin vaxt limiti bitdi." });
       shutdown();
@@ -77,38 +77,68 @@ export function attachLive(server: http.Server): void {
         activeByUser.set(user.id, 1);
 
         const language = LANGUAGE_NAMES[msg.language ?? ""] ?? "Azerbaijani";
-        try {
-          session = await ai().live.connect({
-            model: LIVE_MODEL,
-            config: {
-              responseModalities: [Modality.AUDIO],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Zephyr" } } },
-              inputAudioTranscription: {},
-              outputAudioTranscription: {},
-              systemInstruction: `You are Flex, a warm, intelligent and concise real-time voice assistant. Speak naturally in ${language} unless asked to switch.`,
-            },
-            callbacks: {
-              onmessage: (m: LiveServerMessage) => {
-                const c = m.serverContent;
-                if (c?.inputTranscription?.text) send({ type: "inputTranscript", text: c.inputTranscription.text });
-                if (c?.outputTranscription?.text) send({ type: "outputTranscript", text: c.outputTranscription.text });
-                for (const part of c?.modelTurn?.parts ?? []) {
-                  if (part.inlineData?.data) send({ type: "audio", data: part.inlineData.data });
-                }
-                if (c?.interrupted) send({ type: "interrupted" });
-                if (c?.turnComplete) send({ type: "turnComplete" });
+        const systemInstruction = `You are Flex, a warm, intelligent and concise real-time voice assistant. Speak naturally in ${language} unless asked to switch.`;
+        // Try each model on the default API version, then v1alpha, until one connects.
+        const attempts = LIVE_MODELS.flatMap((model) => [
+          { model, apiVersion: undefined as string | undefined },
+          { model, apiVersion: "v1alpha" },
+        ]);
+        let lastErr: unknown = null;
+        for (const attempt of attempts) {
+          if (closed) return;
+          let live = true; // callbacks from a failed attempt must not affect the client
+          try {
+            const s = await ai(attempt.apiVersion).live.connect({
+              model: attempt.model,
+              config: {
+                responseModalities: [Modality.AUDIO],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Zephyr" } } },
+                inputAudioTranscription: {},
+                outputAudioTranscription: {},
+                systemInstruction,
               },
-              onerror: (err: unknown) => send({ type: "error", error: toUserError(err).message }),
-              onclose: () => shutdown(),
-            },
-          });
-          clearTimeout(setupTimer);
-          await logUsage(user.id, "voice");
-          send({ type: "ready" });
-        } catch (err) {
-          send({ type: "error", error: toUserError(err).message });
-          shutdown();
+              callbacks: {
+                onmessage: (m: LiveServerMessage) => {
+                  if (!live) return;
+                  const c = m.serverContent;
+                  if (c?.inputTranscription?.text) send({ type: "inputTranscript", text: c.inputTranscription.text });
+                  if (c?.outputTranscription?.text) send({ type: "outputTranscript", text: c.outputTranscription.text });
+                  for (const part of c?.modelTurn?.parts ?? []) {
+                    if (part.inlineData?.data) send({ type: "audio", data: part.inlineData.data });
+                  }
+                  if (c?.interrupted) send({ type: "interrupted" });
+                  if (c?.turnComplete) send({ type: "turnComplete" });
+                },
+                onerror: (err: unknown) => {
+                  if (live && session) {
+                    console.error("[live]", errorText(err));
+                    send({ type: "error", error: toUserError(err).message });
+                  }
+                },
+                onclose: () => {
+                  if (live && session) shutdown();
+                },
+              },
+            });
+            session = s;
+            console.log(`[live] qoşuldu: ${attempt.model}${attempt.apiVersion ? ` (${attempt.apiVersion})` : ""}`);
+            break;
+          } catch (err) {
+            live = false;
+            lastErr = err;
+            console.error(`[live] ${attempt.model}${attempt.apiVersion ? ` (${attempt.apiVersion})` : ""}: ${errorText(err)}`);
+          }
         }
+
+        if (!session) {
+          logLiveModels();
+          send({ type: "error", error: "Səsli rejim hazırda əlçatan deyil. Bir az sonra yenidən cəhd edin." });
+          console.error("[live] heç bir model qoşulmadı:", errorText(lastErr));
+          return shutdown();
+        }
+        clearTimeout(setupTimer);
+        await logUsage(user.id, "voice");
+        send({ type: "ready" });
         return;
       }
 

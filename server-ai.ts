@@ -1,23 +1,75 @@
 import { GoogleGenAI } from "@google/genai";
 import { config } from "./server-config.ts";
 
-let client: GoogleGenAI | null = null;
+const clients = new Map<string, GoogleGenAI>();
 
-export function ai(): GoogleGenAI {
-  if (!client) client = new GoogleGenAI({ apiKey: config.geminiKey });
-  return client;
+/** Gemini client; `apiVersion` lets the Live API fall back to v1alpha. */
+export function ai(apiVersion?: string): GoogleGenAI {
+  const k = apiVersion ?? "default";
+  let c = clients.get(k);
+  if (!c) {
+    c = new GoogleGenAI({ apiKey: config.geminiKey, ...(apiVersion ? { httpOptions: { apiVersion } } : {}) });
+    clients.set(k, c);
+  }
+  return c;
 }
 
-/** Public product names -> provider model ids. Change providers here only. */
+// Model ids can be overridden in Railway → Variables without touching code.
+const envModel = (name: string, fallback: string) => process.env[name]?.trim() || fallback;
+
+/** Public product names -> provider model ids. */
 export const CHAT_MODELS = {
-  "flex-flash": { id: "gemini-4-hydrogen", label: "Flex Flash" },
-  "flex-pro": { id: "gemini-4-neon", label: "Flex Pro" },
+  "flex-flash": { id: envModel("FLEX_MODEL_FLASH", "gemini-4-hydrogen"), label: "Flex Flash" },
+  "flex-pro": { id: envModel("FLEX_MODEL_PRO", "gemini-4-neon"), label: "Flex Pro" },
 } as const;
 export type ChatModelKey = keyof typeof CHAT_MODELS;
 
-export const IMAGE_MODEL = "gemini-3.1-flash-lite-image";
-export const VIDEO_MODEL = "gemini-omni-1.2-flash";
-export const LIVE_MODEL = "gemini-3.8-live";
+export const IMAGE_MODEL = envModel("FLEX_MODEL_IMAGE", "gemini-3.1-flash-lite-image");
+export const VIDEO_MODEL = envModel("FLEX_MODEL_VIDEO", "gemini-omni-1.2-flash");
+
+/** Tried in order until one connects; FLEX_MODEL_LIVE (if set) goes first. */
+export const LIVE_MODELS = [
+  ...(process.env.FLEX_MODEL_LIVE?.trim() ? [process.env.FLEX_MODEL_LIVE.trim()] : []),
+  "gemini-3.8-live",
+  "gemini-3.1-flash-live-preview",
+  "gemini-2.5-flash-native-audio-preview-12-2025",
+].filter((m, i, a) => a.indexOf(m) === i);
+
+/** Readable text for any thrown value (SDK sometimes throws plain objects / ErrorEvents). */
+export function errorText(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (err && typeof err === "object") {
+    const o = err as Record<string, unknown>;
+    if (typeof o.message === "string") return o.message;
+    if (o.error && typeof (o.error as { message?: unknown }).message === "string") return String((o.error as { message: string }).message);
+    try {
+      return JSON.stringify(err).slice(0, 300);
+    } catch {
+      /* circular */
+    }
+  }
+  return String(err);
+}
+
+/** Logs live-capable model ids available to this API key (once), to help pick FLEX_MODEL_LIVE. */
+let listedLive = false;
+export async function logLiveModels(): Promise<void> {
+  if (listedLive) return;
+  listedLive = true;
+  try {
+    const names: string[] = [];
+    const pager = await ai().models.list();
+    for await (const m of pager) {
+      const name = String((m as { name?: string }).name ?? "").replace(/^models\//, "");
+      const actions = ((m as { supportedActions?: string[] }).supportedActions ?? []).join(",");
+      if (/live|native-audio/i.test(name) || /bidiGenerateContent/i.test(actions)) names.push(name);
+      if (names.length > 30) break;
+    }
+    console.log(`[ai] Live modelləri bu açar üçün: ${names.join(", ") || "(tapılmadı)"}`);
+  } catch (err) {
+    console.log(`[ai] Model siyahısı alınmadı: ${errorText(err)}`);
+  }
+}
 
 export const LANGUAGE_NAMES: Record<string, string> = {
   az: "Azerbaijani",
@@ -28,7 +80,7 @@ export const LANGUAGE_NAMES: Record<string, string> = {
 
 /** Maps provider errors to user-safe messages without leaking internals. */
 export function toUserError(err: unknown): { status: number; message: string; code?: string } {
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = errorText(err);
   if (raw.includes("API_KEY_INVALID") || (raw.includes("400") && raw.includes("API key"))) {
     return { status: 502, code: "PROVIDER_AUTH", message: "AI xidməti hazırda əlçatan deyil." };
   }
