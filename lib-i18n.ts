@@ -1,4 +1,63 @@
-export type Lang = "az" | "en";
+/** UI languages. az + en are hand-written below; the rest are AI-translated once on the server and cached. */
+export const LANGUAGES: Array<{ code: string; name: string; rtl?: boolean }> = [
+  { code: "az", name: "Azərbaycan dili" },
+  { code: "en", name: "English" },
+  { code: "tr", name: "Türkçe" },
+  { code: "ru", name: "Русский" },
+  { code: "uk", name: "Українська" },
+  { code: "de", name: "Deutsch" },
+  { code: "fr", name: "Français" },
+  { code: "es", name: "Español" },
+  { code: "pt", name: "Português" },
+  { code: "it", name: "Italiano" },
+  { code: "nl", name: "Nederlands" },
+  { code: "pl", name: "Polski" },
+  { code: "cs", name: "Čeština" },
+  { code: "ro", name: "Română" },
+  { code: "hu", name: "Magyar" },
+  { code: "el", name: "Ελληνικά" },
+  { code: "bg", name: "Български" },
+  { code: "sr", name: "Srpski" },
+  { code: "hr", name: "Hrvatski" },
+  { code: "sv", name: "Svenska" },
+  { code: "da", name: "Dansk" },
+  { code: "nb", name: "Norsk" },
+  { code: "fi", name: "Suomi" },
+  { code: "ka", name: "ქართული" },
+  { code: "kk", name: "Қазақ тілі" },
+  { code: "uz", name: "Oʻzbekcha" },
+  { code: "ky", name: "Кыргызча" },
+  { code: "ar", name: "العربية", rtl: true },
+  { code: "fa", name: "فارسی", rtl: true },
+  { code: "he", name: "עברית", rtl: true },
+  { code: "ur", name: "اردو", rtl: true },
+  { code: "hi", name: "हिन्दी" },
+  { code: "bn", name: "বাংলা" },
+  { code: "id", name: "Bahasa Indonesia" },
+  { code: "ms", name: "Bahasa Melayu" },
+  { code: "th", name: "ไทย" },
+  { code: "vi", name: "Tiếng Việt" },
+  { code: "zh", name: "简体中文" },
+  { code: "zh-TW", name: "繁體中文" },
+  { code: "ja", name: "日本語" },
+  { code: "ko", name: "한국어" },
+  { code: "sw", name: "Kiswahili" },
+];
+export type Lang = string;
+export const isLang = (l: string) => LANGUAGES.some((x) => x.code === l);
+export const isRtl = (l: string) => Boolean(LANGUAGES.find((x) => x.code === l)?.rtl);
+
+/** Best UI language for this browser on first visit (falls back to English). */
+export function detectLang(): string {
+  for (const raw of navigator.languages ?? [navigator.language]) {
+    const l = String(raw);
+    if (/^zh-(TW|HK|MO|Hant)/i.test(l)) return "zh-TW";
+    const base = l.split("-")[0].toLowerCase();
+    const code = base === "no" || base === "nn" ? "nb" : base;
+    if (isLang(code)) return code;
+  }
+  return "en";
+}
 
 const az = {
   newChat: "Yeni söhbət",
@@ -337,11 +396,21 @@ const en: Dict = {
 };
 
 export type TKey = keyof Dict;
-const dicts: Record<Lang, Dict> = { az, en };
+export type Dictionary = Dict;
+const dicts: Record<string, Partial<Dict>> = { az, en };
+
+/** English source strings — the server translates these into the other languages. */
+export const SOURCE_DICT: Dict = en;
+
+export function registerDict(lang: string, dict: Partial<Dict>) {
+  dicts[lang] = dict;
+}
+export const hasDict = (lang: string) => Boolean(dicts[lang]);
 
 export function translator(lang: Lang) {
+  const d = dicts[lang] ?? en;
   return (key: TKey, vars?: Record<string, string | number>) => {
-    let s = dicts[lang][key] ?? az[key];
+    let s = d[key] ?? en[key] ?? az[key];
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
     return s;
   };

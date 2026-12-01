@@ -109,10 +109,13 @@ export async function logLiveModels(): Promise<void> {
 }
 
 export const LANGUAGE_NAMES: Record<string, string> = {
-  az: "Azerbaijani",
-  en: "English",
-  tr: "Turkish",
-  ru: "Russian",
+  az: "Azerbaijani", en: "English", tr: "Turkish", ru: "Russian", uk: "Ukrainian", de: "German", fr: "French",
+  es: "Spanish", pt: "Portuguese", it: "Italian", nl: "Dutch", pl: "Polish", cs: "Czech", ro: "Romanian",
+  hu: "Hungarian", el: "Greek", bg: "Bulgarian", sr: "Serbian (Latin script)", hr: "Croatian", sv: "Swedish",
+  da: "Danish", nb: "Norwegian (Bokmål)", fi: "Finnish", ka: "Georgian", kk: "Kazakh", uz: "Uzbek (Latin script)",
+  ky: "Kyrgyz", ar: "Arabic", fa: "Persian", he: "Hebrew", ur: "Urdu", hi: "Hindi", bn: "Bengali",
+  id: "Indonesian", ms: "Malay", th: "Thai", vi: "Vietnamese", zh: "Simplified Chinese", "zh-TW": "Traditional Chinese",
+  ja: "Japanese", ko: "Korean", sw: "Swahili",
 };
 
 /** Maps provider errors to user-safe messages without leaking internals. */

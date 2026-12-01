@@ -34,7 +34,7 @@ function DocBody({ id, lang, onOpen }: { id: LegalId; lang: LegalLang; onOpen: (
 export function LegalSection() {
   const { t, lang } = useApp();
   const [open, setOpen] = useState<LegalId | null>(null);
-  const L = lang as LegalLang;
+  const L: LegalLang = lang === "az" ? "az" : "en";
 
   if (open)
     return (
@@ -79,7 +79,7 @@ export function LegalModal({ id, onClose }: { id: LegalId; onClose: () => void }
         </button>
       </div>
       <div className="scroll legal-modal-body">
-        <DocBody id={current} lang={lang as LegalLang} onOpen={setCurrent} />
+        <DocBody id={current} lang={lang === "az" ? "az" : "en"} onOpen={setCurrent} />
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { LANGUAGES } from "./lib-i18n";
 import { useEffect, useState } from "react";
 import { useApp } from "./state";
 import type { Theme } from "./state";
@@ -42,13 +43,13 @@ export function SettingsModal({ onClose, onLogout }: { onClose: () => void; onLo
 
           <div className="field">
             <label>{t("sLanguage")}</label>
-            <div className="segmented">
-              {(["az", "en"] as const).map((l) => (
-                <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
-                  {l === "az" ? "Azərbaycan" : "English"}
-                </button>
+<select className="input lang-select" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t("sLanguage")}>
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
               ))}
-            </div>
+            </select>
           </div>
 
           <div className="field">

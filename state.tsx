@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import { api } from "./lib-api";
 import type { AppConfig, Conversation, User } from "./lib-api";
-import { translator } from "./lib-i18n";
+import { detectLang, hasDict, isLang, isRtl, registerDict, translator } from "./lib-i18n";
 import type { Lang, T } from "./lib-i18n";
 
 export type Theme = "light" | "dark" | "system";
@@ -57,7 +57,11 @@ function applyTheme(theme: Theme) {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
-  const [lang, setLangState] = useState<Lang>(() => (read("flex.lang", "az") === "en" ? "en" : "az"));
+  const [lang, setLangState] = useState<Lang>(() => {
+    const saved = read("flex.lang", "");
+    return saved && isLang(saved) ? saved : detectLang();
+  });
+  const [dictTick, setDictTick] = useState(0);
   const [theme, setThemeState] = useState<Theme>(() => read("flex.theme", "system") as Theme);
   const [instructions, setInstr] = useState(() => read("flex.instructions", ""));
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -79,7 +83,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang;
-  }, [lang]);
+    document.documentElement.dir = isRtl(lang) ? "rtl" : "ltr";
+    if (hasDict(lang)) return;
+    // AI-translated UI strings: cached in the browser, fetched once per language and app version.
+    const key = `flex.i18n.${lang}`;
+    try {
+      const cached = JSON.parse(localStorage.getItem(key) || "null");
+      if (cached?.dict && cached.v === (config?.version ?? "dev")) {
+        registerDict(lang, cached.dict);
+        setDictTick((n) => n + 1);
+        return;
+      }
+    } catch {
+      /* ignore */
+    }
+    let alive = true;
+    fetch(`/api/i18n/${encodeURIComponent(lang)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive || !j?.dict) return;
+        registerDict(lang, j.dict);
+        if (j.complete)
+          try {
+            localStorage.setItem(key, JSON.stringify({ v: config?.version ?? "dev", dict: j.dict }));
+          } catch {
+            /* ignore */
+          }
+        setDictTick((n) => n + 1);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [lang, config?.version]);
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -128,7 +164,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toastTimer.current = window.setTimeout(() => setToastMsg(null), 2600);
       },
     }),
-    [user, config, lang, theme, instructions, conversations, refreshConversations]
+    [user, config, lang, dictTick, theme, instructions, conversations, refreshConversations]
   );
 
   return (

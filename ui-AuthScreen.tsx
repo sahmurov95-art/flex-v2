@@ -1,3 +1,4 @@
+import { LANGUAGES } from "./lib-i18n";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, session } from "./lib-api";
@@ -109,13 +110,13 @@ export function AuthScreen({ initialError }: { initialError?: string }) {
           })()}
         </p>
 
-        <div className="segmented" style={{ marginTop: 16 }}>
-          {(["az", "en"] as const).map((l) => (
-            <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
-              {l === "az" ? "Azərbaycan" : "English"}
-            </button>
-          ))}
-        </div>
+<select className="input lang-select" style={{ marginTop: 16 }} value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t("sLanguage")}>
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
       </div>
       {legal && <LegalModal id={legal} onClose={() => setLegal(null)} />}
     </div>
