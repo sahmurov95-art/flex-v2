@@ -7,6 +7,7 @@ import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { getSettings, saveSettings } from "./server-settings.ts";
 import { createApiKey, generateAnswer, getProfile, listApiKeys, revokeApiKey, saveProfile } from "./server-v1.ts";
 import { systemReport } from "./server-system.ts";
+import { costReport, saveCostSettings } from "./server-costs.ts";
 
 export function adminRouter(): Router {
   const r = express.Router();
@@ -38,6 +39,21 @@ export function adminRouter(): Router {
         users,
         settings: getSettings(),
       });
+    })
+  );
+
+  r.get(
+    "/costs",
+    ah(async (_req, res) => {
+      res.json(await costReport());
+    })
+  );
+
+  r.put(
+    "/costs",
+    ah(async (req, res) => {
+      await saveCostSettings(req.body ?? {});
+      res.json(await costReport());
     })
   );
 

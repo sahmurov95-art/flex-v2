@@ -6,6 +6,7 @@ import { ai, errorText, LANGUAGE_NAMES, LIVE_MODELS, logLiveModels, toUserError 
 import { userFromToken } from "./server-auth.ts";
 import { getSettings } from "./server-settings.ts";
 import { logUsage } from "./server-store.ts";
+import { recordAiUsage } from "./server-costs.ts";
 import { liveStatus, recordError } from "./server-system.ts";
 
 const MAX_SESSION_MS = 15 * 60_000;
@@ -25,6 +26,7 @@ export function attachLive(server: http.Server): void {
     let session: Awaited<ReturnType<ReturnType<typeof ai>["live"]["connect"]>> | null = null;
     let userId: string | null = null;
     let closed = false;
+    let startedAt = 0;
 
     const send = (payload: object) => {
       if (!closed && client.readyState === WebSocket.OPEN) client.send(JSON.stringify(payload));
@@ -32,6 +34,7 @@ export function attachLive(server: http.Server): void {
     const shutdown = () => {
       if (closed) return;
       closed = true;
+      if (startedAt) recordAiUsage({ kind: "voice", model: liveStatus.model ?? "", units: Math.max(0.1, (Date.now() - startedAt) / 60_000), userId });
       try {
         session?.close();
       } catch {
@@ -144,6 +147,7 @@ export function attachLive(server: http.Server): void {
         }
         clearTimeout(setupTimer);
         await logUsage(user.id, "voice");
+        startedAt = Date.now();
         send({ type: "ready" });
         return;
       }

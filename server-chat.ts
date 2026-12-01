@@ -10,6 +10,7 @@ import { one, q } from "./server-db.ts";
 import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } from "./server-store.ts";
 import type { MessageRow } from "./server-store.ts";
 import { connectorHint, connectorTools } from "./server-connectors.ts";
+import { addTokens, recordAiUsage } from "./server-costs.ts";
 import type { Proposal } from "./server-connectors.ts";
 import { recordError } from "./server-system.ts";
 
@@ -247,6 +248,8 @@ export function chatRouter(): Router {
       const sources = new Map<string, string>();
       const toolsUsed: string[] = [];
       const proposals: Proposal[] = [];
+      const tokens = { input: 0, output: 0 };
+      let usedModel = model.id;
       // Connected accounts (GitHub …) become function-calling tools. Google Search mode can't be mixed with them.
       const toolkit = research ? null : await connectorTools(user.id).catch(() => null);
       const convo: Array<{ role: string; parts: any[] }> = contents.map((c) => ({ ...c, parts: [...c.parts] }));
@@ -269,6 +272,7 @@ export function chatRouter(): Router {
           for (let i = 0; i < attempts.length; i++) {
             const modelId = attempts[i];
             const before = full.length;
+            let usage: unknown = null;
             calls = [];
             modelParts = [];
             try {
@@ -285,6 +289,7 @@ export function chatRouter(): Router {
               });
 
               for await (const chunk of stream) {
+                if (chunk.usageMetadata) usage = chunk.usageMetadata;
                 if (abort.signal.aborted) break;
                 const text = chunk.text;
                 if (text) {
@@ -300,8 +305,11 @@ export function chatRouter(): Router {
                   if (g.web?.uri && !sources.has(g.web.uri)) sources.set(g.web.uri, g.web.title || g.web.uri);
                 }
               }
+              addTokens(tokens, usage);
+              usedModel = modelId;
               break;
             } catch (err) {
+              addTokens(tokens, usage);
               const last = i === attempts.length - 1;
               if (abort.signal.aborted || full.length > before || last || !isRetryable(err)) throw err;
               console.warn(`[chat] ${modelId} cavab vermədi (${errorText(err).slice(0, 120)}), növbəti cəhd...`);
@@ -347,6 +355,7 @@ export function chatRouter(): Router {
           send({ type: "done" });
         }
         await logUsage(user.id, "chat");
+        recordAiUsage({ kind: "chat", model: usedModel, input: tokens.input, output: tokens.output, userId: user.id });
       } catch (err) {
         if (abort.signal.aborted) {
           // User pressed stop: keep what was generated so far.

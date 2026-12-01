@@ -11,6 +11,7 @@ import type { AttachmentPayload } from "./server-http.ts";
 import { getSettings } from "./server-settings.ts";
 import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia } from "./server-store.ts";
 import { recordError } from "./server-system.ts";
+import { recordAiUsage } from "./server-costs.ts";
 
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 const VIDEO_ASPECTS = new Set(["16:9", "9:16"]);
@@ -269,6 +270,7 @@ export function mediaRouter(): Router {
 
       try {
         const img = studio ? await generateStudioImage(prompt, aspectRatio) : await generatePrimaryImage(prompt, aspectRatio, attachment);
+        recordAiUsage({ kind: studio ? "image_studio" : "image", model: studio ? "fal" : IMAGE_MODEL, units: 1, userId: user.id });
         const mediaUrl = await saveMedia(user.id, img.mimeType, img.base64);
         await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "image", aspectRatio } });
         const msg = await addMessage(conv.id, {
@@ -329,6 +331,13 @@ export function mediaRouter(): Router {
 
       runVideo(opts)
         .then(async (mediaUrl) => {
+          const secs = parseInt(String(opts.duration), 10) || 5;
+          recordAiUsage({
+            kind: engine === "runway" ? "video_runway" : engine === "motion" && config.falKey ? "video_fal" : "video_veo",
+            model: engine,
+            units: engine === "runway" ? (opts.duration === "10s" ? 10 : 5) : secs,
+            userId: user.id,
+          });
           const msg = await addMessage(conv.id, { role: "assistant", kind: "video", content: "", mediaUrl, meta: { engine } });
           Object.assign(job, { status: "done", mediaUrl, messageId: msg.id });
         })

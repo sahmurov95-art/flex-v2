@@ -94,6 +94,19 @@ alter table api_keys add column if not exists profile jsonb not null default '{}
 -- Pinned chats float to the top of the sidebar.
 alter table conversations add column if not exists pinned boolean not null default false;
 
+-- Paid AI calls for the admin cost view (amounts only, never content).
+create table if not exists ai_usage (
+  id            bigserial primary key,
+  kind          text not null,
+  model         text not null default '',
+  input_tokens  bigint not null default 0,
+  output_tokens bigint not null default 0,
+  units         numeric not null default 0,
+  user_id       uuid references users(id) on delete set null,
+  created_at    timestamptz not null default now()
+);
+create index if not exists ai_usage_time_idx on ai_usage (created_at);
+
 -- Linked third-party accounts (GitHub …). Tokens are AES-GCM encrypted by the app.
 create table if not exists connections (
   user_id    uuid not null references users(id) on delete cascade,

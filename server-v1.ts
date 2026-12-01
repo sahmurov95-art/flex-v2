@@ -30,6 +30,7 @@ async function generateWithFallback(params: GenParams) {
   throw lastErr;
 }
 import { one, q } from "./server-db.ts";
+import { addTokens, recordAiUsage } from "./server-costs.ts";
 
 // ---------------------------------------------------------------------------
 // Limits (override with env)
@@ -249,7 +250,7 @@ export async function generateAnswer(keyId: string, body: ChatBody, signal: Abor
     .filter(Boolean)
     .join("\n\n");
 
-  return generateWithFallback({
+  const result = await generateWithFallback({
     model: MODEL,
     contents: body.messages.map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
@@ -265,6 +266,10 @@ export async function generateAnswer(keyId: string, body: ChatBody, signal: Abor
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
     },
   });
+  const t = { input: 0, output: 0 };
+  addTokens(t, result.usageMetadata);
+  recordAiUsage({ kind: "api", model: MODEL, input: t.input, output: t.output });
+  return result;
 }
 
 const BASE_RULES = `

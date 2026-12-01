@@ -10,6 +10,7 @@ import { SystemStatus } from "./ui-System";
 import { FlexMark } from "./ui-Logo";
 import { LegalSection } from "./ui-Legal";
 import { ConnectorsSection } from "./ui-Connectors";
+import { CostsSection } from "./ui-Costs";
 import {
   IconArrowLeft,
   IconCard,
@@ -27,6 +28,7 @@ import {
   IconServer,
   IconScale,
   IconPlug,
+  IconWallet,
 } from "./ui-Icons";
 
 export type SettingsSection =
@@ -40,7 +42,8 @@ export type SettingsSection =
   | "legal"
   | "about"
   | "admin"
-  | "system";
+  | "system"
+  | "costs";
 
 const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin?: boolean }[] = [
   { id: "profile", label: "stProfile", icon: IconUser },
@@ -54,6 +57,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "about", label: "stAbout", icon: IconInfo },
   { id: "admin", label: "stAdmin", icon: IconZap, admin: true },
   { id: "system", label: "stSystem", icon: IconServer, admin: true },
+  { id: "costs", label: "stCosts", icon: IconWallet, admin: true },
 ];
 
 export const isSettingsSection = (s: string): s is SettingsSection => SECTIONS.some((x) => x.id === s);
@@ -111,7 +115,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
 
   return (
     <div className="settings scroll">
-      <div className={`settings-inner${active === "admin" || active === "system" ? " wide" : ""}`}>
+      <div className={`settings-inner${active === "admin" || active === "system" || active === "costs" ? " wide" : ""}`}>
         {!mobile && <h1 className="settings-title">{t("settings")}</h1>}
         <div className="settings-grid">
           {!mobile && nav}
@@ -133,6 +137,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "about" && <AboutSection />}
             {active === "admin" && user?.isAdmin && <AdminPanel embedded />}
             {active === "system" && user?.isAdmin && <SystemStatus />}
+            {active === "costs" && user?.isAdmin && <CostsSection />}
           </section>
         </div>
       </div>
