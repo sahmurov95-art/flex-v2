@@ -18,7 +18,7 @@ export function useSwipeNavigation(opts: {
 
   useEffect(() => {
     const mobile = () => matchMedia("(max-width: 820px)").matches;
-    const IGNORE = "pre, .table-wrap, .md table, .suggestions, .composer-bar .grow, .theme-cards, input, textarea, select, .voice, .overlay, video";
+    const IGNORE = "pre, .table-wrap, .md table, table, .admin-tabs, .segmented, .sc-row, .lp-features, .suggestions, .composer-bar .grow, .theme-cards, input, textarea, select, .voice, .overlay, video";
 
     let mode: "open" | "close" | "back" | null = null;
     let startX = 0;

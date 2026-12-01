@@ -909,3 +909,8 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 .voice-controls { flex-wrap: wrap; justify-content: center; }
 .voice-controls .big:disabled { opacity: 0.4; }
 @media (max-width: 420px) { .voice-controls { gap: 12px; } .voice-controls .big { width: 54px; height: 54px; } }
+@media (max-width: 600px) {
+  /* Admin tabs: wrap onto two rows on phones so every tab is visible without sideways scrolling. */
+  .admin-tabs { flex-wrap: wrap; width: 100%; overflow: visible; }
+  .admin-tabs button { flex: 1 1 auto; justify-content: center; }
+}
