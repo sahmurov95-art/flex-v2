@@ -163,7 +163,14 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                       ["system", t("adminTabSystem")],
                     ] as const
                   ).map(([id, label]) => (
-                    <button key={id} className={active === id ? "on" : ""} onClick={() => onNavigate(`/settings/${id}`)}>
+                    <button
+                      key={id}
+                      className={active === id ? "on" : ""}
+                      ref={(el) => {
+                        if (el && active === id) el.scrollIntoView({ block: "nearest", inline: "center" });
+                      }}
+                      onClick={() => onNavigate(`/settings/${id}`)}
+                    >
                       {label}
                     </button>
                   ))}
