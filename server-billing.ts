@@ -5,9 +5,9 @@
  *  Limits enforced on the server: monthly credits, daily messages, Flex Pro access, voice minutes.
  *
  *  Payment providers:
- *   - Lemon Squeezy (global cards, Apple/Google Pay, PayPal; merchant of record → handles VAT; payouts to Azerbaijan)
- *       env: LEMONSQUEEZY_API_KEY, LEMONSQUEEZY_STORE_ID, LEMONSQUEEZY_WEBHOOK_SECRET  (+ variant IDs per plan in admin)
- *       webhook URL: https://<host>/api/billing/webhook/lemonsqueezy
+ *   - Paddle Billing (global cards, Apple/Google Pay, PayPal; merchant of record → handles VAT; sellers in Azerbaijan supported)
+ *       env: PADDLE_API_KEY, PADDLE_CLIENT_TOKEN, PADDLE_WEBHOOK_SECRET, PADDLE_ENV=sandbox|live  (+ price IDs "pri_…" per plan in admin)
+ *       webhook URL: https://<host>/api/billing/webhook/paddle      checkout page (Paddle "default payment link"): https://<host>/pay
  *   - Manual: admin grants a plan for N months (bank transfer, gifts, tests).
  *   - Epoint (local AZN cards) — planned once the merchant contract is signed.
  */
@@ -35,8 +35,8 @@ export interface Plan {
   proModel: boolean;
   voiceMinutes: number; // per month
   features: string[];
-  lsVariantMonth: string;
-  lsVariantYear: string;
+  priceIdMonth: string;
+  priceIdYear: string;
   enabled: boolean;
 }
 
@@ -45,7 +45,7 @@ export interface Pack {
   credits: number;
   priceUsd: number;
   priceAzn: number;
-  lsVariant: string;
+  priceId: string;
   enabled: boolean;
 }
 
@@ -69,8 +69,8 @@ const DEFAULTS: BillingSettings = {
       proModel: false,
       voiceMinutes: 15,
       features: ["Flex Flash ilə söhbət", "Hər ay 20 kredit (şəkil/video)", "Gündə 40 mesaj", "Ayda 15 dəq səsli söhbət", "PDF və fayl oxuma"],
-      lsVariantMonth: "",
-      lsVariantYear: "",
+      priceIdMonth: "",
+      priceIdYear: "",
       enabled: true,
     },
     {
@@ -86,8 +86,8 @@ const DEFAULTS: BillingSettings = {
       proModel: true,
       voiceMinutes: 300,
       features: ["Flex Pro — ən güclü model", "Hər ay 400 kredit", "Gündə 500 mesaj", "Ayda 300 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"],
-      lsVariantMonth: "",
-      lsVariantYear: "",
+      priceIdMonth: "",
+      priceIdYear: "",
       enabled: true,
     },
     {
@@ -103,15 +103,15 @@ const DEFAULTS: BillingSettings = {
       proModel: true,
       voiceMinutes: 1200,
       features: ["Plus-dakı hər şey", "Hər ay 1200 kredit", "Gündə 2000 mesaj", "Ayda 1200 dəq səsli söhbət", "Runway video", "Yeni funksiyalara ilk giriş"],
-      lsVariantMonth: "",
-      lsVariantYear: "",
+      priceIdMonth: "",
+      priceIdYear: "",
       enabled: true,
     },
   ],
   packs: [
-    { id: "c100", credits: 100, priceUsd: 4.99, priceAzn: 8.5, lsVariant: "", enabled: true },
-    { id: "c500", credits: 500, priceUsd: 19.99, priceAzn: 34, lsVariant: "", enabled: true },
-    { id: "c1500", credits: 1500, priceUsd: 49.99, priceAzn: 85, lsVariant: "", enabled: true },
+    { id: "c100", credits: 100, priceUsd: 4.99, priceAzn: 8.5, priceId: "", enabled: true },
+    { id: "c500", credits: 500, priceUsd: 19.99, priceAzn: 34, priceId: "", enabled: true },
+    { id: "c1500", credits: 1500, priceUsd: 49.99, priceAzn: 85, priceId: "", enabled: true },
   ],
 };
 
@@ -150,8 +150,8 @@ export async function saveBilling(input: Partial<BillingSettings>): Promise<Bill
       proModel: Boolean(i.proModel),
       voiceMinutes: Math.round(n(i.voiceMinutes, 1_000_000)),
       features: Array.isArray(i.features) ? i.features.map((f) => s(f, 80)).filter(Boolean).slice(0, 10) : p.features,
-      lsVariantMonth: s(i.lsVariantMonth, 20).replace(/\D/g, ""),
-      lsVariantYear: s(i.lsVariantYear, 20).replace(/\D/g, ""),
+      priceIdMonth: s(i.priceIdMonth, 20).replace(/[^a-z0-9_]/gi, ""),
+      priceIdYear: s(i.priceIdYear, 20).replace(/[^a-z0-9_]/gi, ""),
       enabled: p.id === "free" ? true : Boolean(i.enabled),
     };
   });
@@ -161,7 +161,7 @@ export async function saveBilling(input: Partial<BillingSettings>): Promise<Bill
         credits: Math.round(n(p.credits, 1_000_000)),
         priceUsd: n(p.priceUsd, 10_000),
         priceAzn: n(p.priceAzn, 20_000),
-        lsVariant: s(p.lsVariant, 20).replace(/\D/g, ""),
+        priceId: s(p.priceId, 20).replace(/[^a-z0-9_]/gi, ""),
         enabled: Boolean(p.enabled),
       }))
     : cur.packs;
@@ -263,11 +263,13 @@ export async function revenueThisMonth(): Promise<number> {
 }
 
 // ---------------------------------------------------------------------------
-// Lemon Squeezy
+// Paddle Billing
 // ---------------------------------------------------------------------------
 
 const env = (k: string) => (process.env[k] ?? "").trim();
-export const lemonConfigured = () => Boolean(env("LEMONSQUEEZY_API_KEY") && env("LEMONSQUEEZY_STORE_ID") && env("LEMONSQUEEZY_WEBHOOK_SECRET"));
+export const paddleConfigured = () => Boolean(env("PADDLE_API_KEY") && env("PADDLE_CLIENT_TOKEN") && env("PADDLE_WEBHOOK_SECRET"));
+const sandbox = () => env("PADDLE_ENV").toLowerCase() !== "live";
+const paddleApi = () => (sandbox() ? "https://sandbox-api.paddle.com" : "https://api.paddle.com");
 
 function origin(req: Request) {
   if (config.appUrl) return config.appUrl;
@@ -275,99 +277,102 @@ function origin(req: Request) {
   return `${proto}://${req.get("host")}`;
 }
 
-async function lemonCheckout(variant: string, email: string, custom: Record<string, string>, redirect: string): Promise<string> {
-  const res = await fetch("https://api.lemonsqueezy.com/v1/checkouts", {
+/** Creates a Paddle transaction; its checkout URL opens our /pay page with Paddle.js. */
+async function paddleCheckout(priceId: string, custom: Record<string, string>): Promise<string> {
+  const res = await fetch(`${paddleApi()}/transactions`, {
     method: "POST",
-    headers: {
-      Accept: "application/vnd.api+json",
-      "Content-Type": "application/vnd.api+json",
-      Authorization: `Bearer ${env("LEMONSQUEEZY_API_KEY")}`,
-    },
-    body: JSON.stringify({
-      data: {
-        type: "checkouts",
-        attributes: {
-          checkout_data: { email, custom },
-          product_options: { redirect_url: redirect },
-        },
-        relationships: {
-          store: { data: { type: "stores", id: env("LEMONSQUEEZY_STORE_ID") } },
-          variant: { data: { type: "variants", id: variant } },
-        },
-      },
-    }),
+    headers: { Authorization: `Bearer ${env("PADDLE_API_KEY")}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [{ price_id: priceId, quantity: 1 }], custom_data: custom, collection_mode: "automatic" }),
     signal: AbortSignal.timeout(15_000),
   });
   const j = (await res.json().catch(() => ({}))) as any;
-  const url = j?.data?.attributes?.url;
-  if (!res.ok || !url) throw new Error(`Ödəniş səhifəsi açılmadı (${res.status}).`);
+  const url = j?.data?.checkout?.url;
+  if (!res.ok || !url) {
+    console.error("[billing] paddle checkout:", res.status, JSON.stringify(j?.error ?? j).slice(0, 300));
+    throw new Error("Ödəniş səhifəsi açılmadı. Bir az sonra yenidən cəhd edin.");
+  }
   return url;
 }
 
+function verifyPaddle(raw: Buffer, header: string): boolean {
+  const parts = Object.fromEntries(header.split(";").map((kv) => kv.split("=") as [string, string]));
+  const ts = parts.ts, h1 = parts.h1;
+  if (!ts || !h1 || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const expected = crypto.createHmac("sha256", env("PADDLE_WEBHOOK_SECRET")).update(`${ts}:`).update(raw).digest("hex");
+  return h1.length === expected.length && crypto.timingSafeEqual(Buffer.from(h1), Buffer.from(expected));
+}
+
 /** Webhook: mounted with express.raw BEFORE the JSON parser so the signature can be checked. */
-async function lemonWebhook(req: Request, res: Response) {
+async function paddleWebhook(req: Request, res: Response) {
   const raw = req.body as Buffer;
-  const sig = String(req.get("x-signature") ?? "");
-  const expected = crypto.createHmac("sha256", env("LEMONSQUEEZY_WEBHOOK_SECRET")).update(raw).digest("hex");
-  if (!sig || sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
-    return res.status(401).json({ error: "bad signature" });
-  }
+  if (!verifyPaddle(raw, String(req.get("paddle-signature") ?? ""))) return res.status(401).json({ error: "bad signature" });
   const body = JSON.parse(raw.toString("utf8"));
-  const event: string = body?.meta?.event_name ?? "";
-  const custom = (body?.meta?.custom_data ?? {}) as Record<string, string>;
-  const a = body?.data?.attributes ?? {};
+  const event: string = body?.event_type ?? "";
+  const d = body?.data ?? {};
+  const custom = (d.custom_data ?? {}) as Record<string, string>;
   const userId = UUID_RE.test(custom.user_id ?? "") ? custom.user_id : null;
   const b = await getBilling();
 
   try {
-    if (event === "order_created" && a.status === "paid") {
+    if (event === "transaction.completed") {
+      const totals = d.details?.totals ?? {};
       const isNew = await recordPayment({
         userId,
-        provider: "lemonsqueezy",
-        ref: `order:${body.data.id}`,
-        kind: custom.kind ?? "order",
+        provider: "paddle",
+        ref: `txn:${d.id}`,
+        kind: d.subscription_id ? "subscription" : custom.kind ?? "order",
         item: custom.item ?? "",
-        amountCents: Number(a.total_usd ?? a.total ?? 0),
-        currency: "USD",
+        amountCents: Number(totals.grand_total ?? totals.total ?? 0),
+        currency: String(d.currency_code ?? "USD"),
       });
       const pack = b.packs.find((p) => p.id === custom.item);
-      if (isNew && userId && custom.kind === "pack" && pack) {
+      if (isNew && userId && custom.kind === "pack" && pack && !d.subscription_id) {
         await q("update users set credits = credits + $1 where id = $2", [pack.credits, userId]);
         await q("insert into usage_events (user_id, kind, credits) values ($1, 'purchase', $2)", [userId, -pack.credits]);
       }
-    } else if (event === "subscription_payment_success") {
-      await recordPayment({
-        userId,
-        provider: "lemonsqueezy",
-        ref: `invoice:${body.data.id}`,
-        kind: "subscription",
-        item: custom.item ?? "",
-        amountCents: Number(a.total_usd ?? a.total ?? 0),
-        currency: "USD",
-      });
-    } else if (["subscription_created", "subscription_updated", "subscription_resumed", "subscription_unpaused"].includes(event) && userId) {
+    } else if (["subscription.created", "subscription.activated", "subscription.updated", "subscription.resumed"].includes(event) && userId) {
       const plan = b.plans.find((p) => p.id === custom.item);
-      const active = ["active", "on_trial", "past_due", "cancelled"].includes(a.status);
-      const until = new Date(a.ends_at ?? a.renews_at ?? Date.now());
+      const until = new Date(d.current_billing_period?.ends_at ?? 0);
+      const active = ["active", "trialing", "past_due"].includes(d.status);
       if (plan && active && until.getTime() > Date.now()) {
         const cur = await one<{ plan_sub_id: string | null; plan: string }>("select plan_sub_id, plan from users where id = $1", [userId]);
-        const fresh = event === "subscription_created" || cur?.plan_sub_id !== String(body.data.id) || cur?.plan !== plan.id;
+        const fresh = cur?.plan_sub_id !== String(d.id) || cur?.plan !== plan.id;
         await grantPlan(userId, plan.id, until, {
           period: custom.period,
-          provider: "lemonsqueezy",
-          subId: String(body.data.id),
-          portal: a.urls?.customer_portal,
+          provider: "paddle",
+          subId: String(d.id),
+          portal: d.management_urls?.update_payment_method ?? d.management_urls?.cancel,
           addCredits: fresh,
         });
       }
-    } else if (event === "subscription_expired" && userId) {
-      await q("update users set plan = 'free', plan_until = null where id = $1 and plan_sub_id = $2", [userId, String(body.data.id)]);
+    } else if (event === "subscription.canceled" || (event === "subscription.updated" && d.status === "canceled")) {
+      await q("update users set plan = 'free', plan_until = null where plan_sub_id = $1", [String(d.id)]);
     }
   } catch (e) {
     console.error("[billing] webhook:", (e as Error).message);
     return res.status(500).json({ error: "failed" });
   }
   res.json({ ok: true });
+}
+
+/** Paddle "default payment link" page: Paddle.js opens the checkout for ?_ptxn=… automatically. */
+function payPage(_req: Request, res: Response) {
+  const token = env("PADDLE_CLIENT_TOKEN").replace(/[^a-z0-9_]/gi, "");
+  res.setHeader("Cache-Control", "no-store");
+  res.type("html").send(`<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ödəniş · Flex</title><link rel="icon" href="/favicon.svg">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#faf9f5;color:#1f1e1d;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+@media(prefers-color-scheme:dark){body{background:#262624;color:#f5f4ef}}a{color:inherit}</style></head>
+<body><p id="m">Ödəniş səhifəsi açılır…</p>
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+<script>
+${sandbox() ? 'Paddle.Environment.set("sandbox");' : ""}
+Paddle.Initialize({ token: ${JSON.stringify(token)}, eventCallback: function (e) {
+  if (e.name === "checkout.completed") location.href = "/#/settings/credits?paid=1";
+  if (e.name === "checkout.closed") location.href = "/#/settings/credits";
+}});
+if (!new URLSearchParams(location.search).get("_ptxn")) document.getElementById("m").innerHTML = 'Ödəniş tapılmadı. <a href="/#/settings/credits">Geri qayıt</a>';
+</script></body></html>`);
 }
 
 // ---------------------------------------------------------------------------
@@ -377,10 +382,11 @@ async function lemonWebhook(req: Request, res: Response) {
 /** Mount BEFORE app.use("/api", express.json()). */
 export function billingWebhookRouter(): Router {
   const r = express.Router();
-  r.post("/api/billing/webhook/lemonsqueezy", express.raw({ type: "*/*", limit: "1mb" }), (req, res) => {
-    if (!lemonConfigured()) return res.status(503).json({ error: "not configured" });
-    lemonWebhook(req, res).catch(() => res.status(500).end());
+  r.post("/api/billing/webhook/paddle", express.raw({ type: "*/*", limit: "1mb" }), (req, res) => {
+    if (!paddleConfigured()) return res.status(503).json({ error: "not configured" });
+    paddleWebhook(req, res).catch(() => res.status(500).end());
   });
+  r.get("/pay", payPage);
   return r;
 }
 
@@ -393,9 +399,9 @@ export function billingRouter(): Router {
     ah(async (_req, res) => {
       const b = await getBilling();
       res.json({
-        providers: { card: lemonConfigured(), local: false },
-        plans: b.plans.filter((p) => p.enabled).map(({ lsVariantMonth, lsVariantYear, ...p }) => ({ ...p, purchasable: Boolean(lsVariantMonth || lsVariantYear), year: Boolean(lsVariantYear) })),
-        packs: b.packs.filter((p) => p.enabled).map(({ lsVariant, ...p }) => ({ ...p, purchasable: Boolean(lsVariant) })),
+        providers: { card: paddleConfigured(), local: false },
+        plans: b.plans.filter((p) => p.enabled).map(({ priceIdMonth, priceIdYear, ...p }) => ({ ...p, purchasable: Boolean(priceIdMonth || priceIdYear), year: Boolean(priceIdYear) })),
+        packs: b.packs.filter((p) => p.enabled).map(({ priceId, ...p }) => ({ ...p, purchasable: Boolean(priceId) })),
       });
     })
   );
@@ -404,7 +410,7 @@ export function billingRouter(): Router {
     "/checkout",
     requireUser,
     ah(async (req: AuthedRequest, res) => {
-      if (!lemonConfigured()) throw new HttpError(503, "Kartla ödəniş hələ aktiv deyil.");
+      if (!paddleConfigured()) throw new HttpError(503, "Kartla ödəniş hələ aktiv deyil.");
       const b = await getBilling();
       const kind = req.body?.kind === "pack" ? "pack" : "plan";
       const period = req.body?.period === "year" ? "year" : "month";
@@ -412,17 +418,13 @@ export function billingRouter(): Router {
       let variant = "";
       if (kind === "plan") {
         const p = b.plans.find((x) => x.id === item && x.enabled && x.id !== "free");
-        variant = (period === "year" ? p?.lsVariantYear : p?.lsVariantMonth) ?? "";
+        variant = (period === "year" ? p?.priceIdYear : p?.priceIdMonth) ?? "";
       } else {
-        variant = b.packs.find((x) => x.id === item && x.enabled)?.lsVariant ?? "";
+        variant = b.packs.find((x) => x.id === item && x.enabled)?.priceId ?? "";
       }
       if (!variant) throw new HttpError(400, "Bu seçim hələ satışda deyil.");
-      const url = await lemonCheckout(
-        variant,
-        req.user!.email,
-        { user_id: req.user!.id, kind, item, period },
-        `${origin(req)}/#/settings/credits?paid=1`
-      );
+      void origin;
+      const url = await paddleCheckout(variant, { user_id: req.user!.id, kind, item, period });
       res.json({ url });
     })
   );
@@ -437,7 +439,7 @@ export function billingRouter(): Router {
         `select count(*) filter (where plan = 'plus' and plan_until > now())::int as plus,
                 count(*) filter (where plan = 'pro' and plan_until > now())::int as pro from users`
       );
-      res.json({ settings: await getBilling(), lemon: lemonConfigured(), subscribers: stats, revenueMonth: await revenueThisMonth() });
+      res.json({ settings: await getBilling(), paddle: paddleConfigured(), sandbox: sandbox(), subscribers: stats, revenueMonth: await revenueThisMonth() });
     })
   );
 

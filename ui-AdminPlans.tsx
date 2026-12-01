@@ -15,8 +15,8 @@ interface Plan {
   proModel: boolean;
   voiceMinutes: number;
   features: string[];
-  lsVariantMonth: string;
-  lsVariantYear: string;
+  priceIdMonth: string;
+  priceIdYear: string;
   enabled: boolean;
 }
 interface Pack {
@@ -24,12 +24,13 @@ interface Pack {
   credits: number;
   priceUsd: number;
   priceAzn: number;
-  lsVariant: string;
+  priceId: string;
   enabled: boolean;
 }
 interface State {
   settings: { plans: Plan[]; packs: Pack[] };
-  lemon: boolean;
+  paddle: boolean;
+  sandbox: boolean;
   subscribers: { plus: number; pro: number };
   revenueMonth: number;
 }
@@ -102,15 +103,15 @@ export function AdminPlans() {
         </div>
         <div className="stat">
           <div className="label">Kartla ödəniş</div>
-          <div className="value" style={{ fontSize: 18 }}>{s.lemon ? "Aktiv ✓" : "Qoşulmayıb"}</div>
-          <div className="delta">Lemon Squeezy (qlobal) · Epoint (AZN) — tezliklə</div>
+          <div className="value" style={{ fontSize: 18 }}>{s.paddle ? (s.sandbox ? "Test rejimi" : "Aktiv ✓") : "Qoşulmayıb"}</div>
+          <div className="delta">Paddle (qlobal) · Epoint (AZN) — tezliklə</div>
         </div>
       </div>
 
-      {!s.lemon && (
+      {!s.paddle && (
         <div className="cost-alert soft">
-          Kartla satış üçün Railway → Variables-a <code>LEMONSQUEEZY_API_KEY</code>, <code>LEMONSQUEEZY_STORE_ID</code>, <code>LEMONSQUEEZY_WEBHOOK_SECRET</code>
-          əlavə edin və aşağıda hər plan üçün “Variant ID”-ləri yazın. O vaxta qədər istifadəçilər planları görür, düymə “Tezliklə” göstərir; planı əllə verə bilərsiniz.
+          Kartla satış üçün Railway → Variables-a <code>PADDLE_API_KEY</code>, <code>PADDLE_CLIENT_TOKEN</code>, <code>PADDLE_WEBHOOK_SECRET</code> (və test üçün <code>PADDLE_ENV=sandbox</code>)
+          əlavə edin və aşağıda hər plan üçün “Price ID” (pri_…) yazın. O vaxta qədər istifadəçilər planları görür, düymə “Tezliklə” göstərir; planı əllə verə bilərsiniz.
         </div>
       )}
 
@@ -146,12 +147,12 @@ export function AdminPlans() {
                 {p.id !== "free" && (
                   <>
                     <label>
-                      <span>Variant ID (aylıq)</span>
-                      <input className="input" value={p.lsVariantMonth} onChange={(e) => patch(i, { lsVariantMonth: e.target.value })} />
+                      <span>Price ID (aylıq)</span>
+                      <input className="input" value={p.priceIdMonth} onChange={(e) => patch(i, { priceIdMonth: e.target.value })} />
                     </label>
                     <label>
-                      <span>Variant ID (illik)</span>
-                      <input className="input" value={p.lsVariantYear} onChange={(e) => patch(i, { lsVariantYear: e.target.value })} />
+                      <span>Price ID (illik)</span>
+                      <input className="input" value={p.priceIdYear} onChange={(e) => patch(i, { priceIdYear: e.target.value })} />
                     </label>
                   </>
                 )}
@@ -178,7 +179,7 @@ export function AdminPlans() {
             <input className="input" type="number" value={pk.credits} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, credits: Number(e.target.value) } : x)))} placeholder="Kredit" />
             <input className="input" type="number" step="0.01" value={pk.priceUsd} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, priceUsd: Number(e.target.value) } : x)))} placeholder="$" />
             <input className="input" type="number" step="0.01" value={pk.priceAzn} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, priceAzn: Number(e.target.value) } : x)))} placeholder="₼" />
-            <input className="input" value={pk.lsVariant} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, lsVariant: e.target.value } : x)))} placeholder="Variant ID" />
+            <input className="input" value={pk.priceId} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, priceId: e.target.value } : x)))} placeholder="Price ID (pri_…)" />
             <label className="faint" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
               <input type="checkbox" checked={pk.enabled} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))} /> satışda
             </label>
