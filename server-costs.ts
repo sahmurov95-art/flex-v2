@@ -67,7 +67,10 @@ export interface Subscription {
 export interface CostSettings {
   prices: Prices;
   subscriptions: Subscription[];
+  /** Bumped when new default services are added, so existing installs get them once (deleted ones stay deleted). */
+  defaultsVersion?: number;
 }
+const DEFAULTS_VERSION = 2;
 
 const DEFAULT_PRICES: Prices = {
   textInputPerM: 0.5,
@@ -83,7 +86,10 @@ const DEFAULT_PRICES: Prices = {
 
 const DEFAULT_SUBS: Subscription[] = [
   { id: "railway", name: "Railway (server + baza)", amount: 5, period: "month", nextDate: "2026-12-31", url: "https://railway.com/account/billing", note: "Sınaq ~31 dekabrda bitir — Hobby plana keçin, yoxsa Flex dayanır", method: "none", card: "", history: [] },
-  { id: "gemini", name: "Google Gemini API", amount: 0, period: "usage", nextDate: "", url: "https://aistudio.google.com/usage", note: "Söhbət, şəkil, video, səs — aşağıdakı təxmin", method: "none", card: "", history: [] },
+  { id: "gemini", name: "Google Gemini API", amount: 0, period: "usage", nextDate: "", url: "https://console.cloud.google.com/billing", note: "Söhbət, şəkil, video, səs — kart qoşulmalıdır (2FA lazımdır). Hər ay kartdan avtomatik çəkilir", method: "none", card: "", history: [] },
+  { id: "paddle", name: "Paddle (satış, gəlir)", amount: 0, period: "usage", nextDate: "", url: "https://vendors.paddle.com/payouts", note: "Ödəniş tələb etmir: hər satışdan 5% + $0.50 avtomatik tutulur, qalanı ayda bir banka köçürülür", method: "auto", card: "", history: [] },
+  { id: "email", name: "E-poçt support@flexmind.app", amount: 0, period: "free", nextDate: "", url: "https://dash.cloudflare.com/", note: "Domen alınanda pulsuz yönləndirmə (Gmail-ə)", method: "none", card: "", history: [] },
+  { id: "bank", name: "Bank hesabı (FS, USD)", amount: 0, period: "month", nextDate: "", url: "", note: "Paddle köçürmələri üçün. Aylıq xidmət haqqını yazın", method: "none", card: "", history: [] },
   { id: "runway", name: "Runway (video)", amount: 0, period: "usage", nextDate: "", url: "https://dev.runwayml.com/", note: "Kredit alınır", method: "none", card: "", history: [] },
   { id: "fal", name: "fal.ai (studio şəkil, video)", amount: 0, period: "usage", nextDate: "", url: "https://fal.ai/dashboard/billing", note: "", method: "none", card: "", history: [] },
   { id: "domain", name: "Domen flexmind.app", amount: 15, period: "year", nextDate: "", url: "https://dash.cloudflare.com/", note: "Hələ alınmayıb", method: "none", card: "", history: [] },
@@ -104,9 +110,17 @@ const withDefaults = (s: Partial<Subscription>): Subscription =>
 
 export async function getCostSettings(): Promise<CostSettings> {
   const row = await one<{ value: Partial<CostSettings> }>("select value from settings where key = 'costs'");
+  let subscriptions = (row?.value?.subscriptions ?? DEFAULT_SUBS).map(withDefaults);
+  if (row?.value?.subscriptions && (row.value.defaultsVersion ?? 1) < DEFAULTS_VERSION) {
+    const have = new Set(subscriptions.map((s) => s.id));
+    subscriptions = [...subscriptions, ...DEFAULT_SUBS.filter((d) => !have.has(d.id))];
+    // Old Gemini link only showed usage; point "Ödə" at the billing page.
+    subscriptions = subscriptions.map((s) => (s.id === "gemini" && s.url === "https://aistudio.google.com/usage" ? { ...s, url: "https://console.cloud.google.com/billing" } : s));
+  }
   return {
     prices: { ...DEFAULT_PRICES, ...(row?.value?.prices ?? {}) },
-    subscriptions: (row?.value?.subscriptions ?? DEFAULT_SUBS).map(withDefaults),
+    subscriptions,
+    defaultsVersion: DEFAULTS_VERSION,
   };
 }
 
@@ -169,7 +183,7 @@ export async function saveCostSettings(input: Partial<CostSettings>): Promise<Co
           : current.subscriptions.find((c) => c.id === s.id)?.history ?? [],
       }))
     : current.subscriptions;
-  const value: CostSettings = { prices, subscriptions };
+  const value: CostSettings = { prices, subscriptions, defaultsVersion: DEFAULTS_VERSION };
   await q(
     `insert into settings (key, value) values ('costs', $1) on conflict (key) do update set value = excluded.value`,
     [JSON.stringify(value)]

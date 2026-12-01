@@ -130,7 +130,14 @@ export function CostsSection() {
         <div className="stat">
           <div className="label">Gəlir bu ay</div>
           <div className="value">{usd(r.revenueMonth)}</div>
-          <div className="delta">kredit satışı hələ yoxdur · istifadəçilər {r.creditsSpentByUsers} kredit xərcləyib</div>
+          <div className="delta">
+            {r.revenueMonth > 0 ? "Paddle satışları (haqlardan əvvəl)" : "satış hələ yoxdur"} · istifadəçilər {r.creditsSpentByUsers} kredit xərcləyib
+          </div>
+        </div>
+        <div className="stat">
+          <div className="label">Xalis (gəlir − xərc)</div>
+          <div className="value" style={{ color: r.revenueMonth - total < 0 ? "var(--danger)" : "var(--success)" }}>{r.revenueMonth - total < 0 ? "−" : ""}{usd(Math.abs(r.revenueMonth - total))}</div>
+          <div className="delta">bu ay, təxmini</div>
         </div>
         {r.balances.runwayCredits !== null && (
           <div className="stat">
@@ -251,7 +258,23 @@ export function CostsSection() {
                 )}
                 {s.history.length > 0 && <span>son ödəniş {s.history[s.history.length - 1].date}</span>}
               </span>
-              <span className="cost-val">{s.period === "usage" ? "—" : s.period === "free" ? "$0" : usd(s.amount)}</span>
+              <span className="cost-val">
+                {s.period === "usage" ? "—" : s.period === "free" ? "$0" : usd(s.amount)}
+                {s.period !== "free" && (
+                  <span className="cost-actions">
+                    {s.url && (
+                      <a className="btn btn-secondary sm" href={s.url} target="_blank" rel="noreferrer">
+                        {s.id === "paddle" ? "Bax" : "Ödə"}
+                      </a>
+                    )}
+                    {(s.period === "month" || s.period === "year") && s.method !== "auto" && (
+                      <button className="btn btn-ghost sm" title="Ödənildi kimi qeyd et" onClick={() => markPaid(s)}>
+                        ✓
+                      </button>
+                    )}
+                  </span>
+                )}
+              </span>
             </div>
           )
         )}
