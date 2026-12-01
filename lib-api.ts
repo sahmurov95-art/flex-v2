@@ -40,6 +40,7 @@ export interface AppConfig {
   pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number };
   engines: Record<string, boolean>;
   announcement: string | null;
+  version?: string;
 }
 
 const TOKEN_KEY = "flex.token";

@@ -48,6 +48,7 @@ async function main() {
       pricing: s.pricing,
       engines: s.engines,
       announcement: s.announcement.enabled && s.announcement.text ? s.announcement.text : null,
+      version: (process.env.RAILWAY_GIT_COMMIT_SHA || "dev").slice(0, 7),
     });
   });
 
@@ -81,12 +82,28 @@ async function main() {
   } else {
     const dist = path.join(root, "dist");
     for (const name of ROOT_ASSETS) {
-      app.get(`/${name}`, (_req, res) => res.sendFile(path.join(root, name), { maxAge: "1d" }));
+      app.get(`/${name}`, (_req, res) =>
+        res.sendFile(path.join(root, name), { maxAge: name === "manifest.webmanifest" ? 0 : "1d" })
+      );
     }
     if (fs.existsSync(dist)) {
-      app.use(express.static(dist, { index: false, maxAge: "1h" }));
+      // index.html must never be cached: it points at the new hashed assets after every deploy,
+      // so the home-screen app always picks up the latest version on the next launch.
+      const noCache = (res: Response) => res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      app.use(
+        express.static(dist, {
+          index: false,
+          maxAge: "1h",
+          setHeaders: (res, file) => {
+            if (file.endsWith(".html")) noCache(res as unknown as Response);
+          },
+        })
+      );
       app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }));
-      app.get("*", (_req, res) => res.sendFile(path.join(dist, "index.html")));
+      app.get("*", (_req, res) => {
+        noCache(res);
+        res.sendFile(path.join(dist, "index.html"));
+      });
     }
   }
 

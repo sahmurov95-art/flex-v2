@@ -365,14 +365,14 @@ function PrivacySection({ onNavigate }: { onNavigate: (h: string) => void }) {
 }
 
 function AboutSection() {
-  const { t } = useApp();
+  const { t, config } = useApp();
   return (
     <div className="settings-card" style={{ display: "flex", alignItems: "center", gap: 16 }}>
       <FlexMark size={48} glow />
       <div>
         <div style={{ fontFamily: "var(--font-serif)", fontSize: 22 }}>Flex</div>
         <div className="faint" style={{ fontSize: 13 }}>
-          {t("stVersion")} 1.1
+          {t("stVersion")} 1.2 · {config?.version ?? "—"}
         </div>
       </div>
     </div>
