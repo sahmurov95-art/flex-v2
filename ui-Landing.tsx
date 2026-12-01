@@ -194,9 +194,9 @@ export function ContactForm({ defaultEmail = "", compact = false }: { defaultEma
             <button className="btn btn-primary" disabled={busy}>
               {busy ? <span className="spinner xs" /> : t("supportSend")}
             </button>
-            <a className="btn btn-secondary wa-btn" href={`https://wa.me/${LEGAL.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">
+            {LEGAL.whatsapp && <a className="btn btn-secondary wa-btn" href={`https://wa.me/${LEGAL.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">
               <WhatsAppIcon /> WhatsApp
-            </a>
+            </a>}
           </div>
         </>
       )}

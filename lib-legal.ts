@@ -14,7 +14,7 @@ export const LEGAL = {
     en: "Sharif Shahmurov, sole proprietor (Azerbaijan TIN/VÖEN 1606189902)",
   },
   email: "sahmurov95@gmail.com", // ← dəstək / məxfilik üçün e-poçt
-  whatsapp: "+994 99 747 44 32", // ← WhatsApp Business (dəstək)
+  whatsapp: "", // ← Flex-in öz WhatsApp Business nömrəsi (məs. "+994 50 123 45 67"). Boşdursa, heç yerdə göstərilmir.
   site: "https://flexmind.app",
   updated: { az: "1 dekabr 2026", en: "1 December 2026" },
 };
@@ -32,7 +32,7 @@ export interface LegalDoc {
 const { product: P, email: E, whatsapp: W } = LEGAL;
 const O = LEGAL.operator.az;
 const OEN = LEGAL.operator.en;
-const WA = `[${W}](https://wa.me/${W.replace(/\D/g, "")})`;
+const WA = W ? `[${W}](https://wa.me/${W.replace(/\D/g, "")})` : "";
 
 const terms: LegalDoc = {
   id: "terms",
@@ -124,7 +124,7 @@ Bu şərtləri yeniləyə bilərik. Əhəmiyyətli dəyişikliklər barədə tə
 Bu şərtlər **Azərbaycan Respublikasının qanunvericiliyi** ilə tənzimlənir. Mübahisələr əvvəlcə danışıqlar yolu ilə, alınmadıqda Azərbaycan Respublikasının məhkəmələrində həll edilir. İstehlakçı kimi sizə qanunla verilən hüquqlar bundan məhdudlaşmır.
 
 ## 16. Əlaqə
-${O}. Suallar üçün: **${E}** · WhatsApp: ${WA}`,
+${O}. Suallar üçün: **${E}**${WA ? ` · WhatsApp: ${WA}` : ""}`,
 
     en: `These terms govern your use of the ${P} AI assistant (website, mobile app and API), operated by **${OEN}** ("we"). By creating an account or using ${P} you accept these terms, the [Privacy Policy](/privacy) and the [Acceptable Use Policy](/acceptable-use).
 
@@ -208,7 +208,7 @@ We may update these terms. We announce significant changes in the app or by emai
 These terms are governed by the **laws of the Republic of Azerbaijan**. We will first try to settle any dispute by negotiation. If that fails, the courts of the Republic of Azerbaijan will decide. This does not limit the rights consumer law gives you.
 
 ## 16. Contact
-${OEN}. Questions: **${E}** · WhatsApp: ${WA}`,
+${OEN}. Questions: **${E}**${WA ? ` · WhatsApp: ${WA}` : ""}`,
   },
 };
 
@@ -580,7 +580,7 @@ const refund: LegalDoc = {
 
 ## 6. Necə müraciət etmək olar
 - Paddle-ın göndərdiyi qəbzdəki keçid vasitəsilə birbaşa **paddle.net** saytından, və ya
-- ${E} ünvanına və ya WhatsApp-a (${WA}) hesabınızın e-poçtu və sifariş nömrəsi ilə yazın.
+- ${E} ünvanına${WA ? ` və ya WhatsApp-a (${WA})` : ""} hesabınızın e-poçtu və sifariş nömrəsi ilə yazın.
 
 Geri qaytarma ödəniş etdiyiniz üsula edilir. Bankınızdan asılı olaraq 5–10 iş günü çəkə bilər.`,
     en: `This policy covers payments made on ${P}. Payments are processed by **Paddle.com**, which is the Merchant of Record for our orders and issues refunds.
@@ -609,7 +609,7 @@ Geri qaytarma ödəniş etdiyiniz üsula edilir. Bankınızdan asılı olaraq 5�
 
 ## 6. How to request a refund
 - Through **paddle.net** using the link in the receipt Paddle emailed you, or
-- by emailing ${E} or messaging us on WhatsApp (${WA}) with your account email and order number.
+- by emailing ${E}${WA ? ` or messaging us on WhatsApp (${WA})` : ""} with your account email and order number.
 
 Refunds go back to the original payment method and may take 5–10 business days depending on your bank.`,
   },
