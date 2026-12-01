@@ -57,7 +57,13 @@ export function rateLimit(opts: {
 export interface AttachmentPayload {
   data: string;
   mimeType: string;
+  name?: string;
 }
+
+export const IMAGE_MIME = /^image\/(png|jpeg|webp|gif)$/i;
+/** Documents the chat model can read. Text-like files always travel as text/plain (never served as HTML). */
+export const DOC_MIME = /^(application\/pdf|text\/plain)$/i;
+export const isImageAttachment = (a: AttachmentPayload | null) => !!a && IMAGE_MIME.test(a.mimeType);
 
 export function isValidAttachment(att: unknown): att is AttachmentPayload {
   if (!att || typeof att !== "object") return false;
@@ -65,7 +71,8 @@ export function isValidAttachment(att: unknown): att is AttachmentPayload {
   return (
     typeof a.data === "string" &&
     typeof a.mimeType === "string" &&
-    /^image\/(png|jpeg|webp|gif)$/i.test(a.mimeType) &&
+    (IMAGE_MIME.test(a.mimeType) || DOC_MIME.test(a.mimeType)) &&
+    (a.name === undefined || (typeof a.name === "string" && a.name.length <= 200)) &&
     a.data.length > 0 &&
     a.data.length <= 10_000_000
   );

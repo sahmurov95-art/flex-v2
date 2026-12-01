@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fileToAttachment } from "./lib-api";
+import { FILE_ACCEPT, fileToAttachment } from "./lib-api";
 import { useApp, useDismiss } from "./state";
 import {
   IconArrowUp,
@@ -36,6 +36,8 @@ export interface Attachment {
   data: string;
   mimeType: string;
   preview: string;
+  name: string;
+  kind: "image" | "file";
 }
 
 interface Props {
@@ -97,6 +99,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
   const canSend = !busy && (text.trim().length > 0 || (opts.mode === "chat" && !!attachment));
   const submit = () => {
     if (!canSend) return;
+    if (attachment?.kind === "file" && opts.mode !== "chat") return toast(t("fileChatOnly"));
     onSend(text.trim(), attachment);
     setText("");
     setAttachment(null);
@@ -125,8 +128,12 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
       >
         {attachment && (
           <div className="composer-attachments">
-            <div className="attachment">
-              <img src={attachment.preview} alt="" />
+            <div className={`attachment${attachment.kind === "file" ? " file" : ""}`}>
+              {attachment.kind === "image" ? (
+                <img src={attachment.preview} alt="" />
+              ) : (
+                <FileChip name={attachment.name} mime={attachment.mimeType} />
+              )}
               <button onClick={() => setAttachment(null)} aria-label="Sil">
                 <IconX size={12} />
               </button>
@@ -211,7 +218,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
             <input
               ref={fileRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
+              accept={FILE_ACCEPT}
               hidden
               onChange={(e) => {
                 addFile(e.target.files?.[0]);
@@ -326,5 +333,23 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
       </div>
       {hasMessages && <div className="disclaimer">{t("disclaimer")}</div>}
     </div>
+  );
+}
+
+/** Compact file card used in the composer and in sent messages. */
+export function FileChip({ name, mime, href }: { name: string; mime?: string; href?: string }) {
+  const ext = (name.split(".").pop() || "").toUpperCase().slice(0, 4) || (mime === "application/pdf" ? "PDF" : "TXT");
+  const inner = (
+    <>
+      <span className={`file-badge${ext === "PDF" ? " pdf" : ""}`}>{ext}</span>
+      <span className="file-name">{name}</span>
+    </>
+  );
+  return href ? (
+    <a className="file-chip" href={href} target="_blank" rel="noreferrer">
+      {inner}
+    </a>
+  ) : (
+    <span className="file-chip">{inner}</span>
   );
 }

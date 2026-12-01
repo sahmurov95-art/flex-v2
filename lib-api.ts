@@ -32,6 +32,7 @@ export interface Message {
   pending?: boolean;
   error?: string;
   localAttachment?: string;
+  localFile?: string;
 }
 
 export interface AppConfig {
@@ -167,14 +168,27 @@ export async function streamChat(body: object, onEvent: (e: ChatEvent) => void, 
   }
 }
 
-export function fileToAttachment(file: File): Promise<{ data: string; mimeType: string; preview: string }> {
+/** Text-like files Flex can read (sent as text/plain). */
+export const TEXT_EXT = "txt md markdown csv tsv json jsonl xml yaml yml toml ini log html htm css scss js mjs cjs jsx ts tsx py rb php java kt swift go rs c h cpp hpp cs sql sh bash ps1 r dart vue svelte env".split(" ");
+export const FILE_ACCEPT =
+  "image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf," + TEXT_EXT.map((e) => "." + e).join(",");
+
+export function fileToAttachment(
+  file: File
+): Promise<{ data: string; mimeType: string; preview: string; name: string; kind: "image" | "file" }> {
   return new Promise((resolve, reject) => {
-    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return reject(new Error("Yalnız PNG, JPG, WEBP və ya GIF şəkillər."));
-    if (file.size > 7 * 1024 * 1024) return reject(new Error("Şəkil 7 MB-dan böyük olmamalıdır."));
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    const isImage = /^image\/(png|jpeg|webp|gif)$/.test(file.type);
+    const isPdf = file.type === "application/pdf" || ext === "pdf";
+    const isText = !isImage && !isPdf && (TEXT_EXT.includes(ext) || file.type.startsWith("text/"));
+    if (!isImage && !isPdf && !isText)
+      return reject(new Error("Bu fayl növü dəstəklənmir. Şəkil, PDF və ya mətn/kod faylı seçin."));
+    if (file.size > 7 * 1024 * 1024) return reject(new Error("Fayl 7 MB-dan böyük olmamalıdır."));
+    const mimeType = isImage ? file.type : isPdf ? "application/pdf" : "text/plain";
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result);
-      resolve({ data: url.split(",")[1], mimeType: file.type, preview: url });
+      resolve({ data: url.split(",")[1], mimeType, preview: isImage ? url : "", name: file.name, kind: isImage ? "image" : "file" });
     };
     reader.onerror = () => reject(new Error("Fayl oxunmadı."));
     reader.readAsDataURL(file);

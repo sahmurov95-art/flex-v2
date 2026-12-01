@@ -6,7 +6,7 @@ import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { config } from "./server-config.ts";
 import { one } from "./server-db.ts";
-import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE } from "./server-http.ts";
+import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE, isImageAttachment } from "./server-http.ts";
 import type { AttachmentPayload } from "./server-http.ts";
 import { getSettings } from "./server-settings.ts";
 import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia } from "./server-store.ts";
@@ -239,6 +239,9 @@ export function mediaRouter(): Router {
       res.setHeader("Content-Type", row.mime_type);
       res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       res.setHeader("X-Content-Type-Options", "nosniff");
+      // User uploads are served from our origin: never let them run script against it.
+      res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'");
+      if (row.mime_type === "text/plain") res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.send(row.data);
     })
   );
@@ -258,7 +261,7 @@ export function mediaRouter(): Router {
       const studio = req.body?.engine === "studio";
       if (studio && (!s.engines.imageStudio || !config.falKey)) throw new HttpError(403, "Studio mühərriki hazırda söndürülüb.");
       if (!studio && !s.engines.imagePrimary) throw new HttpError(403, "Şəkil yaratma hazırda söndürülüb.");
-      const attachment = isValidAttachment(req.body?.attachment) ? req.body.attachment : null;
+      const attachment = isValidAttachment(req.body?.attachment) && isImageAttachment(req.body.attachment) ? req.body.attachment : null;
 
       const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
       const cost = s.pricing.imageCreditCost;
@@ -312,7 +315,7 @@ export function mediaRouter(): Router {
         aspectRatio: VIDEO_ASPECTS.has(req.body?.aspectRatio) ? req.body.aspectRatio : "16:9",
         duration: VIDEO_DURATIONS.has(req.body?.duration) ? req.body.duration : "5s",
         audio: Boolean(req.body?.audio),
-        attachment: isValidAttachment(req.body?.attachment) ? req.body.attachment : null,
+        attachment: isValidAttachment(req.body?.attachment) && isImageAttachment(req.body.attachment) ? req.body.attachment : null,
         userId: user.id,
       };
 

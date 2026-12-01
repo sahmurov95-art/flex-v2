@@ -5,7 +5,7 @@ import { ai, CHAT_MODELS, errorText, isRetryable, LANGUAGE_NAMES, modelAttempts,
 import type { ChatModelKey } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
-import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE } from "./server-http.ts";
+import { ah, HttpError, isImageAttachment, isValidAttachment, rateLimit, UUID_RE } from "./server-http.ts";
 import { one, q } from "./server-db.ts";
 import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } from "./server-store.ts";
 import type { MessageRow } from "./server-store.ts";
@@ -120,7 +120,8 @@ export function chatRouter(): Router {
       const research = Boolean(body.research);
       const regenerate = Boolean(body.regenerate);
 
-      const conv = await ensureConversation(user.id, body.conversationId, content || "Şəkil");
+      const fileName = attachment?.name ? String(attachment.name).replace(/[\r\n]/g, " ").slice(0, 120) : "";
+      const conv = await ensureConversation(user.id, body.conversationId, content || fileName || "Şəkil");
 
       // Persist the user's turn (unless regenerating the last answer).
       if (regenerate) {
@@ -135,22 +136,51 @@ export function chatRouter(): Router {
         await addMessage(conv.id, {
           role: "user",
           content,
-          meta: attachmentUrl ? { attachmentUrl } : {},
+          meta: attachmentUrl
+            ? isImageAttachment(attachment)
+              ? { attachmentUrl }
+              : { attachmentUrl, fileName: fileName || "fayl", fileMime: attachment!.mimeType }
+            : {},
         });
       }
 
       const history = await recentMessages(conv.id);
-      const contents = history
-        .filter((m) => m.kind === "text" && (m.content || m === history[history.length - 1]))
-        .map((m, i, arr) => {
-          const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [];
-          // Only the newest user turn carries the raw image; older images are referenced by text.
-          if (attachment && i === arr.length - 1 && m.role === "user") {
-            parts.push({ inlineData: { data: attachment.data, mimeType: attachment.mimeType } });
+      const turns = history.filter((m) => m.kind === "text" && (m.content || m.meta?.attachmentUrl || m === history[history.length - 1]));
+
+      // Documents stay readable for the whole conversation (follow-up questions about the same PDF),
+      // so the 3 most recent ones are re-attached from storage. Images only ride on the newest turn.
+      const docTurns = turns.filter((m) => m.role === "user" && typeof m.meta?.fileMime === "string").slice(-3);
+      const docData = new Map<string, { data: string; mimeType: string }>();
+      let budget = 18_000_000; // Gemini inline request limit is ~20 MB; newest documents win.
+      for (const m of [...docTurns].reverse()) {
+        const id = String(m.meta.attachmentUrl ?? "").split("/").pop() ?? "";
+        if (!UUID_RE.test(id)) continue;
+        const row = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1 and user_id = $2", [id, user.id]);
+        if (!row) continue;
+        const data = row.data.toString("base64");
+        if (data.length > budget) continue;
+        budget -= data.length;
+        docData.set(m.id, { data, mimeType: row.mime_type });
+      }
+
+      const contents = turns.map((m, i, arr) => {
+        const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [];
+        const doc = docData.get(m.id);
+        if (doc) {
+          const name = String(m.meta.fileName ?? "fayl");
+          if (doc.mimeType === "text/plain") {
+            const text = Buffer.from(doc.data, "base64").toString("utf8").slice(0, 300_000);
+            parts.push({ text: `[Əlavə olunmuş fayl: ${name}]\n${text}\n[Faylın sonu]` });
+          } else {
+            parts.push({ text: `[Əlavə olunmuş fayl: ${name}]` });
+            parts.push({ inlineData: doc });
           }
-          parts.push({ text: m.content || "(şəkil)" });
-          return { role: m.role === "assistant" ? "model" : "user", parts };
-        });
+        } else if (attachment && isImageAttachment(attachment) && i === arr.length - 1 && m.role === "user") {
+          parts.push({ inlineData: { data: attachment.data, mimeType: attachment.mimeType } });
+        }
+        parts.push({ text: m.content || (m.meta?.fileMime ? "Bu faylı təhlil et." : "(şəkil)") });
+        return { role: m.role === "assistant" ? "model" : "user", parts };
+      });
 
       res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
       res.setHeader("Cache-Control", "no-cache, no-transform");

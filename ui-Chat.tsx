@@ -245,7 +245,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
       content: text,
       media_url: null,
       meta: mode === "chat" ? {} : { mode },
-      localAttachment: attachment?.preview,
+      localAttachment: attachment?.kind === "image" ? attachment.preview : undefined,
+      localFile: attachment?.kind === "file" ? attachment.name : undefined,
     };
     const pending: Message = {
       id: localId(),
@@ -261,7 +262,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
 
     if (mode === "image") runImage(text, attachment);
     else if (mode === "video") runVideo(text, attachment);
-    else runChat({ content: text, attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined });
+    else
+      runChat({
+        content: text,
+        attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType, name: attachment.name } : undefined,
+      });
   };
 
   const retry = () => {

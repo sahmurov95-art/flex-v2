@@ -5,6 +5,7 @@ import { renderMarkdown } from "./lib-markdown";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconRefresh, IconVideo } from "./ui-Icons";
+import { FileChip } from "./ui-Composer";
 
 async function copyText(text: string) {
   try {
@@ -58,10 +59,12 @@ export function MessageView({ m, isLast, streaming, onRetry }: Props) {
   const [copied, setCopied] = useState(false);
 
   if (m.role === "user") {
-    const thumb = m.localAttachment || m.meta?.attachmentUrl;
+    const fileName = m.localFile || (typeof m.meta?.fileName === "string" ? m.meta.fileName : "");
+    const thumb = fileName ? "" : m.localAttachment || m.meta?.attachmentUrl;
     return (
       <div className="msg msg-user">
         {thumb && <img className="thumb" src={thumb} alt="" />}
+        {fileName && <FileChip name={fileName} mime={m.meta?.fileMime as string | undefined} href={m.meta?.attachmentUrl} />}
         {m.meta?.mode && (
           <span className="mode-tag">
             {m.meta.mode === "image" ? <IconImage size={13} /> : <IconVideo size={13} />}
