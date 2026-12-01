@@ -1,6 +1,10 @@
 // Real-time voice: mic -> 16 kHz PCM16 -> server WebSocket -> Gemini Live -> 24 kHz PCM16 -> speakers.
 
 export type VoiceState = "connecting" | "listening" | "speaking" | "error" | "closed";
+export type VideoSource = "camera" | "screen";
+
+/** Screen sharing exists on desktop browsers (and Android Chrome), not on iPhone/iPad Safari. */
+export const canShareScreen = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
 
 export interface VoiceHandlers {
   onState: (s: VoiceState) => void;
@@ -52,6 +56,12 @@ export class VoiceSession {
   private sources = new Set<AudioBufferSourceNode>();
   private ready = false;
   muted = false;
+  private video: MediaStream | null = null;
+  private videoEl: HTMLVideoElement | null = null;
+  private frameTimer: ReturnType<typeof setInterval> | undefined;
+  private canvas: HTMLCanvasElement | null = null;
+  videoSource: VideoSource | null = null;
+  facing: "user" | "environment" = "environment";
 
   constructor(private h: VoiceHandlers) {}
 
@@ -184,11 +194,63 @@ export class VoiceSession {
     this.muted = m;
   }
 
+  /** Turns the camera or screen share on and streams ~1 frame/s (JPEG, ≤ 768 px) to Flex. Returns the stream for preview. */
+  async startVideo(source: VideoSource, facing: "user" | "environment" = this.facing): Promise<MediaStream> {
+    this.stopVideo();
+    const stream =
+      source === "screen"
+        ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false })
+        : await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    this.video = stream;
+    this.videoSource = source;
+    if (source === "camera") this.facing = facing;
+    // The user can stop screen sharing from the browser's own bar.
+    stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+      if (this.video === stream) this.stopVideo();
+      this.onVideoEnded?.();
+    });
+
+    const el = document.createElement("video");
+    el.muted = true;
+    el.playsInline = true;
+    el.srcObject = stream;
+    await el.play().catch(() => {});
+    this.videoEl = el;
+    this.canvas = document.createElement("canvas");
+    this.frameTimer = setInterval(() => this.sendFrame(), 1000);
+    setTimeout(() => this.sendFrame(), 300);
+    return stream;
+  }
+
+  onVideoEnded?: () => void;
+
+  private sendFrame() {
+    const el = this.videoEl;
+    const c = this.canvas;
+    if (!el || !c || !this.ready || !el.videoWidth || this.ws?.readyState !== WebSocket.OPEN) return;
+    const scale = Math.min(1, 768 / Math.max(el.videoWidth, el.videoHeight));
+    c.width = Math.round(el.videoWidth * scale);
+    c.height = Math.round(el.videoHeight * scale);
+    c.getContext("2d")?.drawImage(el, 0, 0, c.width, c.height);
+    const data = c.toDataURL("image/jpeg", 0.7).split(",")[1];
+    if (data) this.ws.send(JSON.stringify({ type: "video", data }));
+  }
+
+  stopVideo() {
+    clearInterval(this.frameTimer);
+    this.frameTimer = undefined;
+    this.video?.getTracks().forEach((t) => t.stop());
+    this.video = null;
+    this.videoEl = null;
+    this.videoSource = null;
+  }
+
   stop() {
     const ws = this.ws;
     this.ws = null;
     ws?.close();
     this.stopPlayback();
+    this.stopVideo();
     this.node?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.ctx?.close().catch(() => {});

@@ -34,6 +34,7 @@ export function attachLive(server: http.Server): void {
     let apiTimer: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
     let startedAt = 0;
+    let lastFrameAt = 0;
 
     const send = (payload: object) => {
       if (!closed && client.readyState === WebSocket.OPEN) client.send(JSON.stringify(payload));
@@ -83,6 +84,8 @@ export function attachLive(server: http.Server): void {
                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Zephyr" } } },
                 inputAudioTranscription: {},
                 outputAudioTranscription: {},
+                // Camera/screen frames fill the context fast (audio+video sessions are otherwise cut at ~2 min).
+                contextWindowCompression: { slidingWindow: {} },
                 systemInstruction,
               },
               callbacks: {
@@ -188,7 +191,11 @@ export function attachLive(server: http.Server): void {
         activeByUser.set(user.id, 1);
 
         const language = LANGUAGE_NAMES[msg.language ?? ""] ?? "Azerbaijani";
-        const systemInstruction = `You are Flex, a warm, intelligent and concise real-time voice assistant. Speak naturally in ${language} unless asked to switch.\n${IDENTITY_RULES}`;
+        const systemInstruction =
+          `You are Flex, a warm, intelligent and concise real-time voice assistant. Speak naturally in ${language} unless asked to switch.\n` +
+          `The user can turn on their camera or share their screen; you then receive live image frames. When frames arrive, ` +
+          `look at them carefully and answer about what you actually see (objects, text, code, errors, places). Never claim to see ` +
+          `something when no frames have arrived; if asked, tell them to tap the camera or screen button.\n${IDENTITY_RULES}`;
         session = await connectLive(systemInstruction);
         if (!session) return;
         clearTimeout(setupTimer);
@@ -200,6 +207,13 @@ export function attachLive(server: http.Server): void {
 
       if (msg.type === "audio" && session && typeof msg.data === "string" && msg.data.length < 200_000) {
         session.sendRealtimeInput({ audio: { data: msg.data, mimeType: "audio/pcm;rate=16000" } });
+      }
+      // Camera / screen-share frame (JPEG). Max ~2 frames per second; Flex users only (not partner voice).
+      if (msg.type === "video" && session && userId && typeof msg.data === "string" && msg.data.length < 700_000) {
+        const now = Date.now();
+        if (now - lastFrameAt < 450) return;
+        lastFrameAt = now;
+        session.sendRealtimeInput({ video: { data: msg.data, mimeType: "image/jpeg" } });
       }
     });
 

@@ -892,3 +892,14 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 .cost-actions { display: inline-flex; gap: 6px; margin-left: 10px; vertical-align: middle; }
 .cost-actions .btn { text-decoration: none; }
 .cost-alert a.btn, .cost-row a.btn { text-decoration: none; }
+/* Voice + camera / screen share */
+.voice-stage { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.voice-preview { display: none; width: 100%; max-width: 560px; max-height: 52vh; border-radius: var(--radius-lg); background: #000; object-fit: cover; border: 1px solid var(--border); }
+.voice-preview.on { display: block; }
+.voice-preview.mirror { transform: scaleX(-1); }
+.voice.with-video .orb.small { width: 54px; height: 54px; margin-top: -27px; position: relative; z-index: 1; box-shadow: 0 0 30px rgba(220, 220, 210, 0.25); }
+.voice.with-video .voice-status { margin-top: 10px; }
+.voice.with-video .voice-transcript { min-height: 60px; font-size: 17px; }
+.voice-controls { flex-wrap: wrap; justify-content: center; }
+.voice-controls .big:disabled { opacity: 0.4; }
+@media (max-width: 420px) { .voice-controls { gap: 12px; } .voice-controls .big { width: 54px; height: 54px; } }
