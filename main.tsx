@@ -16,12 +16,19 @@ if (standalone) {
     // only a gap bigger than that is the keyboard.
     const gap = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
     const kb = gap > 150 ? gap : 0;
-    document.documentElement.style.setProperty("--kb", `${kb}px`);
+    // Some iPhones (Dynamic Island, black-translucent status bar) make the layout viewport one status bar
+    // shorter than the screen, which leaves an empty strip under the message box. Stretch the app over it.
+    const portrait = window.innerHeight >= window.innerWidth;
+    const screenH = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+    const short = screenH - window.innerHeight;
+    const fill = !kb && short > 0 && short <= 80 ? short : 0;
+    document.documentElement.style.setProperty("--kb", `${kb - fill}px`);
     document.documentElement.classList.toggle("kb-open", kb > 0);
     if (window.scrollY) window.scrollTo(0, 0);
   };
   vv?.addEventListener("resize", sync);
   vv?.addEventListener("scroll", sync);
+  window.addEventListener("orientationchange", () => setTimeout(sync, 300));
   sync();
 }
 
