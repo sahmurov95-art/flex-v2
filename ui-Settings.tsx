@@ -48,7 +48,7 @@ export type SettingsSection =
   | "costs"
   | "plans";
 
-const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin?: boolean }[] = [
+const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin?: boolean; hidden?: boolean }[] = [
   { id: "profile", label: "stProfile", icon: IconUser },
   { id: "appearance", label: "stAppearance", icon: IconPalette },
   { id: "personalization", label: "stPersonal", icon: IconSliders },
@@ -59,9 +59,10 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "legal", label: "stLegal", icon: IconScale },
   { id: "about", label: "stAbout", icon: IconInfo },
   { id: "admin", label: "stAdmin", icon: IconZap, admin: true },
-  { id: "system", label: "stSystem", icon: IconServer, admin: true },
-  { id: "costs", label: "stCosts", icon: IconWallet, admin: true },
-  { id: "plans", label: "stPlansAdmin", icon: IconZap, admin: true },
+  // Shown as tabs inside "Admin panel" (routes kept so links like #/settings/costs still work).
+  { id: "system", label: "stSystem", icon: IconServer, admin: true, hidden: true },
+  { id: "costs", label: "stCosts", icon: IconWallet, admin: true, hidden: true },
+  { id: "plans", label: "stPlansAdmin", icon: IconZap, admin: true, hidden: true },
 ];
 
 export const isSettingsSection = (s: string): s is SettingsSection => SECTIONS.some((x) => x.id === s);
@@ -84,17 +85,19 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
     return () => mq.removeEventListener("change", on);
   }, []);
 
-  const sections = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
+  const sections = SECTIONS.filter((s) => (!s.admin || user?.isAdmin) && !s.hidden);
   // Desktop always shows a section; mobile shows the list until one is picked.
-  const active: SettingsSection | null = section && sections.some((s) => s.id === section) ? section : mobile ? null : "profile";
-  const activeMeta = sections.find((s) => s.id === active);
+  const allowed = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
+  const active: SettingsSection | null = section && allowed.some((s) => s.id === section) ? section : mobile ? null : "profile";
+  const adminTab = active === "system" || active === "costs" || active === "plans";
+  const activeMeta = sections.find((s) => s.id === (adminTab ? "admin" : active));
 
   const nav = (
     <nav className="settings-nav">
       {sections.map((s) => (
         <button
           key={s.id}
-          className={`settings-nav-item${active === s.id ? " active" : ""}`}
+          className={`settings-nav-item${active === s.id || (adminTab && s.id === "admin") ? " active" : ""}`}
           onClick={() => onNavigate(`/settings/${s.id}`)}
         >
           <s.icon size={18} />
@@ -139,10 +142,28 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "privacy" && <PrivacySection onNavigate={onNavigate} />}
             {active === "legal" && <LegalSection />}
             {active === "about" && <AboutSection />}
-            {active === "admin" && user?.isAdmin && <AdminPanel embedded />}
-            {active === "system" && user?.isAdmin && <SystemStatus />}
-            {active === "costs" && user?.isAdmin && <CostsSection />}
-            {active === "plans" && user?.isAdmin && <AdminPlans />}
+            {(active === "admin" || active === "system" || active === "costs" || active === "plans") && user?.isAdmin && (
+              <>
+                <div className="admin-tabs segmented">
+                  {(
+                    [
+                      ["admin", "İdarə"],
+                      ["plans", "Planlar və satış"],
+                      ["costs", "Xərclər"],
+                      ["system", "Sistem"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button key={id} className={active === id ? "on" : ""} onClick={() => onNavigate(`/settings/${id}`)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {active === "admin" && <AdminPanel embedded />}
+                {active === "system" && <SystemStatus />}
+                {active === "costs" && <CostsSection />}
+                {active === "plans" && <AdminPlans />}
+              </>
+            )}
           </section>
         </div>
       </div>

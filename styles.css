@@ -675,6 +675,10 @@ a.file-chip:hover { background: var(--bg-hover); }
 .proposal-note { padding: 0 14px 12px; font-size: 12.5px; }
 .proposal.closed, .proposal.reverted { opacity: 0.7; }
 
+/* ---------- Admin tabs ---------- */
+.admin-tabs { display: flex; width: fit-content; max-width: 100%; overflow-x: auto; margin: 0 0 18px; scrollbar-width: none; }
+.admin-tabs button { flex: none; }
+
 /* ---------- Costs (admin) ---------- */
 .costs h3 { margin: 26px 0 10px; font-size: 15px; }
 .cost-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
