@@ -191,6 +191,17 @@ export function authRouter(): Router {
     })
   );
 
+  r.patch(
+    "/me",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const name = String(req.body?.name ?? "").trim().slice(0, 80);
+      if (!name) throw new HttpError(400, "Ad boş ola bilməz.");
+      const user = await one<UserRow>("update users set name = $1 where id = $2 returning *", [name, req.user!.id]);
+      res.json({ user: toPublicUser(user!) });
+    })
+  );
+
   // Redirect-based Google OAuth: works inside iOS home-screen apps where popups break.
   r.get("/google/start", (req, res) => {
     if (!config.googleClientId || !config.googleClientSecret) {

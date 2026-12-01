@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSwipeNavigation } from "./lib-swipe";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
 import { useApp } from "./state";
-import { AdminPanel } from "./ui-AdminPanel";
 import { AuthScreen } from "./ui-AuthScreen";
 import { Chat } from "./ui-Chat";
 import { FlexMark } from "./ui-Logo";
 import { IconMegaphone, IconPlus, IconSidebar, IconX } from "./ui-Icons";
-import { SettingsModal } from "./ui-SettingsModal";
+import { isSettingsSection, Settings } from "./ui-Settings";
+import type { SettingsSection } from "./ui-Settings";
 import { Sidebar } from "./ui-Sidebar";
 import { VoiceOverlay } from "./ui-VoiceOverlay";
 
-type Route = { name: "chat"; id: string | null } | { name: "admin" };
+type Route = { name: "chat"; id: string | null } | { name: "settings"; section: SettingsSection | null };
 
 function parseRoute(): Route {
   const h = location.hash.replace(/^#/, "");
-  if (h === "/admin") return { name: "admin" };
+  if (h === "/admin") return { name: "settings", section: "admin" };
+  if (h === "/settings") return { name: "settings", section: null };
+  const sm = h.match(/^\/settings\/([a-z]+)$/);
+  if (sm) return { name: "settings", section: isSettingsSection(sm[1]) ? sm[1] : null };
   const m = h.match(/^\/c\/([0-9a-f-]{36})$/i);
   return { name: "chat", id: m ? m[1] : null };
 }
@@ -28,7 +32,6 @@ export function App() {
   const [authError, setAuthError] = useState("");
   const [route, setRoute] = useState<Route>(parseRoute);
   const [sidebarOpen, setSidebarOpen] = useState(() => !isMobile());
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [hideAnnouncement, setHideAnnouncement] = useState(false);
@@ -84,11 +87,17 @@ export function App() {
 
   const logout = () => {
     session.clear();
-    setSettingsOpen(false);
     setUser(null);
     history.replaceState(null, "", location.pathname);
     setRoute({ name: "chat", id: null });
   };
+
+  useSwipeNavigation({
+    sidebarOpen: sidebarOpen && isMobile(),
+    setSidebarOpen,
+    canGoBack: route.name === "settings" && route.section !== null,
+    onBack: () => navigate("/settings"),
+  });
 
   if (booting) {
     return (
@@ -107,7 +116,7 @@ export function App() {
         activeId={activeId}
         onNavigate={navigate}
         onClose={() => setSidebarOpen(false)}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => navigate("/settings")}
         onLogout={logout}
       />
       <div className="backdrop" onClick={() => setSidebarOpen(false)} />
@@ -121,7 +130,7 @@ export function App() {
           ) : (
             <span style={{ width: 36 }} />
           )}
-          <div className="title">{route.name === "admin" ? t("admin") : title}</div>
+          <div className="title">{route.name === "settings" ? "" : title}</div>
           <button className="icon-btn" onClick={() => navigate("")} aria-label={t("newChat")} title={t("newChat")}>
             <IconPlus />
           </button>
@@ -137,8 +146,8 @@ export function App() {
           </div>
         )}
 
-        {route.name === "admin" && user.isAdmin ? (
-          <AdminPanel />
+        {route.name === "settings" ? (
+          <Settings section={route.section} onNavigate={navigate} onLogout={logout} />
         ) : (
           <Chat
             conversationId={activeId}
@@ -149,7 +158,6 @@ export function App() {
         )}
       </main>
 
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} onLogout={logout} />}
       {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
     </div>
   );

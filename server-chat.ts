@@ -53,6 +53,15 @@ export function chatRouter(): Router {
     })
   );
 
+  // Settings → Privacy → "delete all chats"
+  r.delete(
+    "/conversations",
+    ah(async (req: AuthedRequest, res) => {
+      const rows = await q("delete from conversations where user_id = $1 returning id", [req.user!.id]);
+      res.json({ ok: true, deleted: rows.length });
+    })
+  );
+
   r.get(
     "/conversations/:id",
     ah(async (req: AuthedRequest, res) => {

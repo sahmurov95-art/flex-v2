@@ -321,7 +321,6 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
             </button>
           ))}
         </div>
-        <div style={{ height: 8 }} />
       </div>
     );
   }

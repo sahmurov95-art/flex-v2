@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
 import { IconSearch } from "./ui-Icons";
@@ -32,7 +33,20 @@ const ENGINE_LABELS: Record<string, string> = {
   voice: "Səsli söhbət",
 };
 
-export function AdminPanel() {
+/** Standalone page, or embedded inside Settings (no own scroll/title). */
+function Wrap({ embedded, children }: { embedded: boolean; children: ReactNode }) {
+  if (embedded) return <div className="admin-embedded">{children}</div>;
+  return (
+    <div className="admin scroll">
+      <div className="admin-inner">
+        <h1>Admin panel</h1>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function AdminPanel({ embedded = false }: { embedded?: boolean }) {
   const { toast } = useApp();
   const [state, setState] = useState<State | null>(null);
   const [query, setQuery] = useState("");
@@ -92,7 +106,7 @@ export function AdminPanel() {
 
   if (!state || !pricing) {
     return (
-      <div className="admin" style={{ display: "grid", placeItems: "center" }}>
+      <div className={embedded ? "" : "admin"} style={{ display: "grid", placeItems: "center", padding: 32 }}>
         <div className="spinner" />
       </div>
     );
@@ -108,9 +122,7 @@ export function AdminPanel() {
   ];
 
   return (
-    <div className="admin scroll">
-      <div className="admin-inner">
-        <h1>Admin panel</h1>
+    <Wrap embedded={embedded}>
 
         <div className="stat-grid">
           {stats.map((s) => (
@@ -256,8 +268,7 @@ export function AdminPanel() {
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Wrap>
   );
 }
 

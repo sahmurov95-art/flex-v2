@@ -1,0 +1,375 @@
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { api } from "./lib-api";
+import type { User } from "./lib-api";
+import type { TKey } from "./lib-i18n";
+import { useApp } from "./state";
+import type { Theme } from "./state";
+import { AdminPanel } from "./ui-AdminPanel";
+import { FlexMark } from "./ui-Logo";
+import {
+  IconArrowLeft,
+  IconCard,
+  IconChevronRight,
+  IconInfo,
+  IconLock,
+  IconMonitor,
+  IconMoon,
+  IconPalette,
+  IconShield,
+  IconSliders,
+  IconSun,
+  IconUser,
+  IconZap,
+} from "./ui-Icons";
+
+export type SettingsSection =
+  | "profile"
+  | "appearance"
+  | "personalization"
+  | "account"
+  | "credits"
+  | "privacy"
+  | "about"
+  | "admin";
+
+const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin?: boolean }[] = [
+  { id: "profile", label: "stProfile", icon: IconUser },
+  { id: "appearance", label: "stAppearance", icon: IconPalette },
+  { id: "personalization", label: "stPersonal", icon: IconSliders },
+  { id: "account", label: "stAccount", icon: IconLock },
+  { id: "credits", label: "stCredits", icon: IconCard },
+  { id: "privacy", label: "stPrivacy", icon: IconShield },
+  { id: "about", label: "stAbout", icon: IconInfo },
+  { id: "admin", label: "stAdmin", icon: IconZap, admin: true },
+];
+
+export const isSettingsSection = (s: string): s is SettingsSection => SECTIONS.some((x) => x.id === s);
+
+interface Props {
+  section: SettingsSection | null;
+  onNavigate: (hash: string) => void;
+  onLogout: () => void;
+}
+
+const isMobile = () => matchMedia("(max-width: 820px)").matches;
+
+export function Settings({ section, onNavigate, onLogout }: Props) {
+  const { t, user } = useApp();
+  const [mobile, setMobile] = useState(isMobile);
+  useEffect(() => {
+    const mq = matchMedia("(max-width: 820px)");
+    const on = () => setMobile(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+
+  const sections = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
+  // Desktop always shows a section; mobile shows the list until one is picked.
+  const active: SettingsSection | null = section && sections.some((s) => s.id === section) ? section : mobile ? null : "profile";
+  const activeMeta = sections.find((s) => s.id === active);
+
+  const nav = (
+    <nav className="settings-nav">
+      {sections.map((s) => (
+        <button
+          key={s.id}
+          className={`settings-nav-item${active === s.id ? " active" : ""}`}
+          onClick={() => onNavigate(`/settings/${s.id}`)}
+        >
+          <s.icon size={18} />
+          <span>{t(s.label)}</span>
+          <IconChevronRight size={16} className="chev" />
+        </button>
+      ))}
+    </nav>
+  );
+
+  if (mobile && !active) {
+    return (
+      <div className="settings scroll">
+        <div className="settings-inner">
+          <h1 className="settings-title">{t("settings")}</h1>
+          <UserCard />
+          {nav}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="settings scroll">
+      <div className={`settings-inner${active === "admin" ? " wide" : ""}`}>
+        {!mobile && <h1 className="settings-title">{t("settings")}</h1>}
+        <div className="settings-grid">
+          {!mobile && nav}
+          <section className="settings-detail" key={active}>
+            {mobile && (
+              <button className="settings-back" onClick={() => onNavigate("/settings")}>
+                <IconArrowLeft size={18} /> {t("settings")}
+              </button>
+            )}
+            <h2 className="settings-h2">{activeMeta && t(activeMeta.label)}</h2>
+            {active === "profile" && <ProfileSection />}
+            {active === "appearance" && <AppearanceSection />}
+            {active === "personalization" && <PersonalizationSection />}
+            {active === "account" && <AccountSection onLogout={onLogout} />}
+            {active === "credits" && <CreditsSection />}
+            {active === "privacy" && <PrivacySection onNavigate={onNavigate} />}
+            {active === "about" && <AboutSection />}
+            {active === "admin" && user?.isAdmin && <AdminPanel embedded />}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="settings-row">
+      <div className="settings-row-text">
+        <div className="settings-row-label">{label}</div>
+        {hint && <div className="settings-row-hint">{hint}</div>}
+      </div>
+      <div className="settings-row-control">{children}</div>
+    </div>
+  );
+}
+
+function Initial({ size = 40 }: { size?: number }) {
+  const { user } = useApp();
+  const initial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase();
+  return (
+    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.4 }}>
+      {user?.avatarUrl ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" /> : initial}
+    </span>
+  );
+}
+
+function UserCard() {
+  const { user, t } = useApp();
+  return (
+    <div className="settings-usercard">
+      <Initial size={48} />
+      <div style={{ minWidth: 0 }}>
+        <div className="name">{user?.name}</div>
+        <div className="faint" style={{ fontSize: 13 }}>{user?.email}</div>
+      </div>
+      <span className="badge" style={{ marginLeft: "auto", display: "inline-flex", gap: 4, alignItems: "center" }}>
+        <IconZap size={12} /> {user?.credits} {t("credits")}
+      </span>
+    </div>
+  );
+}
+
+function ProfileSection() {
+  const { t, user, setUser, toast } = useApp();
+  const [name, setName] = useState(user?.name ?? "");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ user: User }>("/auth/me", { method: "PATCH", body: { name } });
+      setUser(r.user);
+      toast(t("saved"));
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="settings-card">
+      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 18 }}>
+        <Initial size={56} />
+        <div>
+          <div style={{ fontWeight: 600 }}>{user?.name}</div>
+          <div className="faint" style={{ fontSize: 13 }}>{user?.email}</div>
+        </div>
+      </div>
+      <div className="field" style={{ marginTop: 0 }}>
+        <label htmlFor="pname">{t("stFullName")}</label>
+        <input id="pname" className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+        <span className="hint">{t("stNameHint")}</span>
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <button className="btn btn-primary" disabled={busy || !name.trim() || name.trim() === user?.name} onClick={save}>
+          {t("save")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AppearanceSection() {
+  const { t, theme, setTheme, lang, setLang } = useApp();
+  const themes: [Theme, TKey, typeof IconSun][] = [
+    ["light", "sLight", IconSun],
+    ["dark", "sDark", IconMoon],
+    ["system", "sSystem", IconMonitor],
+  ];
+  return (
+    <>
+      <div className="settings-label">{t("sTheme")}</div>
+      <div className="theme-cards">
+        {themes.map(([key, label, Icon]) => (
+          <button key={key} className={`theme-card${theme === key ? " on" : ""}`} onClick={() => setTheme(key)}>
+            <span className={`theme-preview ${key}`}>
+              <span className="tp-side" />
+              <span className="tp-main">
+                <span className="tp-line" />
+                <span className="tp-line short" />
+                <span className="tp-input" />
+              </span>
+            </span>
+            <span className="theme-name">
+              <Icon size={14} /> {t(label)}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="settings-card" style={{ marginTop: 20 }}>
+        <Row label={t("sLanguage")}>
+          <div className="segmented">
+            {(["az", "en"] as const).map((l) => (
+              <button key={l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>
+                {l === "az" ? "Azərbaycan" : "English"}
+              </button>
+            ))}
+          </div>
+        </Row>
+      </div>
+    </>
+  );
+}
+
+function PersonalizationSection() {
+  const { t, instructions, setInstructions, toast } = useApp();
+  const [draft, setDraft] = useState(instructions);
+  return (
+    <div className="settings-card">
+      <div className="field" style={{ marginTop: 0 }}>
+        <label htmlFor="instr">{t("sInstructions")}</label>
+        <span className="hint">{t("sInstructionsHint")}</span>
+        <textarea id="instr" className="input" rows={6} maxLength={2000} value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <span className="hint" style={{ textAlign: "right" }}>{draft.length} / 2000</span>
+      </div>
+      <button
+        className="btn btn-primary"
+        disabled={draft === instructions}
+        onClick={() => {
+          setInstructions(draft.trim());
+          toast(t("saved"));
+        }}
+      >
+        {t("save")}
+      </button>
+    </div>
+  );
+}
+
+function AccountSection({ onLogout }: { onLogout: () => void }) {
+  const { t, user } = useApp();
+  return (
+    <div className="settings-card">
+      <Row label={t("stEmail")}>
+        <span className="muted">{user?.email}</span>
+      </Row>
+      <Row label={t("logout")}>
+        <button className="btn btn-secondary" onClick={onLogout}>
+          {t("logout")}
+        </button>
+      </Row>
+      <Row label={t("stDeleteAccount")} hint={t("stSoon")}>
+        <button className="btn btn-ghost btn-danger" disabled>
+          {t("delete")}
+        </button>
+      </Row>
+    </div>
+  );
+}
+
+function CreditsSection() {
+  const { t, user, config } = useApp();
+  const p = config?.pricing;
+  return (
+    <>
+      <div className="credit-hero">
+        <div className="faint" style={{ fontSize: 13 }}>{t("stBalance")}</div>
+        <div className="credit-amount">
+          <IconZap size={26} /> {user?.credits ?? 0}
+        </div>
+        <button className="btn btn-primary" disabled title={t("stSoon")}>
+          {t("stBuy")} · {t("stSoon")}
+        </button>
+      </div>
+      <div className="settings-label" style={{ marginTop: 22 }}>{t("stPricing")}</div>
+      <div className="settings-card">
+        <Row label={t("stChatFree")}>
+          <span className="muted">0</span>
+        </Row>
+        <Row label={t("stPerImage")}>
+          <span className="muted">{p?.imageCreditCost ?? "—"} {t("credits")}</span>
+        </Row>
+        <Row label={t("stPerVideo")}>
+          <span className="muted">{p?.videoCreditCost ?? "—"} {t("credits")}</span>
+        </Row>
+      </div>
+    </>
+  );
+}
+
+function PrivacySection({ onNavigate }: { onNavigate: (h: string) => void }) {
+  const { t, toast, refreshConversations } = useApp();
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <div className="settings-card" style={{ display: "grid", gap: 10 }}>
+        <p style={{ margin: 0 }}>{t("stPrivacyText1")}</p>
+        <p className="muted" style={{ margin: 0 }}>{t("stPrivacyText2")}</p>
+      </div>
+      <div className="settings-card" style={{ marginTop: 14 }}>
+        <Row label={t("stDeleteAll")}>
+          <button
+            className="btn btn-secondary btn-danger"
+            disabled={busy}
+            onClick={async () => {
+              if (!confirm(t("stDeleteAllConfirm"))) return;
+              setBusy(true);
+              try {
+                await api("/conversations", { method: "DELETE" });
+                await refreshConversations();
+                toast(t("stDeleted"));
+                onNavigate("/settings/privacy");
+              } catch (e) {
+                toast((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {t("delete")}
+          </button>
+        </Row>
+      </div>
+    </>
+  );
+}
+
+function AboutSection() {
+  const { t } = useApp();
+  return (
+    <div className="settings-card" style={{ display: "flex", alignItems: "center", gap: 16 }}>
+      <FlexMark size={48} glow />
+      <div>
+        <div style={{ fontFamily: "var(--font-serif)", fontSize: 22 }}>Flex</div>
+        <div className="faint" style={{ fontSize: 13 }}>
+          {t("stVersion")} 1.1
+        </div>
+      </div>
+    </div>
+  );
+}
