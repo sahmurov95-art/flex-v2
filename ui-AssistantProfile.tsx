@@ -65,6 +65,11 @@ export function AssistantProfileEditor({ keyId, keyName, onClose }: { keyId: str
       .catch((e) => toast((e as Error).message));
   }, [keyId, toast]);
 
+  // All hooks must run before the early return below (otherwise React crashes → black screen).
+  const [voice, setVoice] = useState<{ state: string; lines: string[] } | null>(null);
+  const callRef = useRef<{ stop: () => void } | null>(null);
+  useEffect(() => () => callRef.current?.stop(), []);
+
   if (!p) return <div className="spinner" style={{ margin: 16 }} />;
   const set = (patch: Partial<Profile>) => setP({ ...p, ...patch });
 
@@ -96,9 +101,6 @@ export function AssistantProfileEditor({ keyId, keyName, onClose }: { keyId: str
   };
 
   // Voice test: same embeddable client a partner site uses (/flex-voice.js).
-  const [voice, setVoice] = useState<{ state: string; lines: string[] } | null>(null);
-  const callRef = useRef<{ stop: () => void } | null>(null);
-  useEffect(() => () => callRef.current?.stop(), []);
   const voiceTest = async () => {
     if (callRef.current) {
       callRef.current.stop();

@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { AppProvider } from "./state";
+import { ErrorBoundary } from "./ui-ErrorBoundary";
 import "./styles.css";
 
 // iPhone home-screen app: iOS reports a viewport that is shorter than the screen (status bar height),
@@ -65,7 +66,9 @@ if (standalone) {
 
 // No StrictMode: its double-run of effects would open two voice sockets and replay one-time OAuth codes.
 createRoot(document.getElementById("root")!).render(
-  <AppProvider>
-    <App />
-  </AppProvider>
+  <ErrorBoundary>
+    <AppProvider>
+      <App />
+    </AppProvider>
+  </ErrorBoundary>
 );
