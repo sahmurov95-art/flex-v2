@@ -30,6 +30,22 @@ async function main() {
   const app = express();
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
+
+  // Once APP_URL points at the custom domain (e.g. https://flexmind.app), people opening the old
+  // *.up.railway.app address are sent there. API calls (/v1, /api) keep working on both hosts,
+  // so partner integrations such as viviinn never break during the move.
+  const canonicalHost = config.appUrl ? new URL(config.appUrl).host : "";
+  app.use((req, res, next) => {
+    if (
+      canonicalHost &&
+      req.method === "GET" &&
+      req.hostname.endsWith(".up.railway.app") &&
+      !/^\/(v1|api|health)(\/|$)/.test(req.path)
+    ) {
+      return res.redirect(301, config.appUrl + req.originalUrl);
+    }
+    next();
+  });
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");

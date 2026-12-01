@@ -10,7 +10,7 @@ export const LEGAL = {
   product: "Flex",
   operator: "Flex", // ← hüquqi şəxs / fərdi sahibkarın adı (məs. "Flex MMC, VÖEN 1234567890")
   email: "sahmurov95@gmail.com", // ← dəstək / məxfilik üçün e-poçt
-  site: "https://flex-v2-production.up.railway.app",
+  site: "https://flexmind.app",
   updated: { az: "1 dekabr 2026", en: "1 December 2026" },
 };
 
