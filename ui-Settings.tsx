@@ -14,8 +14,11 @@ import { ConnectorsSection } from "./ui-Connectors";
 import { CostsSection } from "./ui-Costs";
 import { PlansSection } from "./ui-Plans";
 import { AdminPlans } from "./ui-AdminPlans";
+import { SupportInbox } from "./ui-Inbox";
+import { ContactForm } from "./ui-Landing";
 import {
   IconArrowLeft,
+  IconChat,
   IconCard,
   IconChevronRight,
   IconInfo,
@@ -43,11 +46,13 @@ export type SettingsSection =
   | "connectors"
   | "privacy"
   | "legal"
+  | "support"
   | "about"
   | "admin"
   | "system"
   | "costs"
-  | "plans";
+  | "plans"
+  | "inbox";
 
 const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin?: boolean; hidden?: boolean }[] = [
   { id: "profile", label: "stProfile", icon: IconUser },
@@ -58,12 +63,14 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "connectors", label: "stConnectors", icon: IconPlug },
   { id: "privacy", label: "stPrivacy", icon: IconShield },
   { id: "legal", label: "stLegal", icon: IconScale },
+  { id: "support", label: "stSupport", icon: IconChat },
   { id: "about", label: "stAbout", icon: IconInfo },
   { id: "admin", label: "stAdmin", icon: IconZap, admin: true },
   // Shown as tabs inside "Admin panel" (routes kept so links like #/settings/costs still work).
   { id: "system", label: "stSystem", icon: IconServer, admin: true, hidden: true },
   { id: "costs", label: "stCosts", icon: IconWallet, admin: true, hidden: true },
   { id: "plans", label: "stPlansAdmin", icon: IconZap, admin: true, hidden: true },
+  { id: "inbox", label: "adminTabInbox", icon: IconChat, admin: true, hidden: true },
 ];
 
 export const isSettingsSection = (s: string): s is SettingsSection => SECTIONS.some((x) => x.id === s);
@@ -90,7 +97,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
   // Desktop always shows a section; mobile shows the list until one is picked.
   const allowed = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
   const active: SettingsSection | null = section && allowed.some((s) => s.id === section) ? section : mobile ? null : "profile";
-  const adminTab = active === "system" || active === "costs" || active === "plans";
+  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox";
   const activeMeta = sections.find((s) => s.id === (adminTab ? "admin" : active));
 
   const nav = (
@@ -142,16 +149,18 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "connectors" && <ConnectorsSection />}
             {active === "privacy" && <PrivacySection onNavigate={onNavigate} />}
             {active === "legal" && <LegalSection />}
+            {active === "support" && <ContactForm compact defaultEmail={user?.email ?? ""} />}
             {active === "about" && <AboutSection />}
-            {(active === "admin" || active === "system" || active === "costs" || active === "plans") && user?.isAdmin && (
+            {(active === "admin" || adminTab) && user?.isAdmin && (
               <>
                 <div className="admin-tabs segmented">
                   {(
                     [
-                      ["admin", "İdarə"],
-                      ["plans", "Planlar və satış"],
-                      ["costs", "Xərclər"],
-                      ["system", "Sistem"],
+                      ["admin", t("adminTabManage")],
+                      ["plans", t("adminTabPlans")],
+                      ["costs", t("adminTabCosts")],
+                      ["inbox", t("adminTabInbox")],
+                      ["system", t("adminTabSystem")],
                     ] as const
                   ).map(([id, label]) => (
                     <button key={id} className={active === id ? "on" : ""} onClick={() => onNavigate(`/settings/${id}`)}>
@@ -163,6 +172,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                 {active === "system" && <SystemStatus />}
                 {active === "costs" && <CostsSection />}
                 {active === "plans" && <AdminPlans />}
+                {active === "inbox" && <SupportInbox />}
               </>
             )}
           </section>

@@ -840,3 +840,49 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ===== Public landing page ===== */
+.lp { height: 100%; overflow-y: auto; background: var(--bg); color: var(--text); }
+.lp-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-top, 0px)) 20px 10px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.lp-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 17px; color: var(--text); text-decoration: none; }
+.lp-lang { width: auto; max-width: 140px; padding: 6px 8px; font-size: 13px; }
+.lp-hero { max-width: 760px; margin: 0 auto; padding: 64px 22px 40px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.lp-hero h1 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(34px, 7vw, 56px); line-height: 1.08; letter-spacing: -0.02em; margin: 26px 0 14px; }
+.lp-hero p { color: var(--text-2); font-size: 17px; line-height: 1.55; margin: 0 0 28px; max-width: 580px; }
+.lp-cta { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.btn.lg { padding: 12px 22px; font-size: 15px; border-radius: 999px; }
+.lp-section { max-width: 1040px; margin: 0 auto; padding: 36px 22px; }
+.lp-section h2 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(26px, 4.5vw, 34px); letter-spacing: -0.01em; text-align: center; margin: 0 0 10px; }
+.lp-sub { color: var(--text-2); text-align: center; margin: 0 auto 24px; max-width: 560px; line-height: 1.5; }
+.lp-features { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 22px; }
+.lp-feature { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+.lp-feature strong { display: block; margin: 12px 0 6px; font-size: 15px; }
+.lp-feature p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.lp-ficon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--bg-active); color: var(--text); }
+.lp-faq { max-width: 720px; }
+.lp-faq details { border-bottom: 1px solid var(--border); padding: 14px 4px; }
+.lp-faq summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.lp-faq summary::after { content: "+"; color: var(--text-3); font-size: 18px; line-height: 1; }
+.lp-faq details[open] summary::after { content: "−"; }
+.lp-faq summary::-webkit-details-marker { display: none; }
+.lp-faq details p { color: var(--text-2); margin: 10px 0 0; line-height: 1.55; }
+.lp-final { text-align: center; display: flex; flex-direction: column; align-items: center; }
+.lp-foot { border-top: 1px solid var(--border); padding: 26px 22px calc(26px + var(--safe-bottom)); text-align: center; font-size: 13px; }
+.lp-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; margin-bottom: 12px; }
+.lp-links a { color: var(--text-2); text-decoration: none; }
+.lp-links a:hover { color: var(--text); }
+.contact { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.contact textarea { resize: vertical; min-height: 110px; font: inherit; }
+.contact .btn { align-self: flex-start; }
+.hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; opacity: 0; }
+.auth-card { position: relative; }
+.auth-back { position: absolute; top: -8px; left: 0; }
+.inbox-item { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+.inbox-item.done { opacity: 0.55; }
+.inbox-item pre { white-space: pre-wrap; word-break: break-word; font: inherit; margin: 8px 0; }
+.inbox-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--text-3); }
+.contact.compact { margin: 0; max-width: 560px; }
+.contact.compact p { margin: 0 0 6px; }
+.lp-top .lp-lang { width: auto; max-width: 132px; flex: none; }
+.lp-top .btn { white-space: nowrap; flex: none; }
+@media (max-width: 420px) { .lp-top { padding-left: 14px; padding-right: 14px; } .lp-top .lp-lang { max-width: 108px; } }

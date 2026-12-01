@@ -272,8 +272,8 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                   <option>9:16</option>
                 </select>
                 <select value={opts.duration} onChange={(e) => set({ duration: e.target.value })} aria-label={t("duration")}>
-                  <option>5s</option>
-                  <option>10s</option>
+                  <option value="5s">5s{pricing ? ` · ${pricing.videoCreditCost}` : ""}</option>
+                  <option value="10s">10s{pricing ? ` · ${pricing.videoCreditCost * 2}` : ""}</option>
                 </select>
                 <select value={opts.videoEngine} onChange={(e) => set({ videoEngine: e.target.value })} aria-label={t("engine")}>
                   {config?.runwayVideo && <option value="runway">Runway Gen-4.5 · ən güclü</option>}

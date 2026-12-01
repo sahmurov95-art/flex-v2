@@ -158,9 +158,25 @@ function appOrigin(req: Request): string {
 /** One-time codes that hand a fresh session from the OAuth redirect back to the SPA. */
 const pendingExchanges = new Map<string, { token: string; expiresAt: number }>();
 
+const DISPOSABLE_DOMAINS = new Set([
+  "mailinator.com", "guerrillamail.com", "guerrillamail.info", "sharklasers.com", "10minutemail.com", "temp-mail.org",
+  "tempmail.com", "yopmail.com", "trashmail.com", "getnada.com", "dispostable.com", "maildrop.cc", "throwawaymail.com",
+  "fakeinbox.com", "mintemail.com", "emailondeck.com", "tempail.com", "mohmal.com", "moakt.com", "spamgourmet.com",
+]);
+
 export function authRouter(): Router {
   const r = express.Router();
   const authLimiter = rateLimit({ windowMs: 15 * 60_000, max: 20, key: (req) => `auth:${req.ip}` });
+  // Anti-abuse: each new account gets free starter credits, so cap successful e-mail sign-ups per IP per day.
+  const SIGNUPS_PER_IP_DAY = 3;
+  const signupsByIp = new Map<string, number[]>();
+  const recentSignups = (ip: string) => {
+    const since = Date.now() - 24 * 3600_000;
+    const list = (signupsByIp.get(ip) ?? []).filter((t) => t > since);
+    signupsByIp.set(ip, list);
+    if (signupsByIp.size > 50_000) signupsByIp.clear();
+    return list;
+  };
 
   r.post(
     "/signup",
@@ -175,11 +191,17 @@ export function authRouter(): Router {
 
       const exists = await one("select 1 from users where email = $1", [email]);
       if (exists) throw new HttpError(409, "Bu e-poçtla hesab artıq var. Daxil olun.");
+      const domain = email.split("@")[1] ?? "";
+      if (DISPOSABLE_DOMAINS.has(domain)) throw new HttpError(400, "Müvəqqəti e-poçt ünvanları qəbul edilmir.");
+      const ip = String(req.ip ?? "");
+      if (recentSignups(ip).length >= SIGNUPS_PER_IP_DAY)
+        throw new HttpError(429, "Bu şəbəkədən bu gün çox hesab yaradılıb. Sabah yenidən cəhd edin və ya Google ilə daxil olun.");
 
       const user = await one<UserRow>(
         `insert into users (email, name, password_hash, credits) values ($1, $2, $3, $4) returning *`,
         [email, name, hashPassword(password), getSettings().pricing.starterFreeCredits]
       );
+      recentSignups(ip).push(Date.now());
       res.status(201).json({ token: createSession(user!), user: toPublicUser(user!) });
     })
   );

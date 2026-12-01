@@ -3,6 +3,7 @@ import { useSwipeNavigation } from "./lib-swipe";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
 import { useApp } from "./state";
+import { Landing } from "./ui-Landing";
 import { AuthScreen } from "./ui-AuthScreen";
 import { Chat } from "./ui-Chat";
 import { FlexMark } from "./ui-Logo";
@@ -31,6 +32,9 @@ export function App() {
   const { user, setUser, config, t } = useApp();
   const [booting, setBooting] = useState(true);
   const [authError, setAuthError] = useState("");
+  const [authMode, setAuthMode] = useState<"login" | "signup" | null>(() =>
+    location.hash.startsWith("#/login") ? "login" : location.hash.startsWith("#/signup") ? "signup" : null
+  );
   const [route, setRoute] = useState<Route>(parseRoute);
   const [sidebarOpen, setSidebarOpen] = useState(() => !isMobile());
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -123,7 +127,17 @@ export function App() {
       </div>
     );
   }
-  if (!user) return <AuthScreen initialError={authError} />;
+  if (!user) {
+    if (!authMode && !authError) return <Landing onAuth={(m) => { setAuthMode(m); window.scrollTo(0, 0); }} />;
+    return (
+      <AuthScreen
+        key={authMode || "login"}
+        initialError={authError}
+        initialMode={authMode || "login"}
+        onBack={() => { setAuthMode(null); setAuthError(""); }}
+      />
+    );
+  }
 
   const activeId = route.name === "chat" ? route.id : null;
 

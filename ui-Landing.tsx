@@ -1,0 +1,199 @@
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { api } from "./lib-api";
+import { LANGUAGES } from "./lib-i18n";
+import { useApp } from "./state";
+import { FlexMark } from "./ui-Logo";
+import { IconCheck, IconCode, IconPaperclip, IconGlobe, IconImage, IconMic, IconBranch } from "./ui-Icons";
+import type { PublicPlan } from "./ui-Plans";
+import { ShowcaseStrip } from "./ui-Showcase";
+
+/** Public home page for visitors who are not signed in (also what Paddle/Google reviewers see). */
+export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void }) {
+  const { t, lang, setLang } = useApp();
+  const [plans, setPlans] = useState<(PublicPlan & { localMonth?: string | null })[] | null>(null);
+
+  useEffect(() => {
+    api<{ plans: (PublicPlan & { localMonth?: string | null })[] }>("/billing/plans")
+      .then((r) => setPlans(r.plans))
+      .catch(() => setPlans([]));
+  }, []);
+
+  const features = [
+    { icon: IconCode, title: t("lpF1t"), text: t("lpF1d") },
+    { icon: IconImage, title: t("lpF2t"), text: t("lpF2d") },
+    { icon: IconMic, title: t("lpF3t"), text: t("lpF3d") },
+    { icon: IconPaperclip, title: t("lpF4t"), text: t("lpF4d") },
+    { icon: IconBranch, title: t("lpF5t"), text: t("lpF5d") },
+    { icon: IconGlobe, title: t("lpF6t"), text: t("lpF6d") },
+  ];
+  const faq = [
+    [t("lpQ1"), t("lpA1")],
+    [t("lpQ2"), t("lpA2")],
+    [t("lpQ3"), t("lpA3")],
+    [t("lpQ4"), t("lpA4")],
+  ];
+  const q = lang === "en" ? "?lang=en" : "";
+  const price = (p: PublicPlan & { localMonth?: string | null }) =>
+    p.id === "free" ? "$0" : p.localMonth || (lang === "az" ? `$${p.priceMonthUsd} · ${p.priceMonthAzn} ₼` : `$${p.priceMonthUsd}`);
+
+  return (
+    <div className="lp scroll">
+      <header className="lp-top">
+        <a className="lp-brand" href="/">
+          <FlexMark size={26} /> Flex
+        </a>
+        <span style={{ flex: 1 }} />
+        <select className="input lang-select lp-lang" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t("sLanguage")}>
+          {LANGUAGES.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+        <button className="btn btn-ghost" onClick={() => onAuth("login")}>
+          {t("lpLogin")}
+        </button>
+      </header>
+
+      <section className="lp-hero">
+        <FlexMark size={64} glow />
+        <h1>{t("lpHeroTitle")}</h1>
+        <p>{t("lpHeroText")}</p>
+        <div className="lp-cta">
+          <button className="btn btn-primary lg" onClick={() => onAuth("signup")}>
+            {t("lpStart")}
+          </button>
+          <button className="btn btn-secondary lg" onClick={() => document.getElementById("plans")?.scrollIntoView({ behavior: "smooth" })}>
+            {t("lpSeePlans")}
+          </button>
+        </div>
+      </section>
+
+      <section className="lp-section">
+        <h2>{t("lpFeaturesTitle")}</h2>
+        <div className="lp-features">
+          {features.map((f) => (
+            <div className="lp-feature" key={f.title}>
+              <span className="lp-ficon">
+                <f.icon size={20} />
+              </span>
+              <strong>{f.title}</strong>
+              <p>{f.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="lp-section">
+        <ShowcaseStrip title={t("lpShowcase")} />
+      </section>
+
+      <section className="lp-section" id="plans">
+        <h2>{t("lpPricingTitle")}</h2>
+        <p className="lp-sub">{t("lpPricingText")}</p>
+        <div className="plan-grid">
+          {(plans ?? []).map((p) => (
+            <div key={p.id} className={`plan-card${p.id === "plus" ? " featured" : ""}`}>
+              <div className="plan-name">{p.name}</div>
+              <div className="faint plan-tag">{p.tagline}</div>
+              <div className="plan-price">
+                {price(p)}
+                {p.id !== "free" && <span className="faint">/{lang === "az" ? "ay" : "mo"}</span>}
+              </div>
+              <ul>
+                {p.features.map((f) => (
+                  <li key={f}>
+                    <IconCheck size={14} /> {f}
+                  </li>
+                ))}
+              </ul>
+              <button className={`btn ${p.id === "plus" ? "btn-primary" : "btn-secondary"}`} onClick={() => onAuth("signup")}>
+                {t("lpStart")}
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="lp-section lp-faq">
+        <h2>{t("lpFaqTitle")}</h2>
+        {faq.map(([qq, a]) => (
+          <details key={qq}>
+            <summary>{qq}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </section>
+
+      <section className="lp-section lp-final">
+        <h2>{t("lpCtaTitle")}</h2>
+        <p className="lp-sub">{t("lpCtaText")}</p>
+        <button className="btn btn-primary lg" onClick={() => onAuth("signup")}>
+          {t("lpStart")}
+        </button>
+      </section>
+
+      <section className="lp-section" id="contact">
+        <ContactForm />
+      </section>
+
+      <footer className="lp-foot">
+        <div className="lp-links">
+          <a href={`/terms${q}`}>{lang === "az" ? "İstifadə şərtləri" : "Terms"}</a>
+          <a href={`/privacy${q}`}>{lang === "az" ? "Məxfilik" : "Privacy"}</a>
+          <a href={`/refund-policy${q}`}>{lang === "az" ? "Geri qaytarma" : "Refunds"}</a>
+          <a href={`/acceptable-use${q}`}>{lang === "az" ? "İstifadə qaydaları" : "Acceptable use"}</a>
+          <a href={`/ai-notice${q}`}>{lang === "az" ? "AI bildirişi" : "AI notice"}</a>
+          <a href="/" onClick={(e) => { e.preventDefault(); document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" }); }}>{t("lpContact")}</a>
+        </div>
+        <div className="faint">
+          © {new Date().getFullYear()} Flex. {t("lpRights")}
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/** Support form — used on the landing page and in Settings → Support. */
+export function ContactForm({ defaultEmail = "", compact = false }: { defaultEmail?: string; compact?: boolean }) {
+  const { t, toast } = useApp();
+  const [email, setEmail] = useState(defaultEmail);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [hp, setHp] = useState(""); // honeypot: bots fill every field
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api("/support", { method: "POST", body: { email, message, website: hp, page: location.pathname + location.hash } });
+      setSent(true);
+      setMessage("");
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className={`contact${compact ? " compact" : ""}`} onSubmit={submit}>
+      {!compact && <h2>{t("supportTitle")}</h2>}
+      <p className={compact ? "faint" : "lp-sub"}>{t("supportText")}</p>
+      {sent ? (
+        <div className="cost-alert soft">{t("supportSent")}</div>
+      ) : (
+        <>
+          <input className="input" type="email" required placeholder={t("supportEmail")} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <textarea className="input" required minLength={5} maxLength={4000} rows={5} placeholder={t("supportMessage")} value={message} onChange={(e) => setMessage(e.target.value)} />
+          <input className="hp" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} aria-hidden="true" />
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? <span className="spinner xs" /> : t("supportSend")}
+          </button>
+        </>
+      )}
+    </form>
+  );
+}

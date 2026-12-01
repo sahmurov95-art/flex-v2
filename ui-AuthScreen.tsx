@@ -5,14 +5,22 @@ import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconGoogle } from "./ui-Icons";
+import { IconArrowLeft, IconGoogle } from "./ui-Icons";
 import { LegalModal } from "./ui-Legal";
 import type { LegalId } from "./lib-legal";
 
-export function AuthScreen({ initialError }: { initialError?: string }) {
+export function AuthScreen({
+  initialError,
+  initialMode = "login",
+  onBack,
+}: {
+  initialError?: string;
+  initialMode?: "login" | "signup";
+  onBack?: () => void;
+}) {
   const { t, config, setUser, lang, setLang } = useApp();
   const [legal, setLegal] = useState<LegalId | null>(null);
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,6 +47,11 @@ export function AuthScreen({ initialError }: { initialError?: string }) {
   return (
     <div className="auth">
       <div className="auth-card">
+        {onBack && (
+          <button className="icon-btn auth-back" onClick={onBack} aria-label="Back">
+            <IconArrowLeft size={18} />
+          </button>
+        )}
         <FlexMark size={56} glow />
         <h1>{t("welcome")}</h1>
         <p className="sub">{t("welcomeSub")}</p>

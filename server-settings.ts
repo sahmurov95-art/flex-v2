@@ -20,7 +20,7 @@ export interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  pricing: { starterFreeCredits: 25, imageCreditCost: 2, videoCreditCost: 8, runwayVideoCreditCost: 20 },
+  pricing: { starterFreeCredits: 25, imageCreditCost: 2, videoCreditCost: 100, runwayVideoCreditCost: 40 },
   engines: {
     imagePrimary: true,
     imageStudio: true,
@@ -42,6 +42,12 @@ export async function loadSettings(): Promise<void> {
     "select value from settings where key = 'app'"
   );
   cache = merge(DEFAULTS, row?.value ?? {});
+  // One-time migration: the old launch defaults (8 / 20 credits per video) were far below what a video
+  // costs us (Veo ≈ $0.40/s). Lift them to the new per-5-second defaults unless the admin chose others.
+  let migrated = false;
+  if (cache.pricing.videoCreditCost === 8) (cache.pricing.videoCreditCost = DEFAULTS.pricing.videoCreditCost), (migrated = true);
+  if (cache.pricing.runwayVideoCreditCost === 20) (cache.pricing.runwayVideoCreditCost = DEFAULTS.pricing.runwayVideoCreditCost), (migrated = true);
+  if (migrated && row) await saveSettings({});
 }
 
 export async function saveSettings(patch: Partial<AppSettings>): Promise<AppSettings> {

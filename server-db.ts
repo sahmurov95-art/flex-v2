@@ -106,6 +106,18 @@ create table if not exists showcase (
   created_at  timestamptz not null default now()
 );
 
+-- Support / contact messages (landing page + Settings → Support)
+create table if not exists support_messages (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid,
+  email       text not null,
+  message     text not null,
+  page        text not null default '',
+  status      text not null default 'new',
+  created_at  timestamptz not null default now()
+);
+create index if not exists support_messages_created_idx on support_messages (created_at desc);
+
 -- Subscriptions
 alter table users add column if not exists plan text not null default 'free';
 alter table users add column if not exists plan_until timestamptz;

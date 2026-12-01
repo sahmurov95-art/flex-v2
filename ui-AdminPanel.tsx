@@ -208,8 +208,8 @@ export function AdminPanel({ embedded = false }: { embedded?: boolean }) {
               [
                 ["starterFreeCredits", "Yeni istifadəçiyə"],
                 ["imageCreditCost", "1 şəkil"],
-                ["videoCreditCost", "1 video"],
-                ["runwayVideoCreditCost", "1 Runway video"],
+                ["videoCreditCost", "1 video (5 san)"],
+                ["runwayVideoCreditCost", "1 Runway video (5 san)"],
               ] as const
             ).map(([k, label]) => (
               <label key={k} className="field" style={{ marginTop: 0, width: 150 }}>

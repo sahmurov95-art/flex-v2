@@ -15,7 +15,7 @@ export const LEGAL = {
 };
 
 export type LegalLang = "az" | "en";
-export type LegalId = "terms" | "privacy" | "acceptable-use" | "ai-notice";
+export type LegalId = "terms" | "privacy" | "refund-policy" | "acceptable-use" | "ai-notice";
 
 export interface LegalDoc {
   id: LegalId;
@@ -61,13 +61,19 @@ ${P} mətn yazışması, kod yazma, şəkil və video yaratma, səsli söhbət k
 ## 5. Süni intellekt nəticələrinin dəqiqliyi
 ${P} səhv, natamam və ya köhnəlmiş məlumat verə bilər. Nəticələr tibbi, hüquqi, maliyyə və ya digər peşəkar məsləhət deyil. Vacib qərarlardan əvvəl məlumatı yoxlayın. Ətraflı: [Süni intellekt bildirişi](/ai-notice).
 
-## 6. Kreditlər və ödənişlər
-- Şəkil və video yaratmaq **kredit** tələb edir. Mətn söhbəti hazırda pulsuzdur.
-- Yeni hesablara başlanğıc kreditlər verilə bilər. Hər əməliyyatın qiyməti **Ayarlar → Kreditlər** bölməsində göstərilir.
+## 6. Kreditlər, abunəliklər və ödənişlər
+- Şəkil və video yaratmaq **kredit** tələb edir. Mətn söhbətinin gündəlik limiti planınızdan asılıdır.
+- Yeni hesablara başlanğıc kreditlər verilə bilər. Hər əməliyyatın qiyməti **Ayarlar → Kreditlər və planlar** bölməsində göstərilir.
 - Kreditlərin nağd pul dəyəri yoxdur. Onlar pula çevrilmir və başqa hesaba ötürülmür.
 - Yaratma texniki səbəbdən alınmasa, xərclənən kredit **avtomatik geri qaytarılır**.
-- Qiymətləri və kredit siyasətini dəyişə bilərik. Dəyişiklik əvvəlcədən sərf olunmuş kreditlərə şamil edilmir.
-- Pullu kredit satışı başlayanda ödəniş, geri qaytarma və vergi şərtləri ayrıca dərc olunacaq və həmin vaxtdan bu şərtlərin hissəsi sayılacaq.
+- **Pullu planlar (Plus, Pro).** Aylıq və ya illik abunəlikdir. Hər dövrün əvvəlində plan kreditləri hesabınıza yazılır; istifadə olunmayan plan kreditləri növbəti dövrə keçmir.
+- **Avtomatik yenilənmə.** Abunəlik ləğv edilənə qədər hər dövrün sonunda eyni qiymətə avtomatik yenilənir və seçdiyiniz ödəniş üsulundan haqq tutulur.
+- **Ləğv etmə.** Abunəliyi istənilən vaxt **Ayarlar → Kreditlər və planlar → Abunəliyi idarə et** bölməsindən ləğv edə bilərsiniz. Ləğvdən sonra plan ödənilmiş dövrün sonunadək işləyir, sonra pulsuz plana keçir.
+- **Kredit paketləri** birdəfəlik alışdır və müddəti bitmir (hesab silinməyənə qədər).
+- **Ödəniş tərəfdaşı.** Onlayn sifarişlər **Paddle.com** tərəfindən emal olunur. Paddle sifarişlərimiz üzrə satıcı (Merchant of Record) kimi çıxış edir, ödənişi qəbul edir, vergini (ƏDV/satış vergisi) hesablayır və qəbz göndərir. Kart məlumatlarınız bizə gəlmir.
+- Qiymətlər yerli valyutada təxmini göstərilə bilər; yekun məbləğ və vergi ödəniş səhifəsində göstərilir.
+- Qiymət dəyişikliyi barədə ən azı 14 gün əvvəl xəbər veririk. Yeni qiymət növbəti yenilənmədən qüvvəyə minir.
+- Geri qaytarma qaydaları [Geri qaytarma siyasətində](/refund-policy) göstərilib.
 
 ## 7. Qadağan olunan istifadə
 ${P}-dən qanunsuz, zərərli və ya başqalarının hüquqlarını pozan məqsədlər üçün istifadə etmək olmaz. Tam siyahı: [Qəbuledilən istifadə qaydaları](/acceptable-use). Həmçinin aşağıdakılar qadağandır:
@@ -139,13 +145,19 @@ ${P} offers chat, coding help, image and video generation and voice conversation
 ## 5. Accuracy of AI output
 ${P} can be wrong, incomplete or out of date. Output is not medical, legal, financial or other professional advice. Check important information before you rely on it. See the [AI notice](/ai-notice).
 
-## 6. Credits and payments
-- Generating images and video uses **credits**. Text chat is currently free.
-- New accounts may receive starter credits. Each action's price is shown in **Settings → Credits**.
+## 6. Credits, subscriptions and payments
+- Generating images and video uses **credits**. Daily text chat limits depend on your plan.
+- New accounts may receive starter credits. Each action's price is shown in **Settings → Credits & plans**.
 - Credits have no cash value. They cannot be exchanged for money or transferred to another account.
 - If a generation fails for technical reasons, its credits are **refunded automatically**.
-- We may change prices and the credit policy. A change does not affect credits you have already spent.
-- When we start selling paid credits, we will publish separate payment, refund and tax terms. From then on, they form part of these terms.
+- **Paid plans (Plus, Pro)** are monthly or yearly subscriptions. Plan credits are added at the start of each billing period; unused plan credits do not roll over.
+- **Auto-renewal.** Subscriptions renew automatically at the end of each period at the same price, and your chosen payment method is charged, until you cancel.
+- **Cancellation.** You can cancel at any time in **Settings → Credits & plans → Manage subscription**. After cancelling, the plan stays active until the end of the paid period and then moves to the free plan.
+- **Credit packs** are one-time purchases and do not expire while your account exists.
+- **Payment partner.** Our order process is conducted by our online reseller **Paddle.com**. Paddle.com is the Merchant of Record for all our orders. Paddle provides all customer service inquiries and handles returns. Your card details never reach us.
+- Prices may be shown as an estimate in your local currency; the final amount and tax are shown at checkout.
+- We give at least 14 days' notice of price changes. A new price applies from your next renewal.
+- Refunds are covered by our [Refund Policy](/refund-policy).
 
 ## 7. Prohibited use
 Do not use ${P} for unlawful or harmful purposes, or in ways that violate others' rights. The full list is in the [Acceptable Use Policy](/acceptable-use). You also must not:
@@ -250,6 +262,7 @@ Hesab yaradanda bu siyasətə əsasən məlumatlarınızın emalına razılıq v
 Məlumatlarınızı **satmırıq**. Yalnız xidmətin işləməsi üçün aşağıdakı provayderlərə ötürürük:
 - **Google LLC.** Gemini API (mətn, şəkil, video, səs cavabları), Google ilə giriş və şriftlər (Google Fonts).
 - **Railway Corp.** Server və verilənlər bazası (hosting).
+- **Paddle.com Market Ltd.** Ödənişlər (satıcı/Merchant of Record): ad, e-poçt, ölkə, ödəniş məlumatları. Kart məlumatları birbaşa Paddle-a daxil edilir və bizdə saxlanmır.
 - **fal.ai** və **Runway AI, Inc.** Bu video mühərriklərindən birini seçəndə sorğunuz onlara göndərilir.
 - **Dövlət orqanları.** Yalnız qanunla nəzərdə tutulmuş hallarda və qaydada.
 
@@ -340,6 +353,7 @@ By creating an account you consent to processing as described here. You can with
 We **do not sell** your data. We pass it only to providers that run the service:
 - **Google LLC.** The Gemini API (text, image, video and voice), Google sign-in, and fonts (Google Fonts).
 - **Railway Corp.** Servers and database (hosting).
+- **Paddle.com Market Ltd.** Payments (Merchant of Record): name, email, country and payment details. Card details are entered directly with Paddle and are never stored by us.
 - **fal.ai** and **Runway AI, Inc.** They receive your request when you choose one of their video engines.
 - **Authorities.** Only where and as the law requires.
 
@@ -524,5 +538,74 @@ If you are thinking about harming yourself or someone else, call **112** now or 
   },
 };
 
-export const LEGAL_DOCS: LegalDoc[] = [terms, privacy, acceptableUse, aiNotice];
+const refund: LegalDoc = {
+  id: "refund-policy",
+  title: { az: "Geri qaytarma siyasəti", en: "Refund Policy" },
+  summary: {
+    az: "Abunəlik və kredit paketləri üçün pulun geri qaytarılması",
+    en: "Refunds for subscriptions and credit packs",
+  },
+  body: {
+    az: `Bu siyasət ${P}-də edilən ödənişlərə aiddir. Ödənişlər **Paddle.com** tərəfindən emal olunur. Paddle sifarişlərimiz üzrə satıcıdır (Merchant of Record) və geri qaytarmanı da o həyata keçirir.
+
+## 1. 14 günlük zəmanət
+- İlk dəfə pullu plan və ya kredit paketi alırsınızsa, ödənişdən sonrakı **14 gün ərzində** səbəb göstərmədən pulunuzu geri tələb edə bilərsiniz.
+- Bu, hər hesab üçün bir dəfə tətbiq olunur.
+
+## 2. Abunəliklər
+- Abunəliyi istənilən vaxt ləğv edə bilərsiniz. Ləğvdən sonra yeni haqq tutulmur və plan ödənilmiş dövrün sonunadək işləyir.
+- Avtomatik yenilənmə haqqı yenilənmədən sonrakı **14 gün ərzində** və həmin dövrdə plan kreditlərinin çoxu istifadə olunmayıbsa geri qaytarıla bilər.
+- İllik planda 14 gündən sonra istifadə olunmamış tam aylar üçün qismən geri qaytarma tələb edə bilərsiniz.
+
+## 3. Kredit paketləri
+- İstifadə olunmamış kredit paketi alışdan sonrakı 14 gün ərzində tam geri qaytarılır.
+- Qismən istifadə olunmuş paket üçün qalan kreditlərə uyğun hissə qaytarıla bilər.
+
+## 4. Texniki nasazlıq
+- Yaratma alınmasa, xərclənən kredit avtomatik geri yazılır — ayrıca müraciət lazım deyil.
+- Səhvən iki dəfə ödəniş tutulubsa, artıq ödəniş həmişə qaytarılır.
+
+## 5. Geri qaytarılmayan hallar
+- [Qəbuledilən istifadə qaydalarının](/acceptable-use) pozulmasına görə bağlanmış hesablar.
+- Sui-istifadə: təkrar-təkrar alıb geri qaytarma, saxta ödəniş və s.
+- İstehlakçı hüquqları haqqında yerli qanun daha çox hüquq verirsə, qanun üstünlük təşkil edir.
+
+## 6. Necə müraciət etmək olar
+- Paddle-ın göndərdiyi qəbzdəki keçid vasitəsilə birbaşa **paddle.net** saytından, və ya
+- ${E} ünvanına hesabınızın e-poçtu və sifariş nömrəsi ilə yazın.
+
+Geri qaytarma ödəniş etdiyiniz üsula edilir. Bankınızdan asılı olaraq 5–10 iş günü çəkə bilər.`,
+    en: `This policy covers payments made on ${P}. Payments are processed by **Paddle.com**, which is the Merchant of Record for our orders and issues refunds.
+
+## 1. 14-day guarantee
+- If you buy a paid plan or a credit pack for the first time, you can request a full refund **within 14 days** of payment, no questions asked.
+- This applies once per account.
+
+## 2. Subscriptions
+- You can cancel at any time. After cancelling, you won't be charged again and the plan stays active until the end of the paid period.
+- A renewal charge can be refunded **within 14 days** of the renewal if most of that period's plan credits have not been used.
+- For yearly plans, after 14 days you may request a pro-rata refund for unused full months.
+
+## 3. Credit packs
+- An unused credit pack is fully refundable within 14 days of purchase.
+- For a partly used pack, a refund proportional to the remaining credits may be issued.
+
+## 4. Technical problems
+- If a generation fails, its credits are refunded automatically — no request needed.
+- If you were charged twice by mistake, the duplicate charge is always refunded.
+
+## 5. When refunds are not given
+- Accounts closed for breaking the [Acceptable Use Policy](/acceptable-use).
+- Abuse, such as repeated buy-and-refund cycles or fraudulent payments.
+- If local consumer law gives you more rights, the law takes precedence.
+
+## 6. How to request a refund
+- Through **paddle.net** using the link in the receipt Paddle emailed you, or
+- by emailing ${E} with your account email and order number.
+
+Refunds go back to the original payment method and may take 5–10 business days depending on your bank.`,
+  },
+};
+
+export const LEGAL_DOCS: LegalDoc[] = [terms, privacy, refund, acceptableUse, aiNotice];
 export const getLegalDoc = (id: string) => LEGAL_DOCS.find((d) => d.id === id);

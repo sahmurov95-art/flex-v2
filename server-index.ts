@@ -18,6 +18,7 @@ import { recordError } from "./server-system.ts";
 import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter } from "./server-billing.ts";
 import { showcaseRouter } from "./server-showcase.ts";
+import { supportRouter } from "./server-support.ts";
 import { i18nRouter } from "./server-i18n.ts";
 import { Marked } from "marked";
 import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
@@ -81,6 +82,7 @@ async function main() {
   app.use("/api/connectors", connectorsRouter());
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());
+  app.use("/api/support", supportRouter());
   app.use("/api/i18n", i18nRouter());
   app.use("/api", mediaRouter());
   app.use("/api", chatRouter());
@@ -103,10 +105,23 @@ async function main() {
     res.type("application/javascript").sendFile(path.join(root, "flex-voice.js"));
   });
 
+  // SEO: robots.txt + sitemap.xml (public pages only; the app itself lives behind login).
+  const baseUrl = (req: express.Request) => config.appUrl || `${req.protocol}://${req.get("host")}`;
+  app.get("/robots.txt", (req, res) => {
+    res.type("text/plain").send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /v1/\nDisallow: /pay\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
+  });
+  app.get("/sitemap.xml", (req, res) => {
+    const b = baseUrl(req);
+    const urls = ["/", ...LEGAL_DOCS.map((d) => `/${d.id}`)];
+    res.type("application/xml").send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${b}${u}</loc></url>`).join("")}</urlset>`
+    );
+  });
+
   // Public legal pages (no login) — link these in the Google OAuth consent screen / app stores.
   const md = new Marked({ gfm: true });
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  app.get(["/terms", "/privacy", "/acceptable-use", "/ai-notice"], (req, res) => {
+  app.get(["/terms", "/privacy", "/refund-policy", "/acceptable-use", "/ai-notice"], (req, res) => {
     const doc = getLegalDoc(req.path.slice(1))!;
     const lang = req.query.lang === "en" ? "en" : "az";
     const nav = LEGAL_DOCS.map((d) => `<a href="/${d.id}${lang === "en" ? "?lang=en" : ""}"${d.id === doc.id ? ' class="on"' : ""}>${esc(d.title[lang])}</a>`).join("");

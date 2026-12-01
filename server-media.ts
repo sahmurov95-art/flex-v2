@@ -322,7 +322,8 @@ export function mediaRouter(): Router {
       };
 
       const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
-      const cost = engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost;
+      // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second).
+      const cost = (engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost) * (opts.duration === "10s" ? 2 : 1);
       const credits = await chargeCredits(user.id, cost, "video");
       await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "video", engine } });
 

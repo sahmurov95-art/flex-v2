@@ -115,12 +115,12 @@ export function ShowcaseGallery({ kind, onUse }: { kind: "image" | "video"; onUs
 }
 
 /** Compact strip for the plans page. */
-export function ShowcaseStrip() {
+export function ShowcaseStrip({ title }: { title?: string } = {}) {
   const items = useShowcase();
   if (!items?.length) return null;
   return (
     <div className="sc-wrap" style={{ marginTop: 26 }}>
-      <div className="settings-label">Flex ilə yaradılıb</div>
+      <div className="settings-label">{title || "Flex ilə yaradılıb"}</div>
       <div className="sc-row">
         {items.slice(0, 8).map((it) => (
           <Card key={it.id} item={it} />
