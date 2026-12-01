@@ -654,6 +654,27 @@ a.file-chip:hover { background: var(--bg-hover); }
 .tool-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; color: var(--text-2); }
 .spinner.xs { width: 11px; height: 11px; border-width: 1.5px; }
 
+.proposal { margin: 14px 0 4px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elev, var(--bg)); overflow: hidden; }
+.proposal-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.proposal-icon { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--text); color: var(--bg); }
+.proposal-title { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; }
+.proposal-title strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proposal-title .faint { font-size: 12.5px; }
+.pill.muted { background: var(--bg-hover); color: var(--text-3, var(--text-2)); }
+.pill:not(.ok):not(.muted) { background: rgba(214, 140, 30, 0.15); color: #c07a12; }
+.add { color: #2f9e6a; } .del { color: #d4483f; }
+.proposal-files { list-style: none; margin: 0; padding: 8px 14px; display: grid; gap: 4px; font-family: var(--font-mono); font-size: 12.5px; }
+.proposal-files li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.proposal-files .fpath { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.fstat { flex: none; width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--bg-hover); }
+.fstat.added { color: #2f9e6a; } .fstat.removed { color: #d4483f; } .fstat.modified { color: #c07a12; }
+.proposal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.proposal-actions:empty { display: none; }
+.proposal-link { font-family: var(--font-sans, inherit); font-size: 13px; color: var(--text); margin-top: 4px; display: inline-block; }
+.proposal-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.proposal-note { padding: 0 14px 12px; font-size: 12.5px; }
+.proposal.closed, .proposal.reverted { opacity: 0.7; }
+
 /* ---------- Legal ---------- */
 .legal-list { padding: 0; overflow: hidden; }
 .legal-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text); cursor: pointer; font: inherit; }

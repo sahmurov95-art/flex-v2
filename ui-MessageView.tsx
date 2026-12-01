@@ -6,6 +6,8 @@ import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
 import { FileChip } from "./ui-Composer";
+import { ProposalCard } from "./ui-Proposal";
+import type { Proposal } from "./ui-Proposal";
 
 async function copyText(text: string) {
   try {
@@ -202,6 +204,10 @@ export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback 
           </div>
         )}
 
+        {Array.isArray(m.meta?.proposals) &&
+          (m.meta.proposals as Proposal[]).map((p) => (
+            <ProposalCard key={`${p.repo}#${p.number}`} p={p} messageId={m.id.startsWith("local-") ? null : m.id} />
+          ))}
         {!!m.meta?.sources?.length && (
           <div className="sources">
             {m.meta.sources.map((s) => (

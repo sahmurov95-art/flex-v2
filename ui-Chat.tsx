@@ -163,6 +163,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
                 return copy;
               });
           }
+          else if (ev.type === "proposal")
+            patchLast((m) => ({ ...m, meta: { ...m.meta, proposals: [...((m.meta.proposals as unknown[]) ?? []), ev.proposal] } }));
           else if (ev.type === "tool")
             patchLast((m) => ({ ...m, meta: { ...m.meta, tools: [...((m.meta.tools as string[]) ?? []), ev.label] } }));
           else if (ev.type === "delta") patchLast((m) => ({ ...m, content: m.content + ev.text }));

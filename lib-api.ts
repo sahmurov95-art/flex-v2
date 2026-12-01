@@ -127,6 +127,7 @@ export type ChatEvent =
   | { type: "meta"; conversationId: string; title: string; created: boolean; userMessageId?: string | null }
   | { type: "delta"; text: string }
   | { type: "tool"; label: string }
+  | { type: "proposal"; proposal: Record<string, unknown> }
   | { type: "done"; messageId?: string; sources?: { url: string; title: string }[] }
   | { type: "error"; error: string; code?: string };
 

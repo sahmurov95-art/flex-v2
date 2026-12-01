@@ -10,6 +10,7 @@ import { one, q } from "./server-db.ts";
 import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } from "./server-store.ts";
 import type { MessageRow } from "./server-store.ts";
 import { connectorTools } from "./server-connectors.ts";
+import type { Proposal } from "./server-connectors.ts";
 import { recordError } from "./server-system.ts";
 
 function systemPrompt(opts: {
@@ -245,6 +246,7 @@ export function chatRouter(): Router {
       let full = "";
       const sources = new Map<string, string>();
       const toolsUsed: string[] = [];
+      const proposals: Proposal[] = [];
       // Connected accounts (GitHub …) become function-calling tools. Google Search mode can't be mixed with them.
       const toolkit = research ? null : await connectorTools(user.id).catch(() => null);
       const convo: Array<{ role: string; parts: any[] }> = contents.map((c) => ({ ...c, parts: [...c.parts] }));
@@ -319,20 +321,25 @@ export function chatRouter(): Router {
             toolsUsed.push(label);
             send({ type: "tool", label });
             const out = await toolkit.run(c.name, c.args);
-            responses.push({ functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: out as Record<string, unknown> } });
+            if (out.proposal) {
+              proposals.push(out.proposal);
+              send({ type: "proposal", proposal: out.proposal });
+            }
+            responses.push({ functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: out.response } });
           }
           convo.push({ role: "user", parts: responses });
         }
 
         const sourceList = [...sources].slice(0, 8).map(([url, title]) => ({ url, title }));
-        if (full.trim()) {
+        if (full.trim() || proposals.length) {
           const saved = await addMessage(conv.id, {
             role: "assistant",
-            content: full,
+            content: full.trim() ? full : "Dəyişiklik hazırdır.",
             meta: {
               model: modelKey,
               ...(sourceList.length ? { sources: sourceList } : {}),
               ...(toolsUsed.length ? { tools: [...new Set(toolsUsed)] } : {}),
+              ...(proposals.length ? { proposals } : {}),
             },
           });
           send({ type: "done", messageId: saved.id, sources: sourceList });
@@ -343,7 +350,8 @@ export function chatRouter(): Router {
       } catch (err) {
         if (abort.signal.aborted) {
           // User pressed stop: keep what was generated so far.
-          if (full.trim()) await addMessage(conv.id, { role: "assistant", content: full, meta: { model: modelKey, stopped: true } });
+          if (full.trim() || proposals.length)
+            await addMessage(conv.id, { role: "assistant", content: full || "…", meta: { model: modelKey, stopped: true, ...(proposals.length ? { proposals } : {}) } });
         } else {
           recordError("chat", err);
           const e = toUserError(err);
