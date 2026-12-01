@@ -15,8 +15,18 @@ async function copyText(text: string) {
   }
 }
 
-/** Handles the copy buttons injected into rendered code blocks. */
+/** Opens model-written HTML/SVG in an isolated sandbox (no access to Flex, cookies or storage). */
+function openPreview(code: string) {
+  window.dispatchEvent(new CustomEvent("flex:preview", { detail: code }));
+}
+
+/** Handles the copy / preview buttons injected into rendered code blocks. */
 function onMarkdownClick(e: MouseEvent<HTMLDivElement>) {
+  const pv = (e.target as HTMLElement).closest("[data-preview]") as HTMLElement | null;
+  if (pv) {
+    openPreview(pv.closest(".code-block")?.querySelector("code")?.textContent ?? "");
+    return;
+  }
   const btn = (e.target as HTMLElement).closest("[data-copy]") as HTMLElement | null;
   if (!btn) return;
   const code = btn.closest(".code-block")?.querySelector("code")?.textContent ?? "";

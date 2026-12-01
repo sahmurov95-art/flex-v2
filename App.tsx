@@ -11,6 +11,7 @@ import { isSettingsSection, Settings } from "./ui-Settings";
 import type { SettingsSection } from "./ui-Settings";
 import { Sidebar } from "./ui-Sidebar";
 import { VoiceOverlay } from "./ui-VoiceOverlay";
+import { PreviewOverlay } from "./ui-Preview";
 
 type Route = { name: "chat"; id: string | null } | { name: "settings"; section: SettingsSection | null };
 
@@ -159,6 +160,7 @@ export function App() {
       </main>
 
       {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
+      <PreviewOverlay />
     </div>
   );
 }

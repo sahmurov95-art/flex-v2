@@ -53,6 +53,25 @@ The following requests are rejected with `400 {"error":"bad_request"}`:
 
 **Latency:** the server aborts the model call at 7.5 s (`V1_DEADLINE_MS`), so the caller always gets a response before its 10 s timeout. The endpoint uses the fast model with minimal reasoning.
 
+## Knowledge sync — `PUT /v1/knowledge`
+
+Lets the partner site keep its assistant's knowledge base current (e.g. run it after every deploy, or nightly).
+Same Bearer key as `/v1/chat`. Only the knowledge text changes — the assistant's name, persona and
+"only talk about our site" rules stay controlled from the Flex admin panel.
+
+```http
+PUT /v1/knowledge
+Authorization: Bearer flex_sk_...
+Content-Type: application/json
+
+{ "knowledge": "viviinn.com — travel platform...\n\nFAQ:\nQ: How do I cancel a hotel booking?\nA: ..." }
+```
+
+- `knowledge`: plain text / markdown, max 60 000 characters. Replaces the previous text completely.
+- `200 {"ok": true, "chars": 18342}` · `400 bad_request` · `401 unauthorized` · `429 rate_limit`
+- New text is used by `/v1/chat` within ~60 seconds.
+- Put only public, customer-facing facts here (policies, FAQ, how-to, contacts). No customer data.
+
 ## Example
 
 Replace `FLEX_KEY` with your key:

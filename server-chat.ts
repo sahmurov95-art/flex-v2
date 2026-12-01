@@ -27,7 +27,7 @@ function systemPrompt(opts: {
   ];
   if (opts.code)
     lines.push(
-      "Coding mode: act as a senior engineer. Give complete, runnable, production-quality code in fenced blocks with language tags, then a short explanation."
+      "Coding mode: act as a senior engineer. Give complete, runnable, production-quality code in fenced blocks with language tags, then a short explanation. When the user asks for a web page, UI, animation or browser game, deliver ONE self-contained file in a single ```html block (inline CSS/JS, no external files except CDN links) so it can be previewed live in the app."
     );
   if (opts.think) lines.push("Reason carefully through edge cases before answering.");
   if (opts.research)

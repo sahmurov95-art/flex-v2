@@ -286,6 +286,43 @@ export function v1Router(): Router {
     res.status(200).json({ ok: true });
   });
 
+  // Partner keeps its assistant's knowledge base in sync (e.g. viviinn redeploy → fresh FAQ/prices text).
+  // Only `knowledge` can be changed with an API key; name, persona and topic rules stay admin-only.
+  r.put(
+    "/v1/knowledge",
+    async (req: Request, res: Response, next: NextFunction) => {
+      const header = req.headers.authorization || "";
+      const key = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+      let keyId: string | null = null;
+      try {
+        keyId = key ? await resolveKey(key) : null;
+      } catch {
+        return fail(res, "server_error");
+      }
+      if (!keyId) {
+        if (!ipLimit(`ip:${req.ip}`)) return fail(res, "rate_limit");
+        return fail(res, "unauthorized");
+      }
+      if (!keyLimit(`key:${keyId}`)) return fail(res, "rate_limit");
+      res.locals.keyId = keyId;
+      next();
+    },
+    express.json({ limit: "512kb" }),
+    async (req: Request, res: Response) => {
+      const keyId = res.locals.keyId as string;
+      const knowledge = (req.body as { knowledge?: unknown })?.knowledge;
+      if (typeof knowledge !== "string" || knowledge.length > 60_000) return fail(res, "bad_request");
+      try {
+        const current = await getProfile(keyId);
+        const saved = await saveProfile(keyId, { ...current, knowledge });
+        log({ key: keyId, route: "v1.knowledge", status: 200, chars: saved.knowledge.length });
+        res.status(200).json({ ok: true, chars: saved.knowledge.length });
+      } catch {
+        fail(res, "server_error");
+      }
+    }
+  );
+
   // Auth + per-IP brute-force limit run BEFORE the body parser so bad callers cost nothing.
   r.post(
     "/v1/chat",
