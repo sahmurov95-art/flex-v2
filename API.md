@@ -149,7 +149,7 @@ Content-Type: application/json
 - **500** `{"error":"server_error"}` — generation failed or took longer than ~4.8 s (env `V1_TTS_DEADLINE_MS`).
 - Long text is split into sentences and synthesized in parallel to stay within ~5 s.
 - Call it from your **server** (Supabase Edge Function), never from the browser — the key must stay secret.
-- Text and audio are not stored or logged. Voices: env `FLEX_TTS_VOICE_FEMALE` (default `Kore`), `FLEX_TTS_VOICE_MALE` (default `Charon`); model: `FLEX_MODEL_TTS`.
+- Text and audio are not stored or logged. Voices: env `FLEX_TTS_VOICE_FEMALE` (default `Zephyr`, same as Flex live voice), `FLEX_TTS_VOICE_MALE` (default `Charon`); model: `FLEX_MODEL_TTS`.
 
 ```ts
 // Supabase Edge Function: proxy TTS for the browser

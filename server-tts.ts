@@ -26,7 +26,7 @@ const TTS_MODELS = [
 let preferredModel = 0;
 
 const VOICES = {
-  female: process.env.FLEX_TTS_VOICE_FEMALE?.trim() || "Kore",
+  female: process.env.FLEX_TTS_VOICE_FEMALE?.trim() || "Zephyr",
   male: process.env.FLEX_TTS_VOICE_MALE?.trim() || "Charon",
 } as const;
 export type TtsVoice = keyof typeof VOICES;
