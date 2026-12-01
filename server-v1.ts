@@ -216,7 +216,11 @@ export async function saveProfile(keyId: string, input: Partial<AssistantProfile
 
 function profilePrompt(p: AssistantProfile): string {
   const parts: string[] = [];
-  if (p.name) parts.push(`Your name is ${p.name}.`);
+  if (p.name)
+    parts.push(
+      `Your name is ${p.name}. You are this business's own assistant. If asked who made you or what you are: you are ${p.name}, the assistant of this business, powered by Flex AI. ` +
+        `Never say you are Gemini, ChatGPT or a Google product, and never say Google made you. If asked which AI technology is underneath, say briefly that it runs on Flex AI, which uses advanced models including Google's Gemini.`
+    );
   if (p.instructions) parts.push(p.instructions);
   if (p.knowledge) {
     parts.push(

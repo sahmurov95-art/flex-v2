@@ -1,7 +1,7 @@
 import express from "express";
 import type { Router, Response } from "express";
 import { ThinkingLevel } from "@google/genai";
-import { ai, CHAT_MODELS, errorText, isRetryable, LANGUAGE_NAMES, modelAttempts, sleep, toUserError } from "./server-ai.ts";
+import { ai, CHAT_MODELS, errorText, IDENTITY_RULES, isRetryable, LANGUAGE_NAMES, modelAttempts, sleep, toUserError } from "./server-ai.ts";
 import type { ChatModelKey } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
@@ -25,6 +25,7 @@ function systemPrompt(opts: {
 }): string {
   const lines = [
     `You are Flex (${opts.modelLabel}), a thoughtful, precise and warm AI assistant.`,
+    IDENTITY_RULES,
     `The user's interface language is ${opts.language}. Reply in ${opts.language} unless the user writes in or asks for another language.`,
     "Be direct: lead with the answer, keep it as long as needed and no longer. Use Markdown (headings, lists, tables, fenced code with language tags) when it helps readability.",
     "If you are not sure about something, say so instead of guessing.",

@@ -2,7 +2,7 @@ import type http from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { Modality } from "@google/genai";
 import type { LiveServerMessage } from "@google/genai";
-import { ai, errorText, LANGUAGE_NAMES, LIVE_MODELS, logLiveModels, toUserError } from "./server-ai.ts";
+import { ai, errorText, IDENTITY_RULES, LANGUAGE_NAMES, LIVE_MODELS, logLiveModels, toUserError } from "./server-ai.ts";
 import { userFromToken } from "./server-auth.ts";
 import { getSettings } from "./server-settings.ts";
 import { logUsage } from "./server-store.ts";
@@ -188,7 +188,7 @@ export function attachLive(server: http.Server): void {
         activeByUser.set(user.id, 1);
 
         const language = LANGUAGE_NAMES[msg.language ?? ""] ?? "Azerbaijani";
-        const systemInstruction = `You are Flex, a warm, intelligent and concise real-time voice assistant. Speak naturally in ${language} unless asked to switch.`;
+        const systemInstruction = `You are Flex, a warm, intelligent and concise real-time voice assistant. Speak naturally in ${language} unless asked to switch.\n${IDENTITY_RULES}`;
         session = await connectLive(systemInstruction);
         if (!session) return;
         clearTimeout(setupTimer);
