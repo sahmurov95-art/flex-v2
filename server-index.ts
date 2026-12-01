@@ -14,6 +14,7 @@ import { adminRouter } from "./server-admin.ts";
 import { attachLive } from "./server-live.ts";
 import { HttpError } from "./server-http.ts";
 import { v1Router } from "./server-v1.ts";
+import { recordError } from "./server-system.ts";
 
 // Flat layout: every file lives in the project root.
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -62,6 +63,7 @@ async function main() {
       return;
     }
     console.error("[server]", err);
+    recordError("server", err);
     if (!res.headersSent) res.status(500).json({ error: "Server xətası. Yenidən cəhd edin." });
   });
 

@@ -6,6 +6,7 @@ import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { getSettings, saveSettings } from "./server-settings.ts";
 import { createApiKey, listApiKeys, revokeApiKey } from "./server-v1.ts";
+import { systemReport } from "./server-system.ts";
 
 export function adminRouter(): Router {
   const r = express.Router();
@@ -69,6 +70,15 @@ export function adminRouter(): Router {
         req.params.id,
       ]);
       res.json({ user });
+    })
+  );
+
+  // ---- Live system / architecture status ----
+  r.get(
+    "/system",
+    ah(async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await systemReport(req.query.force === "1"));
     })
   );
 

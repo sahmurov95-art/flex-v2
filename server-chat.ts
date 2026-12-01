@@ -9,6 +9,7 @@ import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE } from "./server-h
 import { one, q } from "./server-db.ts";
 import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } from "./server-store.ts";
 import type { MessageRow } from "./server-store.ts";
+import { recordError } from "./server-system.ts";
 
 function systemPrompt(opts: {
   modelLabel: string;
@@ -217,6 +218,7 @@ export function chatRouter(): Router {
           // User pressed stop: keep what was generated so far.
           if (full.trim()) await addMessage(conv.id, { role: "assistant", content: full, meta: { model: modelKey, stopped: true } });
         } else {
+          recordError("chat", err);
           const e = toUserError(err);
           send({ type: "error", error: e.message, code: e.code });
         }

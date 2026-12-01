@@ -10,6 +10,7 @@ import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE } from "./server-h
 import type { AttachmentPayload } from "./server-http.ts";
 import { getSettings } from "./server-settings.ts";
 import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia } from "./server-store.ts";
+import { recordError } from "./server-system.ts";
 
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 const VIDEO_ASPECTS = new Set(["16:9", "9:16"]);
@@ -219,6 +220,7 @@ export function mediaRouter(): Router {
         });
         res.json({ conversationId: conv.id, title: conv.title, message: msg, credits });
       } catch (err) {
+        recordError("şəkil", err);
         await refundCredits(user.id, cost, "image");
         const e = toUserError(err);
         throw new HttpError(e.status, err instanceof Error && !e.code ? err.message : e.message, e.code);
@@ -268,6 +270,7 @@ export function mediaRouter(): Router {
           Object.assign(job, { status: "done", mediaUrl, messageId: msg.id });
         })
         .catch(async (err) => {
+          recordError("video", err);
           await refundCredits(user.id, cost, "video").catch(() => {});
           job.status = "failed";
           job.error = toUserError(err).message;

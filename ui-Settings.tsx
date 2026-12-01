@@ -6,6 +6,7 @@ import type { TKey } from "./lib-i18n";
 import { useApp } from "./state";
 import type { Theme } from "./state";
 import { AdminPanel } from "./ui-AdminPanel";
+import { SystemStatus } from "./ui-System";
 import { FlexMark } from "./ui-Logo";
 import {
   IconArrowLeft,
@@ -21,6 +22,7 @@ import {
   IconSun,
   IconUser,
   IconZap,
+  IconServer,
 } from "./ui-Icons";
 
 export type SettingsSection =
@@ -31,7 +33,8 @@ export type SettingsSection =
   | "credits"
   | "privacy"
   | "about"
-  | "admin";
+  | "admin"
+  | "system";
 
 const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin?: boolean }[] = [
   { id: "profile", label: "stProfile", icon: IconUser },
@@ -42,6 +45,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "privacy", label: "stPrivacy", icon: IconShield },
   { id: "about", label: "stAbout", icon: IconInfo },
   { id: "admin", label: "stAdmin", icon: IconZap, admin: true },
+  { id: "system", label: "stSystem", icon: IconServer, admin: true },
 ];
 
 export const isSettingsSection = (s: string): s is SettingsSection => SECTIONS.some((x) => x.id === s);
@@ -99,7 +103,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
 
   return (
     <div className="settings scroll">
-      <div className={`settings-inner${active === "admin" ? " wide" : ""}`}>
+      <div className={`settings-inner${active === "admin" || active === "system" ? " wide" : ""}`}>
         {!mobile && <h1 className="settings-title">{t("settings")}</h1>}
         <div className="settings-grid">
           {!mobile && nav}
@@ -118,6 +122,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "privacy" && <PrivacySection onNavigate={onNavigate} />}
             {active === "about" && <AboutSection />}
             {active === "admin" && user?.isAdmin && <AdminPanel embedded />}
+            {active === "system" && user?.isAdmin && <SystemStatus />}
           </section>
         </div>
       </div>

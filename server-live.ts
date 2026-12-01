@@ -6,6 +6,7 @@ import { ai, errorText, LANGUAGE_NAMES, LIVE_MODELS, logLiveModels, toUserError 
 import { userFromToken } from "./server-auth.ts";
 import { getSettings } from "./server-settings.ts";
 import { logUsage } from "./server-store.ts";
+import { liveStatus, recordError } from "./server-system.ts";
 
 const MAX_SESSION_MS = 15 * 60_000;
 const activeByUser = new Map<string, number>();
@@ -121,6 +122,9 @@ export function attachLive(server: http.Server): void {
               },
             });
             session = s;
+            liveStatus.model = attempt.model + (attempt.apiVersion ? ` (${attempt.apiVersion})` : "");
+            liveStatus.at = new Date().toISOString();
+            liveStatus.lastError = null;
             console.log(`[live] qoşuldu: ${attempt.model}${attempt.apiVersion ? ` (${attempt.apiVersion})` : ""}`);
             break;
           } catch (err) {
@@ -134,6 +138,8 @@ export function attachLive(server: http.Server): void {
           logLiveModels();
           send({ type: "error", error: "Səsli rejim hazırda əlçatan deyil. Bir az sonra yenidən cəhd edin." });
           console.error("[live] heç bir model qoşulmadı:", errorText(lastErr));
+          liveStatus.lastError = errorText(lastErr);
+          recordError("səs", lastErr);
           return shutdown();
         }
         clearTimeout(setupTimer);
