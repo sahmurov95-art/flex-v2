@@ -355,6 +355,40 @@ async function paddleWebhook(req: Request, res: Response) {
   res.json({ ok: true });
 }
 
+/**
+ * Local prices for the visitor (Paddle converts by the buyer's location: €, £, ₺, ₼ …).
+ * Returns { [priceId]: "€9,49" } using Paddle's pricing preview for the visitor's IP; cached per IP for 30 min.
+ */
+const localCache = new Map<string, { at: number; prices: Record<string, string>; currency: string }>();
+export async function localPrices(ip: string, priceIds: string[]): Promise<{ prices: Record<string, string>; currency: string } | null> {
+  if (!paddleConfigured() || !priceIds.length || !ip) return null;
+  const key = `${ip}|${priceIds.join(",")}`;
+  const hit = localCache.get(key);
+  if (hit && Date.now() - hit.at < 30 * 60_000) return hit;
+  try {
+    const res = await fetch(`${paddleApi()}/pricing-preview`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env("PADDLE_API_KEY")}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ items: priceIds.map((price_id) => ({ price_id, quantity: 1 })), customer_ip_address: ip }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as any;
+    const prices: Record<string, string> = {};
+    for (const li of j?.data?.details?.line_items ?? []) {
+      const id = li?.price?.id;
+      const total = li?.formatted_totals?.total ?? li?.formatted_unit_totals?.total;
+      if (id && total) prices[id] = String(total);
+    }
+    const out = { at: Date.now(), prices, currency: String(j?.data?.currency_code ?? "") };
+    if (localCache.size > 5000) localCache.clear();
+    localCache.set(key, out);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 /** Paddle "default payment link" page: Paddle.js opens the checkout for ?_ptxn=… automatically. */
 function payPage(_req: Request, res: Response) {
   const token = env("PADDLE_CLIENT_TOKEN").replace(/[^a-z0-9_]/gi, "");
@@ -396,12 +430,25 @@ export function billingRouter(): Router {
   // Public: plan catalogue for the pricing page.
   r.get(
     "/plans",
-    ah(async (_req, res) => {
+    ah(async (req, res) => {
       const b = await getBilling();
+      const plans = b.plans.filter((p) => p.enabled);
+      const packs = b.packs.filter((p) => p.enabled);
+      const ids = [...plans.flatMap((p) => [p.priceIdMonth, p.priceIdYear]), ...packs.map((p) => p.priceId)].filter(Boolean);
+      const local = await localPrices(req.ip ?? "", ids);
+      const fmt = (id: string) => (id && local?.prices[id]) || null;
+      res.setHeader("Cache-Control", "private, no-store");
       res.json({
         providers: { card: paddleConfigured(), local: false },
-        plans: b.plans.filter((p) => p.enabled).map(({ priceIdMonth, priceIdYear, ...p }) => ({ ...p, purchasable: Boolean(priceIdMonth || priceIdYear), year: Boolean(priceIdYear) })),
-        packs: b.packs.filter((p) => p.enabled).map(({ priceId, ...p }) => ({ ...p, purchasable: Boolean(priceId) })),
+        currency: local?.currency || null,
+        plans: plans.map(({ priceIdMonth, priceIdYear, ...p }) => ({
+          ...p,
+          purchasable: Boolean(priceIdMonth || priceIdYear),
+          year: Boolean(priceIdYear),
+          localMonth: fmt(priceIdMonth),
+          localYear: fmt(priceIdYear),
+        })),
+        packs: packs.map(({ priceId, ...p }) => ({ ...p, purchasable: Boolean(priceId), local: fmt(priceId) })),
       });
     })
   );

@@ -19,6 +19,8 @@ export interface PublicPlan {
   features: string[];
   purchasable: boolean;
   year: boolean;
+  localMonth?: string | null;
+  localYear?: string | null;
 }
 export interface PublicPack {
   id: string;
@@ -26,6 +28,7 @@ export interface PublicPack {
   priceUsd: number;
   priceAzn: number;
   purchasable: boolean;
+  local?: string | null;
 }
 interface Catalogue {
   providers: { card: boolean; local: boolean };
@@ -33,11 +36,17 @@ interface Catalogue {
   packs: PublicPack[];
 }
 
-const money = (usd: number, azn: number) => (usd === 0 ? "0" : `$${usd % 1 ? usd.toFixed(2) : usd} · ${azn} ₼`);
+/**
+ * Price shown to the visitor: Paddle's local price for their country when available (€, £, ₺, ₼ …),
+ * otherwise USD — plus manat only for Azerbaijani-language users.
+ */
+const usdText = (usd: number) => `$${usd % 1 ? usd.toFixed(2) : usd}`;
+const money = (usd: number, azn: number, local: string | null | undefined, lang: string) =>
+  usd === 0 ? "0" : local || (lang === "az" ? `${usdText(usd)} · ${azn} ₼` : usdText(usd));
 
 /** Settings → Abunəlik: current plan, plan cards (monthly / yearly), credit packs, price per action. */
 export function PlansSection() {
-  const { t, user, config, toast, setUser } = useApp();
+  const { t, user, config, toast, setUser, lang } = useApp();
   const [cat, setCat] = useState<Catalogue | null>(null);
   const [yearly, setYearly] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -111,7 +120,7 @@ export function PlansSection() {
                   <div className="plan-name">{pl.name}</div>
                   <div className="faint plan-tag">{pl.tagline}</div>
                   <div className="plan-price">
-                    {pl.id === "free" ? "$0" : money(usd, azn)}
+                    {pl.id === "free" ? "$0" : money(usd, azn, yearly ? pl.localYear : pl.localMonth, lang)}
                     {pl.id !== "free" && <span className="faint">/{yearly ? "il" : "ay"}</span>}
                   </div>
                   <ul>
@@ -149,7 +158,7 @@ export function PlansSection() {
                     <span className="pack-credits">
                       <IconZap size={16} /> {pk.credits}
                     </span>
-                    <span className="faint">{cat.providers.card && pk.purchasable ? money(pk.priceUsd, pk.priceAzn) : "Tezliklə"}</span>
+                    <span className="faint">{cat.providers.card && pk.purchasable ? money(pk.priceUsd, pk.priceAzn, pk.local, lang) : "Tezliklə"}</span>
                   </button>
                 ))}
               </div>
@@ -158,7 +167,7 @@ export function PlansSection() {
 
           <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }}>
             Kartla ödəniş: Visa, Mastercard, Apple Pay, Google Pay. Abunəliyi istənilən vaxt ləğv edə bilərsiniz — ödənilmiş müddətin sonunadək
-            istifadə davam edir. Qiymətlərə vergi daxil ola bilər.
+            istifadə davam edir. Qiymətlər ölkənizin valyutasında göstərilir (yerli vergi daxil ola bilər); yekun məbləğ ödəniş səhifəsində görünür.
           </p>
         </>
       )}
