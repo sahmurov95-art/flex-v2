@@ -72,6 +72,57 @@ Content-Type: application/json
 - New text is used by `/v1/chat` within ~60 seconds.
 - Put only public, customer-facing facts here (policies, FAQ, how-to, contacts). No customer data.
 
+## Voice — Vi talks with Flex's voice
+
+A visitor's browser talks to the assistant in real time (mic → Flex → speaker). The API key never reaches the browser:
+
+1. **Your server** (Supabase Edge Function) asks for a one-time ticket:
+   ```http
+   POST /v1/voice/token
+   Authorization: Bearer flex_sk_...
+   Content-Type: application/json
+
+   { "language": "az" }
+   ```
+   → `200 { "token": "...", "expires_in": 120, "url": "wss://<flex-host>/api/live" }` (single use, 2 minutes).
+
+   Supabase Edge Function example (`vi-voice-token`):
+   ```ts
+   Deno.serve(async (req) => {
+     const cors = { "Access-Control-Allow-Origin": "https://viviinn.com", "Access-Control-Allow-Headers": "content-type" };
+     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+     const { language = "az" } = await req.json().catch(() => ({}));
+     const r = await fetch(`${Deno.env.get("FLEX_BASE_URL")}/v1/voice/token`, {
+       method: "POST",
+       headers: { Authorization: `Bearer ${Deno.env.get("FLEX_API_KEY")}`, "Content-Type": "application/json" },
+       body: JSON.stringify({ language }),
+     });
+     return new Response(await r.text(), { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
+   });
+   ```
+
+2. **The page** loads the client and starts the call on a button click (browsers require a click for the microphone):
+   ```html
+   <script src="https://<flex-host>/flex-voice.js"></script>
+   <script>
+     let call = null;
+     async function toggleVi() {
+       if (call) { call.stop(); call = null; return; }
+       const { token, url } = await supabase.functions.invoke("vi-voice-token", { body: { language: "az" } }).then(r => r.data);
+       call = FlexVoice.start({
+         token, url,
+         onState: (s) => console.log("Vi:", s),            // connecting | listening | speaking | error | closed
+         onTranscript: (who, text) => console.log(who, text), // live captions (user / assistant)
+         onError: (m) => alert(m),
+       });
+     }
+   </script>
+   ```
+
+- Vi uses the same assistant profile (name, rules, knowledge base) as `/v1/chat`, spoken briefly and naturally.
+- A call lasts up to 10 minutes; up to 20 parallel calls per key (env `V1_VOICE_MAX_PARALLEL`).
+- Audio and transcripts are not stored. Test it in Flex: Settings → Admin → API keys → Asistent → "Səslə sına".
+
 ## Example
 
 Replace `FLEX_KEY` with your key:

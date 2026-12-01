@@ -9,7 +9,7 @@
 import { config } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 
-export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice";
+export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice";
 
 export function recordAiUsage(e: {
   kind: UsageKind;
@@ -136,6 +136,7 @@ const LABELS: Record<UsageKind, string> = {
   video_fal: "Video (fal.ai)",
   video_runway: "Video (Runway)",
   voice: "Səsli söhbət (Gemini Live)",
+  api_voice: "viviinn səsli Vi (Gemini Live)",
 };
 
 const UNIT: Record<UsageKind, string> = {
@@ -147,6 +148,7 @@ const UNIT: Record<UsageKind, string> = {
   video_fal: "san",
   video_runway: "san",
   voice: "dəq",
+  api_voice: "dəq",
 };
 
 function costOf(kind: UsageKind, r: { input: number; output: number; units: number }, p: Prices): number {
@@ -165,6 +167,7 @@ function costOf(kind: UsageKind, r: { input: number; output: number; units: numb
     case "video_runway":
       return r.units * p.videoRunwayPerSec;
     case "voice":
+    case "api_voice":
       return r.units * p.voicePerMin;
   }
 }

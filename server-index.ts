@@ -89,6 +89,13 @@ async function main() {
     if (!res.headersSent) res.status(500).json({ error: "Server xətası. Yenidən cəhd edin." });
   });
 
+  // Embeddable voice client for partner sites (viviinn → Vi talks with Flex's voice).
+  app.get("/flex-voice.js", (_req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.type("application/javascript").sendFile(path.join(root, "flex-voice.js"));
+  });
+
   // Public legal pages (no login) — link these in the Google OAuth consent screen / app stores.
   const md = new Marked({ gfm: true });
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

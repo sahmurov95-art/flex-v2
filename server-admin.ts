@@ -5,6 +5,7 @@ import { isAdminEmail } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { getSettings, saveSettings } from "./server-settings.ts";
+import { makeVoiceToken } from "./server-v1.ts";
 import { createApiKey, generateAnswer, getProfile, listApiKeys, revokeApiKey, saveProfile } from "./server-v1.ts";
 import { systemReport } from "./server-system.ts";
 import { costReport, saveCostSettings } from "./server-costs.ts";
@@ -144,6 +145,16 @@ export function adminRouter(): Router {
   );
 
   // Ask the assistant exactly as the partner site would (same profile, rules and model).
+  // Voice test of a key's assistant from the admin panel (same path a partner site uses).
+  r.post(
+    "/api-keys/:id/voice-token",
+    ah(async (req, res) => {
+      if (!UUID_RE.test(req.params.id)) throw new HttpError(400, "Yanlış açar.");
+      const lang = String(req.body?.language ?? "az").toLowerCase();
+      res.json({ token: makeVoiceToken(req.params.id, /^[a-z-]{2,8}$/.test(lang) ? lang : "az") });
+    })
+  );
+
   r.post(
     "/api-keys/:id/test",
     ah(async (req, res) => {

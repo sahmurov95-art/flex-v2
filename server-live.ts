@@ -7,10 +7,14 @@ import { userFromToken } from "./server-auth.ts";
 import { getSettings } from "./server-settings.ts";
 import { logUsage } from "./server-store.ts";
 import { recordAiUsage } from "./server-costs.ts";
+import { readVoiceToken, voicePrompt } from "./server-v1.ts";
 import { liveStatus, recordError } from "./server-system.ts";
 
 const MAX_SESSION_MS = 15 * 60_000;
 const activeByUser = new Map<string, number>();
+const activeByKey = new Map<string, number>();
+const MAX_PER_KEY = Number(process.env.V1_VOICE_MAX_PARALLEL) || 20;
+const MAX_API_SESSION_MS = 10 * 60_000;
 
 /** Real-time voice bridge: browser <-> server <-> Gemini Live. Auth via first "setup" message. */
 export function attachLive(server: http.Server): void {
@@ -25,6 +29,8 @@ export function attachLive(server: http.Server): void {
   wss.on("connection", (client: WebSocket) => {
     let session: Awaited<ReturnType<ReturnType<typeof ai>["live"]["connect"]>> | null = null;
     let userId: string | null = null;
+    let apiKeyId: string | null = null; // partner-site call (e.g. Vi on viviinn.com)
+    let apiTimer: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
     let startedAt = 0;
 
@@ -34,13 +40,15 @@ export function attachLive(server: http.Server): void {
     const shutdown = () => {
       if (closed) return;
       closed = true;
-      if (startedAt) recordAiUsage({ kind: "voice", model: liveStatus.model ?? "", units: Math.max(0.1, (Date.now() - startedAt) / 60_000), userId });
+      clearTimeout(apiTimer);
+      if (startedAt) recordAiUsage({ kind: apiKeyId ? "api_voice" : "voice", model: liveStatus.model ?? "", units: Math.max(0.1, (Date.now() - startedAt) / 60_000), userId });
       try {
         session?.close();
       } catch {
         /* ignore */
       }
       if (userId) activeByUser.set(userId, Math.max(0, (activeByUser.get(userId) ?? 1) - 1));
+      if (apiKeyId) activeByKey.set(apiKeyId, Math.max(0, (activeByKey.get(apiKeyId) ?? 1) - 1));
       if (client.readyState === WebSocket.OPEN) client.close();
     };
 
@@ -55,33 +63,8 @@ export function attachLive(server: http.Server): void {
       shutdown();
     }, MAX_SESSION_MS);
 
-    client.on("message", async (raw) => {
-      let msg: { type?: string; token?: string; language?: string; data?: string };
-      try {
-        msg = JSON.parse(raw.toString());
-      } catch {
-        return;
-      }
-
-      if (msg.type === "setup" && !session && !userId) {
-        const user = msg.token ? await userFromToken(msg.token) : null;
-        if (!user) {
-          send({ type: "error", error: "Daxil olmaq tələb olunur." });
-          return shutdown();
-        }
-        if (!getSettings().engines.voice) {
-          send({ type: "error", error: "Səsli rejim hazırda söndürülüb." });
-          return shutdown();
-        }
-        if ((activeByUser.get(user.id) ?? 0) >= 1) {
-          send({ type: "error", error: "Artıq aktiv səsli söhbətiniz var." });
-          return shutdown();
-        }
-        userId = user.id;
-        activeByUser.set(user.id, 1);
-
-        const language = LANGUAGE_NAMES[msg.language ?? ""] ?? "Azerbaijani";
-        const systemInstruction = `You are Flex, a warm, intelligent and concise real-time voice assistant. Speak naturally in ${language} unless asked to switch.`;
+    /** Opens a Gemini Live session (tries every model × API version). Null = failed (client already told). */
+    const connectLive = async (systemInstruction: string): Promise<typeof session> => {
         // Try each model on the default API version, then v1alpha, until one connects.
         const attempts = LIVE_MODELS.flatMap((model) => [
           { model, apiVersion: undefined as string | undefined },
@@ -89,7 +72,7 @@ export function attachLive(server: http.Server): void {
         ]);
         let lastErr: unknown = null;
         for (const attempt of attempts) {
-          if (closed) return;
+          if (closed) return null;
           let live = true; // callbacks from a failed attempt must not affect the client
           try {
             const s = await ai(attempt.apiVersion).live.connect({
@@ -143,8 +126,66 @@ export function attachLive(server: http.Server): void {
           console.error("[live] heç bir model qoşulmadı:", errorText(lastErr));
           liveStatus.lastError = errorText(lastErr);
           recordError("səs", lastErr);
+          shutdown();
+          return null;
+        }
+        return session;
+    };
+
+    client.on("message", async (raw) => {
+      let msg: { type?: string; token?: string; voiceToken?: string; language?: string; data?: string };
+      try {
+        msg = JSON.parse(raw.toString());
+      } catch {
+        return;
+      }
+
+      if (msg.type === "setup" && !session && !userId && !apiKeyId && msg.voiceToken) {
+        const ticket = readVoiceToken(msg.voiceToken);
+        if (!ticket) {
+          send({ type: "error", error: "Bağlantı icazəsi etibarsızdır və ya vaxtı keçib." });
           return shutdown();
         }
+        if (!getSettings().engines.voice || (activeByKey.get(ticket.keyId) ?? 0) >= MAX_PER_KEY) {
+          send({ type: "error", error: "Səsli köməkçi hazırda məşğuldur. Bir az sonra yenidən cəhd edin." });
+          return shutdown();
+        }
+        apiKeyId = ticket.keyId;
+        activeByKey.set(apiKeyId, (activeByKey.get(apiKeyId) ?? 0) + 1);
+        clearTimeout(maxTimer);
+        apiTimer = setTimeout(() => {
+          send({ type: "error", error: "Zəngin vaxt limiti bitdi." });
+          shutdown();
+        }, MAX_API_SESSION_MS);
+        session = await connectLive(await voicePrompt(apiKeyId, ticket.language || msg.language || ""));
+        if (!session) return;
+        clearTimeout(setupTimer);
+        startedAt = Date.now();
+        send({ type: "ready" });
+        return;
+      }
+
+      if (msg.type === "setup" && !session && !userId && !apiKeyId) {
+        const user = msg.token ? await userFromToken(msg.token) : null;
+        if (!user) {
+          send({ type: "error", error: "Daxil olmaq tələb olunur." });
+          return shutdown();
+        }
+        if (!getSettings().engines.voice) {
+          send({ type: "error", error: "Səsli rejim hazırda söndürülüb." });
+          return shutdown();
+        }
+        if ((activeByUser.get(user.id) ?? 0) >= 1) {
+          send({ type: "error", error: "Artıq aktiv səsli söhbətiniz var." });
+          return shutdown();
+        }
+        userId = user.id;
+        activeByUser.set(user.id, 1);
+
+        const language = LANGUAGE_NAMES[msg.language ?? ""] ?? "Azerbaijani";
+        const systemInstruction = `You are Flex, a warm, intelligent and concise real-time voice assistant. Speak naturally in ${language} unless asked to switch.`;
+        session = await connectLive(systemInstruction);
+        if (!session) return;
         clearTimeout(setupTimer);
         await logUsage(user.id, "voice");
         startedAt = Date.now();

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
 import { IconX } from "./ui-Icons";
@@ -95,6 +95,51 @@ export function AssistantProfileEditor({ keyId, keyName, onClose }: { keyId: str
     }
   };
 
+  // Voice test: same embeddable client a partner site uses (/flex-voice.js).
+  const [voice, setVoice] = useState<{ state: string; lines: string[] } | null>(null);
+  const callRef = useRef<{ stop: () => void } | null>(null);
+  useEffect(() => () => callRef.current?.stop(), []);
+  const voiceTest = async () => {
+    if (callRef.current) {
+      callRef.current.stop();
+      callRef.current = null;
+      return;
+    }
+    try {
+      await api(`/admin/api-keys/${keyId}/profile`, { method: "PUT", body: p });
+      const w = window as unknown as { FlexVoice?: { start: (o: Record<string, unknown>) => { stop: () => void } } };
+      if (!w.FlexVoice)
+        await new Promise<void>((ok, bad) => {
+          const s = document.createElement("script");
+          s.src = "/flex-voice.js";
+          s.onload = () => ok();
+          s.onerror = () => bad(new Error("flex-voice.js yüklənmədi"));
+          document.head.appendChild(s);
+        });
+      const { token } = await api<{ token: string }>(`/admin/api-keys/${keyId}/voice-token`, { body: { language: "az" } });
+      setVoice({ state: "connecting", lines: [] });
+      callRef.current = w.FlexVoice!.start({
+        token,
+        url: `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`,
+        onState: (state: string) => {
+          setVoice((v) => ({ lines: v?.lines ?? [], state }));
+          if (state === "closed" || state === "error") callRef.current = null;
+        },
+        onTranscript: (who: string, text: string) =>
+          setVoice((v) => {
+            const lines = [...(v?.lines ?? [])];
+            const tag = who === "user" ? "Siz: " : `${p.name || "Vi"}: `;
+            if (lines.length && lines[lines.length - 1].startsWith(tag)) lines[lines.length - 1] += text;
+            else lines.push(tag + text);
+            return { state: v?.state ?? "listening", lines: lines.slice(-8) };
+          }),
+        onError: (m: string) => toast(m),
+      });
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
   const empty = !p.name && !p.instructions && !p.knowledge;
 
   return (
@@ -180,6 +225,23 @@ export function AssistantProfileEditor({ keyId, keyName, onClose }: { keyId: str
           <div className="settings-card" style={{ whiteSpace: "pre-wrap", fontSize: 14 }}>
             {answer.text || "(boş cavab)"}
             <div className="faint" style={{ fontSize: 12, marginTop: 8 }}>{answer.ms} ms</div>
+          </div>
+        )}
+        <div className="row" style={{ alignItems: "center", gap: 10 }}>
+          <button className={`btn ${voice && voice.state !== "closed" && voice.state !== "error" ? "btn-primary" : "btn-secondary"}`} onClick={voiceTest}>
+            {voice && voice.state !== "closed" && voice.state !== "error" ? "Zəngi bitir" : "🎙 Səslə sına"}
+          </button>
+          {voice && (
+            <span className="faint" style={{ fontSize: 13 }}>
+              {{ connecting: "qoşulur…", listening: "dinləyir — danışın", speaking: "danışır…", closed: "bitdi", error: "xəta" }[voice.state] ?? voice.state}
+            </span>
+          )}
+        </div>
+        {voice && voice.lines.length > 0 && (
+          <div className="settings-card" style={{ fontSize: 14, display: "grid", gap: 6 }}>
+            {voice.lines.map((l, i) => (
+              <div key={i}>{l}</div>
+            ))}
           </div>
         )}
       </div>
