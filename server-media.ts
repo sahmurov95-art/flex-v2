@@ -299,7 +299,12 @@ export function mediaRouter(): Router {
       const s = getSettings();
       const prompt = String(req.body?.prompt ?? "").trim().slice(0, 4000);
       if (!prompt) throw new HttpError(400, "Video üçün təsvir yazın.");
-      const engine = VIDEO_ENGINES.has(req.body?.engine) ? req.body.engine : "cinema";
+      // Default engine: Runway when it's set up (≈3× cheaper per second than Veo and top quality), else Cinema.
+      const engine = VIDEO_ENGINES.has(req.body?.engine)
+        ? req.body.engine
+        : s.engines.videoRunway && config.runwayKey
+          ? "runway"
+          : "cinema";
       const enabled = {
         runway: s.engines.videoRunway && Boolean(config.runwayKey),
         cinema: s.engines.videoCinema,

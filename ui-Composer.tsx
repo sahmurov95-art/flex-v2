@@ -133,6 +133,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
     opts.mode === "image" ? t("placeholderImage") : opts.mode === "video" ? t("placeholderVideo") : hasMessages ? t("placeholderReply") : t("placeholder");
 
   const pricing = config?.pricing;
+  const videoCost = pricing ? (opts.videoEngine === "runway" ? pricing.runwayVideoCreditCost ?? pricing.videoCreditCost : pricing.videoCreditCost) : 0;
 
   return (
     <div className="composer-wrap">
@@ -272,12 +273,14 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                   <option>9:16</option>
                 </select>
                 <select value={opts.duration} onChange={(e) => set({ duration: e.target.value })} aria-label={t("duration")}>
-                  <option value="5s">5s{pricing ? ` · ${pricing.videoCreditCost}` : ""}</option>
-                  <option value="10s">10s{pricing ? ` · ${pricing.videoCreditCost * 2}` : ""}</option>
+                  <option value="5s">5s{videoCost ? ` · ${videoCost}` : ""}</option>
+                  <option value="10s">10s{videoCost ? ` · ${videoCost * 2}` : ""}</option>
                 </select>
                 <select value={opts.videoEngine} onChange={(e) => set({ videoEngine: e.target.value })} aria-label={t("engine")}>
-                  {config?.runwayVideo && <option value="runway">Runway Gen-4.5 · ən güclü</option>}
-                  <option value="cinema">Cinema 1080p</option>
+                  {config?.runwayVideo && (
+                    <option value="runway">Runway Gen-4.5{pricing?.runwayVideoCreditCost ? ` · ${pricing.runwayVideoCreditCost}` : " · ən güclü"}</option>
+                  )}
+                  <option value="cinema">Cinema 1080p{pricing ? ` · ${pricing.videoCreditCost}` : ""}</option>
                   <option value="motion">Motion</option>
                   <option value="fast">Fast 720p</option>
                 </select>
