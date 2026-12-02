@@ -17,11 +17,6 @@ if (standalone) {
     window.innerHeight >= window.innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
   let maxH = window.innerHeight;
 
-  // Probe: how tall is 100vh (the "large" viewport) compared with innerHeight?
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;top:0;left:0;width:1px;height:100vh;visibility:hidden;pointer-events:none";
-  document.documentElement.appendChild(probe);
-
   const sync = () => {
     maxH = Math.max(maxH, window.innerHeight);
     // iOS standalone reports innerHeight ~status-bar taller than the visual viewport even with no keyboard;
@@ -30,11 +25,10 @@ if (standalone) {
     const kb = gap > 150 ? gap : 0;
     document.documentElement.style.setProperty("--kb", `${kb}px`);
     document.documentElement.classList.toggle("kb-open", kb > 0);
-    // iOS bug (WebKit 237961 & iOS 26 standalone): bottom:0 stops one status bar short of the screen while
-    // 100vh still reaches the real bottom. When that's the case, size the app with 100vh instead.
-    const vh = probe.offsetHeight;
-    const useVh = !kb && vh - window.innerHeight > 20 && vh <= portraitScreenH() + 2;
-    document.documentElement.classList.toggle("use-vh", useVh);
+    // iOS 26 bug: the web view can end one status bar above the screen bottom (that strip can't be painted).
+    // The home indicator then sits outside our area, so drop the extra bottom padding we keep for it.
+    const short = portraitScreenH() - window.innerHeight;
+    document.documentElement.classList.toggle("vp-short", !kb && short > 20 && short <= 100);
     if (window.scrollY) window.scrollTo(0, 0);
     return kb;
   };
