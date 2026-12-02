@@ -1059,3 +1059,74 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 /* Performance: long chats — the browser skips layout/paint for messages that are off screen. */
 .thread-inner > .msg:nth-last-child(n+5) { content-visibility: auto; contain-intrinsic-size: auto 240px; }
 .lazy-fallback { flex: 1; }
+
+/* ───────────── Lively UI layer ─────────────
+   Springy presses, lifted surfaces, soft glows and staggered entrances.
+   Only transform/opacity/box-shadow animate, so it stays smooth on phones. */
+:root { --spring: cubic-bezier(0.34, 1.56, 0.64, 1); --glow: 0 0 0 1px var(--border-strong), 0 8px 28px rgba(0, 0, 0, 0.28); }
+[data-theme="light"] { --glow: 0 0 0 1px var(--border-strong), 0 8px 24px rgba(31, 30, 29, 0.10); }
+
+/* Every tappable thing answers the finger. */
+.btn, .icon-btn, .chip, .nav-item, .settings-nav-item, .segmented button, .send-btn, .today-tile, .admin-tabs button {
+  transition: background 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.25s, opacity 0.18s, transform 0.28s var(--spring);
+}
+.btn:active, .chip:active, .segmented button:active, .admin-tabs button:active { transform: scale(0.95); transition-duration: 0.08s; }
+.icon-btn:active, .send-btn:not(:disabled):active { transform: scale(0.86); transition-duration: 0.08s; }
+.nav-item:active, .settings-nav-item:active { transform: scale(0.98); transition-duration: 0.08s; }
+
+/* Primary button: metal sheen with a light sweep. */
+.btn-primary { position: relative; overflow: hidden; background-image: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0) 55%); box-shadow: 0 1px 0 rgba(255,255,255,0.25) inset, 0 4px 14px rgba(0,0,0,0.25); }
+.btn-primary::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.45) 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+.btn-primary:hover::after, .btn-primary:focus-visible::after { transform: translateX(120%); transition: transform 0.7s var(--ease); }
+.btn-primary:hover { opacity: 1; box-shadow: 0 1px 0 rgba(255,255,255,0.3) inset, 0 8px 22px rgba(0,0,0,0.3); }
+
+/* Secondary buttons and chips: lift and glow. */
+.btn-secondary { background-image: linear-gradient(180deg, rgba(255,255,255,0.04), transparent); }
+.btn-secondary:hover, .chip:hover { box-shadow: var(--glow); }
+
+/* Send button: soft metallic glow when it can send. */
+.send-btn:not(:disabled) { box-shadow: 0 0 0 0 rgba(255,255,255,0.0), 0 4px 14px rgba(0,0,0,0.3); }
+.send-btn:not(:disabled):hover { box-shadow: 0 0 0 4px rgba(255,255,255,0.08), 0 6px 18px rgba(0,0,0,0.35); }
+
+/* Panels and tiles: subtle top light, lift on hover. */
+.card, .stat, .today-tile, .modal, .sheet {
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0) 40%);
+}
+[data-theme="light"] .card, [data-theme="light"] .stat, [data-theme="light"] .today-tile { box-shadow: 0 1px 2px rgba(31,30,29,0.05); }
+.stat, .today-tile { transition: border-color 0.2s, box-shadow 0.25s, transform 0.28s var(--spring); }
+.stat:hover, .today-tile:hover { transform: translateY(-2px); box-shadow: var(--glow); border-color: var(--border-strong); }
+.today-tile:active { transform: scale(0.97); transition-duration: 0.08s; }
+.today-tile.warn { box-shadow: 0 0 0 1px rgba(255,196,0,0.12), 0 6px 22px rgba(245,180,0,0.08); }
+
+/* Staggered entrance for tiles and stats when a panel opens. */
+.today-grid > *, .stats > * { animation: rise 0.36s var(--ease) both; }
+.today-grid > :nth-child(2), .stats > :nth-child(2) { animation-delay: 0.03s; }
+.today-grid > :nth-child(3), .stats > :nth-child(3) { animation-delay: 0.06s; }
+.today-grid > :nth-child(4), .stats > :nth-child(4) { animation-delay: 0.09s; }
+.today-grid > :nth-child(5), .stats > :nth-child(5) { animation-delay: 0.12s; }
+.today-grid > :nth-child(n+6), .stats > :nth-child(n+6) { animation-delay: 0.15s; }
+
+/* Selected tab / nav item pops in. */
+.segmented button.on, .nav-item.active, .settings-nav-item.active { animation: pop 0.22s var(--spring); }
+
+/* Message box: gentle glow while typing. */
+.composer { transition: border-color 0.2s, box-shadow 0.3s var(--ease); }
+.composer:focus-within { box-shadow: 0 0 0 4px rgba(255,255,255,0.04), 0 10px 30px rgba(0,0,0,0.25); }
+[data-theme="light"] .composer:focus-within { box-shadow: 0 0 0 4px rgba(31,30,29,0.04), 0 10px 26px rgba(31,30,29,0.08); }
+
+/* Toggle switch: springy knob. */
+.switch::after { transition: transform 0.3s var(--spring); }
+
+/* Respect "Reduce Motion". */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
+}
+/* Touch screens: no sticky hover lift after a tap. */
+@media (hover: none) {
+  .stat:hover, .today-tile:hover { transform: none; box-shadow: none; }
+  .btn-secondary:hover, .chip:hover { box-shadow: none; }
+}
