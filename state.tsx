@@ -52,6 +52,10 @@ export function useApp(): Ctx {
 function applyTheme(theme: Theme) {
   const resolved = theme === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : theme;
   document.documentElement.dataset.theme = resolved;
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+    m.removeAttribute("media");
+    m.content = resolved === "light" ? "#FAF9F5" : "#262624";
+  });
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {

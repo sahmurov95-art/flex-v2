@@ -19,7 +19,8 @@
     <meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme: light)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <!-- Opaque status bar (iOS 26: "black-translucent" leaves an unpaintable strip at the bottom). "default" takes the theme colour. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Flex" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -59,6 +60,9 @@
         var t = localStorage.getItem("flex.theme") || "system";
         if (t === "system") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
         document.documentElement.dataset.theme = t;
+        // Status bar follows the chosen theme, not just the phone's setting.
+        var tc = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < tc.length; i++) { tc[i].removeAttribute("media"); tc[i].content = t === "light" ? "#FAF9F5" : "#262624"; }
       } catch (e) {}
     </script>
   </head>
