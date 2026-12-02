@@ -31,7 +31,7 @@ import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
 
 // Flat layout: every file lives in the project root.
 const root = path.dirname(fileURLToPath(import.meta.url));
-const ROOT_ASSETS = ["favicon.svg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "sw.js"];
+const ROOT_ASSETS = ["favicon.svg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "sw.js", "splash-440x956@3-dark.png", "splash-440x956@3-light.png", "splash-402x874@3-dark.png", "splash-402x874@3-light.png", "splash-430x932@3-dark.png", "splash-430x932@3-light.png", "splash-393x852@3-dark.png", "splash-393x852@3-light.png", "splash-390x844@3-dark.png", "splash-390x844@3-light.png", "splash-428x926@3-dark.png", "splash-428x926@3-light.png", "splash-420x912@3-dark.png", "splash-420x912@3-light.png", "splash-375x812@3-dark.png", "splash-375x812@3-light.png", "splash-414x896@2-dark.png", "splash-414x896@2-light.png", "splash-414x896@3-dark.png", "splash-414x896@3-light.png"];
 
 async function main() {
   assertConfig();
