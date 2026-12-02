@@ -63,10 +63,14 @@ if (standalone) {
 }
 
 // No StrictMode: its double-run of effects would open two voice sockets and replay one-time OAuth codes.
-createRoot(document.getElementById("root")!).render(
-  <ErrorBoundary>
-    <AppProvider>
-      <App />
-    </AppProvider>
-  </ErrorBoundary>
+// Wait (briefly) for the web fonts so text appears once in its final shape instead of swapping on screen.
+const fontsReady = Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 450))]);
+fontsReady.then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <ErrorBoundary>
+      <AppProvider>
+        <App />
+      </AppProvider>
+    </ErrorBoundary>
+  )
 );

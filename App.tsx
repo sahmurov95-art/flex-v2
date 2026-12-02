@@ -49,6 +49,16 @@ function parseRoute(): Route {
   return { name: "chat", id: m ? m[1] : null, projectId: projectId && /^[0-9a-f-]{36}$/i.test(projectId) ? projectId : null };
 }
 
+const USER_CACHE = "flex.user.v1";
+function readCachedUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_CACHE);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
 const isMobile = () => matchMedia("(max-width: 820px)").matches;
 
 export function App() {
@@ -84,6 +94,17 @@ export function App() {
       .catch(() => {});
   }, [user?.isAdmin, route.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Remember the signed-in profile for an instant next launch; forget it on sign-out.
+  useEffect(() => {
+    if (booting) return;
+    try {
+      if (user) localStorage.setItem(USER_CACHE, JSON.stringify(user));
+      else localStorage.removeItem(USER_CACHE);
+    } catch {
+      /* private mode */
+    }
+  }, [user, booting]);
+
   // Boot: finish OAuth hand-off, then restore the session.
   useEffect(() => {
     (async () => {
@@ -98,6 +119,12 @@ export function App() {
           session.set(r.token);
           setUser(r.user);
         } else if (session.token) {
+          // Open instantly with the last known profile, then refresh it quietly (like a native app).
+          const cached = readCachedUser();
+          if (cached) {
+            setUser(cached);
+            setBooting(false);
+          }
           const r = await api<{ user: User }>("/auth/me");
           setUser(r.user);
         }
@@ -150,7 +177,8 @@ export function App() {
   if (sharedId) return <Suspense fallback={null}><SharedView shareId={sharedId} /></Suspense>;
   if (booting) {
     return (
-      <div style={{ height: "100%", display: "grid", placeItems: "center" }}>
+      // Plain app colour first; the logo only appears if starting takes noticeably long.
+      <div className="boot">
         <FlexMark size={48} glow className="pulse" />
       </div>
     );

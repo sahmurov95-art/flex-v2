@@ -1141,3 +1141,9 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 .sc-card:active { transform: scale(0.97); transition-duration: 0.08s; }
 .msg-actions button:active { transform: scale(0.85); }
 .msg-actions button { transition: transform 0.28s var(--spring), color 0.15s, background 0.15s; }
+
+/* Calm start: the app fades in once; the boot logo shows only if loading is slow. */
+.boot { height: 100%; display: grid; place-items: center; opacity: 0; animation: fade-in 0.3s ease-out 0.7s forwards; }
+@keyframes fade-in { to { opacity: 1; } }
+#root > .app { animation: app-in 0.16s ease-out; }
+@keyframes app-in { from { opacity: 0; } }
