@@ -427,6 +427,42 @@ export function billingWebhookRouter(): Router {
 export function billingRouter(): Router {
   const r = express.Router();
 
+  // Signed-in user's limits for the usage ring/sheet in the chat header.
+  r.get(
+    "/usage",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const u = (await refillCredits(req.user!)) as UserRow & Partial<BillingUser>;
+      const plan = await planOf(u);
+      const [d] = await q<{ n: number }>(
+        "select count(*)::int as n from usage_events where user_id = $1 and kind = 'chat' and created_at >= date_trunc('day', now())",
+        [u.id]
+      );
+      const [v] = await q<{ m: string }>(
+        "select coalesce(sum(units), 0)::text as m from ai_usage where user_id = $1 and kind = 'voice' and created_at >= date_trunc('month', now())",
+        [u.id]
+      );
+      const [w] = await q<{ n: number }>(
+        "select count(*)::int as n from usage_events where user_id = $1 and kind = 'chat' and created_at >= now() - interval '7 days'",
+        [u.id]
+      );
+      const now = new Date();
+      const dayReset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+      const monthReset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+      const refilled = u.credits_refill_at ? new Date(u.credits_refill_at).getTime() : Date.now();
+      const unlimited = plan.dailyMessages >= 1_000_000;
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({
+        plan: { id: plan.id, name: plan.name },
+        unlimited,
+        daily: { used: d?.n ?? 0, limit: plan.dailyMessages, resetAt: dayReset.toISOString() },
+        week: { used: w?.n ?? 0 },
+        credits: { left: u.credits, monthly: plan.monthlyCredits, refillAt: new Date(refilled + 30 * 86_400_000).toISOString() },
+        voice: { used: Math.round(Number(v?.m ?? 0) * 10) / 10, limit: plan.voiceMinutes, resetAt: monthReset.toISOString() },
+      });
+    })
+  );
+
   // Public: plan catalogue for the pricing page.
   r.get(
     "/plans",

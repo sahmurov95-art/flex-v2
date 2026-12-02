@@ -178,6 +178,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         },
         (ev) => {
           if (ev.type !== "delta") flushPending();
+          if (ev.type === "done") window.dispatchEvent(new Event("flex:usage"));
           if (ev.type === "meta") {
             adoptConversation(ev.conversationId, ev.title, ev.created);
             // Swap the optimistic id of the user turn for the saved one so it can be edited later.

@@ -7,7 +7,7 @@ import { Landing } from "./ui-Landing";
 import { AuthScreen } from "./ui-AuthScreen";
 import { Chat } from "./ui-Chat";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconMegaphone, IconPlus, IconShare, IconSidebar, IconX } from "./ui-Icons";
+import { IconAlert, IconMegaphone, IconPlus, IconSidebar, IconX } from "./ui-Icons";
 import { isSettingsSection } from "./lib-routes";
 import type { SettingsSection } from "./lib-routes";
 import { Sidebar } from "./ui-Sidebar";
@@ -20,6 +20,11 @@ const ShareDialog = lazy(() => import("./ui-Share").then((m) => ({ default: m.Sh
 const SharedView = lazy(() => import("./ui-Share").then((m) => ({ default: m.SharedView })));
 const ProjectPage = lazy(() => import("./ui-Projects").then((m) => ({ default: m.ProjectPage })));
 const ProjectsPage = lazy(() => import("./ui-Projects").then((m) => ({ default: m.ProjectsPage })));
+const FilesSheet = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.FilesSheet })));
+const ChatMenu = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.ChatMenu })));
+const OutlineSheet = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.OutlineSheet })));
+const FindBar = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.FindBar })));
+const UsageRing = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.UsageRing })));
 const Onboarding = lazy(() => import("./ui-Onboarding").then((m) => ({ default: m.Onboarding })));
 const needsOnboarding = () => {
   try {
@@ -59,16 +64,40 @@ function readCachedUser(): User | null {
   }
 }
 
+const IconFilesInline = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+    <rect x="8" y="3" width="12" height="15" rx="2.5" />
+    <path d="M16 18v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2" />
+  </svg>
+);
+const IconMoreInline = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+    <circle cx="5" cy="12" r="1.7" />
+    <circle cx="12" cy="12" r="1.7" />
+    <circle cx="19" cy="12" r="1.7" />
+  </svg>
+);
+
 const isMobile = () => matchMedia("(max-width: 820px)").matches;
 
 export function App() {
   const { user, setUser, config, t } = useApp();
   const [booting, setBooting] = useState(true);
+  const [tool, setTool] = useState<null | "files" | "menu" | "outline" | "find">(null);
+  const [usageTick, setUsageTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setUsageTick((n) => n + 1);
+    window.addEventListener("flex:usage", bump);
+    return () => window.removeEventListener("flex:usage", bump);
+  }, []);
   const [authError, setAuthError] = useState("");
   const [authMode, setAuthMode] = useState<"login" | "signup" | null>(() =>
     location.hash.startsWith("#/login") ? "login" : location.hash.startsWith("#/signup") ? "signup" : null
   );
   const [route, setRoute] = useState<Route>(parseRoute);
+  const routeKey = route.name === "chat" ? `chat:${route.id}` : route.name;
+  useEffect(() => setTool(null), [routeKey]);
+  useEffect(() => setUsageTick((n) => n + 1), [user?.credits]);
   const [sidebarOpen, setSidebarOpen] = useState(() => !isMobile());
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -218,15 +247,44 @@ export function App() {
             <span style={{ width: 36 }} />
           )}
           <div className="title">{route.name === "settings" || route.name === "projects" ? "" : title}</div>
-          {route.name === "chat" && route.id && (
-            <button className="icon-btn" onClick={() => setShareOpen(true)} aria-label={t("share")} title={t("share")}>
-              <IconShare />
+          {route.name === "chat" && (
+            <Suspense fallback={null}>
+              <UsageRing tick={usageTick} />
+            </Suspense>
+          )}
+          {route.name === "chat" && route.id ? (
+            <div className="topbar-pill">
+              <button className="icon-btn" onClick={() => setTool("files")} aria-label={t("chatFiles")} title={t("chatFiles")}>
+                <IconFilesInline />
+              </button>
+              <button className="icon-btn" onClick={() => setTool("menu")} aria-label="⋯" title="⋯">
+                <IconMoreInline />
+              </button>
+            </div>
+          ) : (
+            <button className="icon-btn" onClick={() => navigate("")} aria-label={t("newChat")} title={t("newChat")}>
+              <IconPlus />
             </button>
           )}
-          <button className="icon-btn" onClick={() => navigate("")} aria-label={t("newChat")} title={t("newChat")}>
-            <IconPlus />
-          </button>
         </header>
+        {route.name === "chat" && route.id && tool && (
+          <Suspense fallback={null}>
+            {tool === "files" && <FilesSheet conversationId={route.id} onClose={() => setTool(null)} />}
+            {tool === "outline" && <OutlineSheet onClose={() => setTool(null)} />}
+            {tool === "find" && <FindBar onClose={() => setTool(null)} />}
+            {tool === "menu" && (
+              <ChatMenu
+                conversationId={route.id}
+                onClose={() => setTool(null)}
+                onNew={() => navigate("")}
+                onShare={() => setShareOpen(true)}
+                onFind={() => setTimeout(() => setTool("find"), 0)}
+                onOutline={() => setTimeout(() => setTool("outline"), 0)}
+                onDeleted={() => navigate("")}
+              />
+            )}
+          </Suspense>
+        )}
         {shareOpen && route.name === "chat" && route.id && (
           <Suspense fallback={null}>
             <ShareDialog conversationId={route.id} onClose={() => setShareOpen(false)} />

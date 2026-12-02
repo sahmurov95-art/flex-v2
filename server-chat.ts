@@ -134,7 +134,7 @@ export function chatRouter(): Router {
     "/conversations/:id",
     ah(async (req: AuthedRequest, res) => {
       if (!UUID_RE.test(req.params.id)) throw new HttpError(404, "Söhbət tapılmadı.");
-      const conv = await one("select id, title from conversations where id = $1 and user_id = $2", [
+      const conv = await one("select id, title, pinned, archived, project_id from conversations where id = $1 and user_id = $2", [
         req.params.id,
         req.user!.id,
       ]);
@@ -157,6 +157,13 @@ export function chatRouter(): Router {
           req.params.id,
           req.user!.id,
         ]);
+      }
+      if (req.body?.projectId !== undefined) {
+        const pid = req.body.projectId;
+        if (pid !== null && (typeof pid !== "string" || !UUID_RE.test(pid))) throw new HttpError(400, "Layihə tapılmadı.");
+        if (pid && !(await one("select id from projects where id = $1 and user_id = $2", [pid, req.user!.id])))
+          throw new HttpError(404, "Layihə tapılmadı.");
+        await q("update conversations set project_id = $1 where id = $2 and user_id = $3", [pid, req.params.id, req.user!.id]);
       }
       if (typeof req.body?.pinned === "boolean") {
         await q("update conversations set pinned = $1 where id = $2 and user_id = $3", [req.body.pinned, req.params.id, req.user!.id]);

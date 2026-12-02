@@ -1,0 +1,673 @@
+/**
+ * Chat header tools: usage ring (+ usage sheet), files in this chat (+ download all),
+ * and the "⋯" menu (new chat, pin, find, outline, share, rename, project, archive, delete).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, session } from "./lib-api";
+import type { Message } from "./lib-api";
+import { useApp } from "./state";
+import {
+  IconArchive,
+  IconChevronRight,
+  IconCode,
+  IconDownload,
+  IconFolder,
+  IconPencil,
+  IconPin,
+  IconPlus,
+  IconRefresh,
+  IconSearch,
+  IconShare,
+  IconTrash,
+  IconVideo,
+  IconX,
+} from "./ui-Icons";
+
+/* ───────── Usage ───────── */
+
+interface Usage {
+  plan: { id: string; name: string };
+  unlimited: boolean;
+  daily: { used: number; limit: number; resetAt: string };
+  week: { used: number };
+  credits: { left: number; monthly: number; refillAt: string };
+  voice: { used: number; limit: number; resetAt: string };
+}
+
+let usageCache: Usage | null = null;
+const pct = (used: number, limit: number) => (limit > 0 ? Math.min(100, Math.max(0, Math.round((used / limit) * 100))) : 0);
+/** The number shown in the ring: whichever limit is closest to running out. */
+function headline(u: Usage): number {
+  if (u.unlimited) return 0;
+  const creditsUsed = u.credits.monthly > 0 ? pct(u.credits.monthly - Math.min(u.credits.left, u.credits.monthly), u.credits.monthly) : 0;
+  return Math.max(pct(u.daily.used, u.daily.limit), creditsUsed);
+}
+const ringColor = (p: number) => (p >= 90 ? "#e5534b" : p >= 70 ? "#e0a030" : "var(--text-2)");
+
+export function UsageRing({ tick }: { tick: number }) {
+  const [u, setU] = useState<Usage | null>(usageCache);
+  const [open, setOpen] = useState(false);
+  const load = useCallback(() => {
+    api<Usage>("/billing/usage")
+      .then((r) => {
+        usageCache = r;
+        setU(r);
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(load, [load, tick]);
+  if (!u || u.unlimited) return null;
+  const p = headline(u);
+  const r = 13;
+  const c = 2 * Math.PI * r;
+  return (
+    <>
+      <button className="usage-ring" onClick={() => setOpen(true)} aria-label={`${p}%`}>
+        <svg width="32" height="32" viewBox="0 0 32 32">
+          <circle cx="16" cy="16" r={r} fill="none" stroke="var(--border-strong)" strokeWidth="3" />
+          <circle
+            cx="16"
+            cy="16"
+            r={r}
+            fill="none"
+            stroke={ringColor(p)}
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray={`${(c * p) / 100} ${c}`}
+            transform="rotate(-90 16 16)"
+          />
+        </svg>
+        <span>{p}</span>
+      </button>
+      {open && <UsageSheet u={u} onReload={load} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function UsageSheet({ u, onReload, onClose }: { u: Usage; onReload: () => void; onClose: () => void }) {
+  const { t, lang } = useApp();
+  const fmt = (iso: string, withDay: boolean) => {
+    const d = new Date(iso);
+    const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    if (!withDay) return hm;
+    const az = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"];
+    const mon = lang === "az" ? az[d.getMonth()] : d.toLocaleString(lang, { month: "short" });
+    return `${d.getDate()} ${mon}, ${hm}`;
+  };
+  const dailyP = pct(u.daily.used, u.daily.limit);
+  const creditsUsed = Math.max(0, u.credits.monthly - u.credits.left);
+  const creditsP = u.credits.monthly > 0 ? pct(creditsUsed, u.credits.monthly) : 0;
+  const voiceP = pct(u.voice.used, u.voice.limit);
+  // Simple projection: at today's pace, will the daily limit run out before it resets?
+  const hoursGone = Math.max(1, new Date().getUTCHours() + new Date().getUTCMinutes() / 60);
+  const hoursLeft = (new Date(u.daily.resetAt).getTime() - Date.now()) / 3_600_000;
+  const projected = u.daily.used + (u.daily.used / hoursGone) * hoursLeft;
+  const warn = dailyP >= 100 ? t("usageOut") : projected >= u.daily.limit && u.daily.used >= 3 ? t("usageWarn") : null;
+  const goUpgrade = () => {
+    onClose();
+    location.hash = "/settings/credits";
+  };
+  return (
+    <Sheet title={t("usage")} onClose={onClose} extra={<button className="sheet-x right" onClick={onReload} aria-label={t("refresh")}><IconRefresh size={18} /></button>}>
+      {warn && <div className="usage-warn">{warn}</div>}
+      <Bar label={t("usageToday")} p={dailyP} sub={`${u.daily.used} / ${u.daily.limit} ${t("usageMsgs")} · ${t("usageResets")} ${fmt(u.daily.resetAt, false)}`} />
+      <div className="sheet-label">{t("usageMonthly")}</div>
+      <Bar label={t("usageCredits")} p={creditsP} sub={`${u.credits.left} ${t("usageLeft")} · ${t("usageRefill")} ${fmt(u.credits.refillAt, true)}`} />
+      {u.voice.limit > 0 && <Bar label={t("usageVoice")} p={voiceP} sub={`${u.voice.used} / ${u.voice.limit} ${t("usageMin")} · ${t("usageResets")} ${fmt(u.voice.resetAt, true)}`} />}
+      <div className="usage-week">{t("usageWeek")}: {u.week.used}</div>
+      <button className="usage-upgrade" onClick={goUpgrade}>
+        <IconPlus size={18} />
+        <span>{u.plan.id === "free" ? t("upgrade") : t("usageBuy")}</span>
+        <span className="usage-plan">{u.plan.name}</span>
+      </button>
+    </Sheet>
+  );
+}
+
+function Bar({ label, p, sub }: { label: string; p: number; sub: string }) {
+  return (
+    <div className="usage-card">
+      <div className="usage-row">
+        <b>{label}</b>
+        <span>{p}%</span>
+      </div>
+      <div className="usage-track">
+        <div className="usage-fill" style={{ width: `${p}%`, background: ringColor(p) === "var(--text-2)" ? "var(--text)" : ringColor(p) }} />
+      </div>
+      <div className="usage-sub">{sub}</div>
+    </div>
+  );
+}
+
+/* ───────── Shared sheet ───────── */
+
+function Sheet({ title, onClose, extra, children, footer }: { title: string; onClose: () => void; extra?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet tool-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" />
+        <div className="sheet-head">
+          <button className="sheet-x" onClick={onClose} aria-label="×">
+            <IconX size={18} />
+          </button>
+          <h3>{title}</h3>
+          {extra}
+        </div>
+        <div className="tool-body">{children}</div>
+        {footer}
+      </div>
+    </div>
+  );
+}
+
+/* ───────── Files in this chat ───────── */
+
+type FileItem =
+  | { kind: "media"; name: string; ext: string; type: "image" | "video"; url: string }
+  | { kind: "upload"; name: string; ext: string; url: string }
+  | { kind: "code"; name: string; ext: string; lang: string; text: string }
+  | { kind: "doc"; name: string; ext: string; content: string };
+
+const LANG_EXT: Record<string, string> = {
+  python: "py", py: "py", javascript: "js", js: "js", typescript: "ts", ts: "ts", tsx: "tsx", jsx: "jsx", json: "json",
+  html: "html", xml: "xml", css: "css", bash: "sh", sh: "sh", shell: "sh", sql: "sql", java: "java", kotlin: "kt",
+  swift: "swift", go: "go", rust: "rs", c: "c", cpp: "cpp", csharp: "cs", php: "php", ruby: "rb", yaml: "yml", yml: "yml", markdown: "md", md: "md",
+};
+const extOf = (url: string, fallback: string) => (url.split("?")[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || fallback).toLowerCase();
+const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 102.4) / 10} kB` : `${Math.round(n / 104857.6) / 10} MB`);
+
+export function collectFiles(messages: Message[]): FileItem[] {
+  const out: FileItem[] = [];
+  let img = 0, vid = 0, code = 0;
+  for (const m of messages) {
+    if (m.media_url && (m.kind === "image" || m.kind === "video")) {
+      const n = m.kind === "image" ? ++img : ++vid;
+      out.push({ kind: "media", type: m.kind, url: m.media_url, ext: extOf(m.media_url, m.kind === "image" ? "png" : "mp4"), name: `${m.kind === "image" ? "Şəkil" : "Video"} ${n}` });
+    }
+    const att = m.meta?.attachmentUrl;
+    if (typeof att === "string" && att) {
+      const nm = typeof m.meta?.fileName === "string" ? (m.meta.fileName as string) : "";
+      out.push({ kind: "upload", url: att, ext: extOf(nm || att, "bin"), name: (nm || `Fayl`).replace(/\.[a-z0-9]{2,5}$/i, "") });
+    }
+    if (m.role !== "assistant" || !m.content) continue;
+    for (const mm of m.content.matchAll(/!\[[^\]]*\]\((\/[^)\s]+)\)/g)) {
+      out.push({ kind: "media", type: "image", url: mm[1], ext: extOf(mm[1], "png"), name: `Şəkil ${++img}` });
+    }
+    for (const b of m.content.matchAll(/```([\w+-]*)[^\n]*\n([\s\S]*?)```/g)) {
+      const lang = (b[1] || "").toLowerCase();
+      if (lang === "flexfile") {
+        const text = b[2];
+        const nl = text.indexOf("\n");
+        try {
+          const head = JSON.parse(nl < 0 ? text : text.slice(0, nl)) as { type?: string; name?: string };
+          const type = String(head.type || "").toLowerCase();
+          if (!["docx", "pdf", "xlsx", "pptx"].includes(type)) continue;
+          out.push({ kind: "doc", ext: type, name: String(head.name || "Flex").replace(/\.(docx|pdf|xlsx|pptx)$/i, ""), content: nl < 0 ? "" : text.slice(nl + 1).replace(/^---\s*\n/, "") });
+        } catch {
+          /* incomplete */
+        }
+        continue;
+      }
+      if (lang === "mermaid" || b[2].trim().split("\n").length < 3) continue; // skip diagrams and one-liners
+      const ext = LANG_EXT[lang] || "txt";
+      // Name code after what it defines (useDebounce.tsx), otherwise "Kod 1".
+      const def = b[2].match(/(?:function|class|def|fn|func|interface|struct)\s+([A-Za-z_]\w{2,40})/) || b[2].match(/(?:const|let|var)\s+([A-Za-z_]\w{2,40})\s*=/);
+      ++code;
+      out.push({ kind: "code", lang: lang || "text", ext, text: b[2], name: def ? def[1] : `Kod ${code}` });
+    }
+  }
+  return out.reverse(); // newest first
+}
+
+async function fileBlob(f: FileItem): Promise<Blob> {
+  if (f.kind === "code") return new Blob([f.text], { type: "text/plain" });
+  if (f.kind === "doc") {
+    const r = await fetch("/api/files/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token ?? ""}` },
+      body: JSON.stringify({ type: f.ext, name: f.name, content: f.content }),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.blob();
+  }
+  const r = await fetch(f.url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.blob();
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15_000);
+}
+
+const fileName = (f: FileItem) => `${f.name.replace(/[\\/:*?"<>|]+/g, "-")}.${f.ext}`;
+
+export function FilesSheet({ conversationId, onClose }: { conversationId: string; onClose: () => void }) {
+  const { t, toast } = useApp();
+  const [files, setFiles] = useState<FileItem[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ messages: Message[] }>(`/conversations/${conversationId}`)
+      .then((r) => setFiles(collectFiles(r.messages)))
+      .catch(() => setFiles([]));
+  }, [conversationId]);
+
+  const open = async (f: FileItem, i: number) => {
+    if (f.kind === "media" || f.kind === "upload") {
+      if (f.kind === "media" || /^(png|jpe?g|webp|gif|mp4|webm|pdf)$/.test(f.ext)) {
+        window.open(f.url, "_blank", "noopener");
+        return;
+      }
+    }
+    setBusy(String(i));
+    try {
+      saveBlob(await fileBlob(f), fileName(f));
+    } catch {
+      toast(t("error"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const downloadAll = async () => {
+    if (!files?.length) return;
+    setBusy("all");
+    try {
+      const { default: JSZip } = await import("jszip");
+      const zip = new JSZip();
+      const used = new Set<string>();
+      for (const f of files) {
+        let n = fileName(f);
+        for (let k = 2; used.has(n); k++) n = `${f.name} (${k}).${f.ext}`;
+        used.add(n);
+        try {
+          zip.file(n, await fileBlob(f));
+        } catch {
+          /* skip files that can't be fetched */
+        }
+      }
+      saveBlob(await zip.generateAsync({ type: "blob" }), "flex-files.zip");
+    } catch {
+      toast(t("error"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Sheet
+      title={t("chatFiles")}
+      onClose={onClose}
+      footer={
+        files && files.length > 1 ? (
+          <button className="files-all" onClick={downloadAll} disabled={busy === "all"}>
+            <IconDownload size={18} />
+            <span>{busy === "all" ? "…" : t("downloadAll")}</span>
+          </button>
+        ) : null
+      }
+    >
+      {files === null ? (
+        <div className="tool-empty">…</div>
+      ) : files.length === 0 ? (
+        <div className="tool-empty">{t("noChatFiles")}</div>
+      ) : (
+        <div className="files-list">
+          {files.map((f, i) => (
+            <button key={i} className={`file-row k-${f.kind === "media" ? f.type : f.kind}`} onClick={() => open(f, i)} disabled={busy === String(i)}>
+              <span className="file-thumb">
+                {f.kind === "media" && f.type === "image" ? (
+                  <img src={f.url} alt="" loading="lazy" />
+                ) : f.kind === "media" ? (
+                  <IconVideo size={22} />
+                ) : f.kind === "code" ? (
+                  <IconCode size={22} />
+                ) : f.kind === "upload" && /^(png|jpe?g|webp|gif)$/.test(f.ext) ? (
+                  <img src={f.url} alt="" loading="lazy" />
+                ) : (
+                  <IconImageOrDoc />
+                )}
+              </span>
+              <span className="file-text">
+                <b>{f.name}</b>
+                <span>
+                  {f.kind === "code"
+                    ? `${t("fkCode")} · ${f.ext.toUpperCase()} · ${fmtSize(new Blob([f.text]).size)}`
+                    : f.kind === "doc"
+                      ? `${t("fkDoc")} · ${f.ext.toUpperCase()}`
+                      : f.kind === "media"
+                        ? `${f.type === "image" ? t("fkImage") : t("fkVideo")} · ${f.ext.toUpperCase()}`
+                        : `${t("fkUpload")} · ${f.ext.toUpperCase()}`}
+                </span>
+              </span>
+              {busy === String(i) ? <span className="file-busy">…</span> : <IconChevronRight size={18} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+const IconImageOrDoc = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5" />
+  </svg>
+);
+
+/* ───────── Find in chat ───────── */
+
+export function FindBar({ onClose }: { onClose: () => void }) {
+  const { t } = useApp();
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Range[]>([]);
+  const [idx, setIdx] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  const hl = (globalThis as unknown as { CSS?: { highlights?: Map<string, unknown> } }).CSS?.highlights;
+  const HighlightCtor = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+
+  useEffect(() => {
+    const term = q.trim().toLowerCase();
+    const ranges: Range[] = [];
+    if (term.length >= 2) {
+      const root = document.querySelector(".thread-inner");
+      if (root) {
+        const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          const text = (n.textContent || "").toLowerCase();
+          for (let i = text.indexOf(term); i >= 0; i = text.indexOf(term, i + term.length)) {
+            const r = document.createRange();
+            r.setStart(n, i);
+            r.setEnd(n, i + term.length);
+            ranges.push(r);
+            if (ranges.length > 500) break;
+          }
+        }
+      }
+    }
+    setHits(ranges);
+    setIdx(0);
+    if (hl && HighlightCtor) {
+      hl.set("flex-find", new HighlightCtor(...ranges));
+    }
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const r = hits[idx];
+    if (!r) return;
+    if (hl && HighlightCtor) hl.set("flex-find-current", new HighlightCtor(r));
+    (r.startContainer.parentElement as HTMLElement | null)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [hits, idx]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(
+    () => () => {
+      hl?.delete("flex-find");
+      hl?.delete("flex-find-current");
+    },
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const step = (d: number) => hits.length && setIdx((i) => (i + d + hits.length) % hits.length);
+  return (
+    <div className="find-bar">
+      <IconSearch size={17} />
+      <input
+        ref={input}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={t("findInChat")}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") step(e.shiftKey ? -1 : 1);
+          if (e.key === "Escape") onClose();
+        }}
+      />
+      <span className="find-count">{q.trim().length >= 2 ? `${hits.length ? idx + 1 : 0}/${hits.length}` : ""}</span>
+      <button className="icon-btn sm" onClick={() => step(-1)} aria-label="↑">
+        <span className="find-arrow up" />
+      </button>
+      <button className="icon-btn sm" onClick={() => step(1)} aria-label="↓">
+        <span className="find-arrow" />
+      </button>
+      <button className="icon-btn sm" onClick={onClose} aria-label="×">
+        <IconX size={16} />
+      </button>
+    </div>
+  );
+}
+
+/* ───────── Outline ───────── */
+
+export function OutlineSheet({ onClose }: { onClose: () => void }) {
+  const { t } = useApp();
+  const items = useMemo(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>(".thread-inner .msg-user"));
+    return els
+      .map((el) => {
+        const b = el.querySelector(".bubble") as HTMLElement | null;
+        const chip = el.querySelector(".file-name, .mode-tag") as HTMLElement | null;
+        return { el, text: ((b?.innerText || chip?.innerText || "").trim().replace(/\s+/g, " ")).slice(0, 140) };
+      })
+      .filter((x) => x.text);
+  }, []);
+  return (
+    <Sheet title={t("outline")} onClose={onClose}>
+      {items.length === 0 ? (
+        <div className="tool-empty">{t("outlineEmpty")}</div>
+      ) : (
+        <div className="sheet-group outline-list">
+          {items.map((it, i) => (
+            <button
+              key={i}
+              className="sheet-row"
+              onClick={() => {
+                onClose();
+                setTimeout(() => it.el.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+              }}
+            >
+              <span className="outline-n">{i + 1}</span>
+              <span className="sheet-text">
+                <span className="sheet-desc outline-text">{it.text}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/* ───────── "⋯" menu ───────── */
+
+interface ConvInfo {
+  id: string;
+  title: string;
+  pinned?: boolean;
+  project_id?: string | null;
+}
+
+export function ChatMenu({
+  conversationId,
+  onClose,
+  onNew,
+  onShare,
+  onFind,
+  onOutline,
+  onDeleted,
+}: {
+  conversationId: string;
+  onClose: () => void;
+  onNew: () => void;
+  onShare: () => void;
+  onFind: () => void;
+  onOutline: () => void;
+  onDeleted: () => void;
+}) {
+  const { t, toast, refreshConversations } = useApp();
+  const [info, setInfo] = useState<ConvInfo | null>(null);
+  const [mode, setMode] = useState<"menu" | "rename" | "project">("menu");
+  const [name, setName] = useState("");
+  const [projects, setProjects] = useState<{ id: string; name: string }[] | null>(null);
+
+  useEffect(() => {
+    api<{ conversation: ConvInfo }>(`/conversations/${conversationId}`)
+      .then((r) => {
+        setInfo(r.conversation);
+        setName(r.conversation.title);
+      })
+      .catch(() => {});
+  }, [conversationId]);
+
+  const patch = async (body: Record<string, unknown>, done: string) => {
+    try {
+      await api(`/conversations/${conversationId}`, { method: "PATCH", body });
+      await refreshConversations();
+      toast(done);
+      onClose();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
+  const del = async () => {
+    if (!confirm(t("deleteConfirm"))) return;
+    try {
+      await api(`/conversations/${conversationId}`, { method: "DELETE" });
+      await refreshConversations();
+      onClose();
+      onDeleted();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
+  const openProjects = () => {
+    setMode("project");
+    api<{ projects: { id: string; name: string }[] }>("/projects")
+      .then((r) => setProjects(r.projects))
+      .catch(() => setProjects([]));
+  };
+
+  if (mode === "rename")
+    return (
+      <Sheet title={t("rename")} onClose={onClose}>
+        <form
+          className="rename-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim()) patch({ title: name.trim() }, t("saved"));
+          }}
+        >
+          <input className="input" autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+          <button className="btn btn-primary" type="submit" disabled={!name.trim()}>
+            {t("save")}
+          </button>
+        </form>
+      </Sheet>
+    );
+
+  if (mode === "project")
+    return (
+      <Sheet title={t("addToProject")} onClose={onClose}>
+        {projects === null ? (
+          <div className="tool-empty">…</div>
+        ) : projects.length === 0 ? (
+          <div className="tool-empty">
+            {t("noProjects")}
+            <button
+              className="btn btn-secondary"
+              style={{ marginTop: 12 }}
+              onClick={() => {
+                onClose();
+                location.hash = "/projects";
+              }}
+            >
+              {t("projects")}
+            </button>
+          </div>
+        ) : (
+          <div className="sheet-group">
+            {info?.project_id && (
+              <button className="sheet-row" onClick={() => patch({ projectId: null }, t("saved"))}>
+                <IconX size={18} />
+                <span className="sheet-text">
+                  <span className="sheet-title">{t("removeFromProject")}</span>
+                </span>
+              </button>
+            )}
+            {projects.map((p) => (
+              <button key={p.id} className="sheet-row" onClick={() => patch({ projectId: p.id }, `${t("addedTo")} ${p.name}`)}>
+                <IconFolder size={18} />
+                <span className="sheet-text">
+                  <span className="sheet-title">{p.name}</span>
+                </span>
+                {info?.project_id === p.id && <span className="check">✓</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </Sheet>
+    );
+
+  const Item = ({ icon, label, onClick, danger }: { icon: React.ReactNode; label: string; onClick: () => void; danger?: boolean }) => (
+    <button className={`cm-item${danger ? " danger" : ""}`} onClick={onClick}>
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+
+  return (
+    <div className="cm-backdrop" onClick={onClose}>
+      <div className="chat-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+        <Item icon={<IconPencil size={20} />} label={t("newChat")} onClick={() => (onClose(), onNew())} />
+        <div className="cm-sep" />
+        <Item
+          icon={<IconPin size={20} />}
+          label={info?.pinned ? t("unpin") : t("pin")}
+          onClick={() => patch({ pinned: !info?.pinned }, info?.pinned ? t("unpinnedDone") : t("pinnedDone"))}
+        />
+        <div className="cm-sep" />
+        <Item icon={<IconSearch size={20} />} label={t("findInChat")} onClick={() => (onClose(), onFind())} />
+        <Item icon={<IconListIcon />} label={t("outline")} onClick={() => (onClose(), onOutline())} />
+        <Item icon={<IconShare size={20} />} label={t("share")} onClick={() => (onClose(), onShare())} />
+        <Item icon={<IconPencil size={20} />} label={t("rename")} onClick={() => setMode("rename")} />
+        <Item icon={<IconFolder size={20} />} label={t("addToProject")} onClick={openProjects} />
+        <Item icon={<IconArchive size={20} />} label={t("archive")} onClick={() => patch({ archived: true }, t("archivedDone")).then(onDeleted)} />
+        <div className="cm-sep" />
+        <Item icon={<IconTrash size={20} />} label={t("delete")} onClick={del} danger />
+      </div>
+    </div>
+  );
+}
+
+const IconListIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+    <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+  </svg>
+);
+
+export const IconFiles = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+    <rect x="8" y="3" width="12" height="15" rx="2.5" />
+    <path d="M16 18v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2" />
+  </svg>
+);
+
+export const IconMore = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+    <circle cx="5" cy="12" r="1.7" />
+    <circle cx="12" cy="12" r="1.7" />
+    <circle cx="19" cy="12" r="1.7" />
+  </svg>
+);
