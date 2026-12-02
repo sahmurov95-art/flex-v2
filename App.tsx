@@ -7,23 +7,33 @@ import { Landing } from "./ui-Landing";
 import { AuthScreen } from "./ui-AuthScreen";
 import { Chat } from "./ui-Chat";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconMegaphone, IconPlus, IconSidebar, IconX } from "./ui-Icons";
+import { IconAlert, IconMegaphone, IconPlus, IconShare, IconSidebar, IconX } from "./ui-Icons";
 import { isSettingsSection, Settings } from "./ui-Settings";
 import type { SettingsSection } from "./ui-Settings";
 import { Sidebar } from "./ui-Sidebar";
 import { VoiceOverlay } from "./ui-VoiceOverlay";
 import { PreviewOverlay } from "./ui-Preview";
+import { ShareDialog, SharedView } from "./ui-Share";
+import { ProjectPage, ProjectsPage } from "./ui-Projects";
 
-type Route = { name: "chat"; id: string | null } | { name: "settings"; section: SettingsSection | null };
+type Route =
+  | { name: "chat"; id: string | null; projectId?: string | null }
+  | { name: "settings"; section: SettingsSection | null }
+  | { name: "projects" }
+  | { name: "project"; id: string };
 
 function parseRoute(): Route {
-  const h = location.hash.replace(/^#/, "").split("?")[0];
+  const [h, query = ""] = location.hash.replace(/^#/, "").split("?");
+  if (h === "/projects") return { name: "projects" };
+  const pm = h.match(/^\/p\/([0-9a-f-]{36})$/i);
+  if (pm) return { name: "project", id: pm[1] };
   if (h === "/admin") return { name: "settings", section: "admin" };
   if (h === "/settings") return { name: "settings", section: null };
   const sm = h.match(/^\/settings\/([a-z]+)$/);
   if (sm) return { name: "settings", section: isSettingsSection(sm[1]) ? sm[1] : null };
   const m = h.match(/^\/c\/([0-9a-f-]{36})$/i);
-  return { name: "chat", id: m ? m[1] : null };
+  const projectId = new URLSearchParams(query).get("project");
+  return { name: "chat", id: m ? m[1] : null, projectId: projectId && /^[0-9a-f-]{36}$/i.test(projectId) ? projectId : null };
 }
 
 const isMobile = () => matchMedia("(max-width: 820px)").matches;
@@ -38,6 +48,9 @@ export function App() {
   const [route, setRoute] = useState<Route>(parseRoute);
   const [sidebarOpen, setSidebarOpen] = useState(() => !isMobile());
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  // Public shared chat (/s/<id>) is readable without an account.
+  const sharedId = location.pathname.match(/^\/s\/([A-Za-z0-9_-]{10,40})\/?$/)?.[1] ?? null;
   const [title, setTitle] = useState("");
   const [hideAnnouncement, setHideAnnouncement] = useState(false);
   // Admin-only: payments due within 7 days / overdue (Settings → Xərclər). Hidden for the day once closed.
@@ -120,6 +133,7 @@ export function App() {
     onBack: () => navigate("/settings"),
   });
 
+  if (sharedId) return <SharedView shareId={sharedId} />;
   if (booting) {
     return (
       <div style={{ height: "100%", display: "grid", placeItems: "center" }}>
@@ -161,11 +175,17 @@ export function App() {
           ) : (
             <span style={{ width: 36 }} />
           )}
-          <div className="title">{route.name === "settings" ? "" : title}</div>
+          <div className="title">{route.name === "settings" || route.name === "projects" ? "" : title}</div>
+          {route.name === "chat" && route.id && (
+            <button className="icon-btn" onClick={() => setShareOpen(true)} aria-label={t("share")} title={t("share")}>
+              <IconShare />
+            </button>
+          )}
           <button className="icon-btn" onClick={() => navigate("")} aria-label={t("newChat")} title={t("newChat")}>
             <IconPlus />
           </button>
         </header>
+        {shareOpen && route.name === "chat" && route.id && <ShareDialog conversationId={route.id} onClose={() => setShareOpen(false)} />}
 
         {payAlerts.length > 0 && !hidePay && !(route.name === "settings" && route.section === "costs") && (
           <div className="announcement pay-alert">
@@ -208,8 +228,14 @@ export function App() {
 
         {route.name === "settings" ? (
           <Settings section={route.section} onNavigate={navigate} onLogout={logout} />
+        ) : route.name === "projects" ? (
+          <ProjectsPage onNavigate={navigate} />
+        ) : route.name === "project" ? (
+          <ProjectPage id={route.id} onNavigate={navigate} setTitle={setTitle} />
         ) : (
           <Chat
+            key={route.projectId && !activeId ? `p-${route.projectId}` : undefined}
+            projectId={route.id ? null : route.projectId ?? null}
             conversationId={activeId}
             onCreated={onCreated}
             onVoice={() => setVoiceOpen(true)}

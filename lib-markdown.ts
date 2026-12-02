@@ -10,6 +10,35 @@ const COPY_ICON =
 const PLAY_ICON =
   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>';
 
+const FILE_META: Record<string, { label: string; color: string }> = {
+  docx: { label: "Word", color: "#2b579a" },
+  pdf: { label: "PDF", color: "#d93f2b" },
+  xlsx: { label: "Excel", color: "#217346" },
+  pptx: { label: "PowerPoint", color: "#c43e1c" },
+};
+const FILE_ICON =
+  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+const DL_ICON =
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+
+function fileCard(text: string): string {
+  const nl = text.indexOf("\n");
+  let head: { type?: string; name?: string } = {};
+  try {
+    head = JSON.parse(nl < 0 ? text : text.slice(0, nl));
+  } catch {
+    /* header still streaming */
+  }
+  const type = String(head.type || "").toLowerCase();
+  const meta = FILE_META[type];
+  const body = nl < 0 ? "" : text.slice(nl + 1).replace(/^---\s*\n/, "");
+  if (!meta) return `<div class="file-card pending"><span class="file-ico">${FILE_ICON}</span><span class="file-info"><b>Fayl hazırlanır…</b></span></div>`;
+  const name = String(head.name || "Flex").replace(/\.(docx|pdf|xlsx|pptx)$/i, "").slice(0, 80);
+  const payload = encodeURIComponent(JSON.stringify({ type, name, content: body }));
+  const lines = body.split("\n").filter((l) => l.trim()).length;
+  return `<div class="file-card" data-file="${payload}"><span class="file-ico" style="color:${meta.color}">${FILE_ICON}</span><span class="file-info"><b>${escape(name)}.${type}</b><span>${meta.label} · ${lines} sətir</span></span><button class="file-dl" data-download>${DL_ICON}<span>Yüklə</span></button></div>`;
+}
+
 /** True when the text between $…$ looks like math rather than prices ("$5 and $10"). */
 const looksLikeMath = (s: string) => /[\\^_{}=a-zA-Z]/.test(s) && !/^\d[\d.,\s]*$/.test(s);
 
@@ -52,6 +81,8 @@ const marked = new Marked({
       const language = (lang || "").split(/\s/)[0].toLowerCase();
       // Diagrams: drawn by Mermaid (lazy-loaded) after render; the source stays visible until then.
       // data-src is URI-encoded: DOMPurify drops attribute values that contain "-->".
+      // Downloadable file: first line is a JSON header {"type":"docx|pdf|xlsx|pptx","name":"…"}, the rest is Markdown.
+      if (language === "flexfile") return fileCard(text);
       if (language === "mermaid")
         return `<div class="mermaid-block" data-src="${encodeURIComponent(text)}"><pre class="mermaid-src"><code>${escape(text)}</code></pre></div>`;
       let html: string;
@@ -77,7 +108,7 @@ export function renderMarkdown(src: string): string {
   const fences = (src.match(/^```/gm) || []).length;
   const text = fences % 2 ? `${src}\n\`\`\`` : src;
   const html = marked.parse(text, { async: false }) as string;
-  return DOMPurify.sanitize(html, { ADD_ATTR: ["target", "data-copy", "data-preview", "data-tex", "data-display", "data-src"] });
+  return DOMPurify.sanitize(html, { ADD_ATTR: ["target", "data-copy", "data-preview", "data-tex", "data-display", "data-src", "data-file", "data-download"] });
 }
 
 let katexP: Promise<typeof import("katex")> | null = null;

@@ -15,6 +15,7 @@ import {
   IconSidebar,
   IconTrash,
   IconArchive,
+  IconFolder,
   IconZap,
 } from "./ui-Icons";
 
@@ -143,6 +144,12 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             <IconPlus size={15} />
           </span>
           {t("newChat")}
+        </button>
+        <button className="nav-item" onClick={() => onNavigate("/projects")}>
+          <span className="new-dot ghost">
+            <IconFolder size={15} />
+          </span>
+          {t("projects")}
         </button>
       </div>
 

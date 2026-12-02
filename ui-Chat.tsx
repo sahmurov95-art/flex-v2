@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { api, ApiError, streamChat } from "./lib-api";
 import type { Message } from "./lib-api";
 import { greetingKey } from "./lib-i18n";
+import { ProjectChip } from "./ui-Projects";
 import { useApp } from "./state";
 import { Composer } from "./ui-Composer";
 import type { Attachment, ComposerOptions } from "./ui-Composer";
@@ -16,6 +17,8 @@ interface Props {
   onCreated: (id: string) => void;
   onVoice: () => void;
   setTitle: (t: string) => void;
+  /** New chat started from a project page: the server files it under that project. */
+  projectId?: string | null;
 }
 
 const DEFAULT_OPTS: ComposerOptions = {
@@ -34,7 +37,7 @@ const DEFAULT_OPTS: ComposerOptions = {
 let tempId = 0;
 const localId = () => `local-${++tempId}`;
 
-export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
+export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId = null }: Props) {
   const { t, lang, instructions, user, setCredits, upsertConversation, conversations, toast, config } = useApp();
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
@@ -152,6 +155,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
         {
           ...body,
           conversationId: convRef.current,
+          projectId: convRef.current ? undefined : projectId ?? undefined,
           model: opts.model,
           think: opts.think,
           effort: opts.effort,
@@ -359,6 +363,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
     return (
       <div className="welcome">
         <div className="welcome-hero">
+          {projectId && <ProjectChip projectId={projectId} />}
           <h1 className="welcome-title">
             <FlexMark size={44} glow />
             <span>

@@ -167,6 +167,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [user, config, lang, dictTick, theme, instructions, conversations, refreshConversations]
   );
 
+  // Non-React code (e.g. buttons inside rendered Markdown) can show a toast via window events.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const msg = String((e as CustomEvent).detail ?? "");
+      if (!msg) return;
+      setToastMsg(msg);
+      window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(() => setToastMsg(null), 2600);
+    };
+    window.addEventListener("flex:toast", on);
+    return () => window.removeEventListener("flex:toast", on);
+  }, []);
+
   return (
     <AppCtx.Provider value={value}>
       {children}

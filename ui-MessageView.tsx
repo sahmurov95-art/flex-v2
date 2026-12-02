@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { Message } from "./lib-api";
 import { enhanceRendered, renderMarkdown } from "./lib-markdown";
+import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
@@ -25,7 +26,46 @@ function openPreview(code: string) {
 }
 
 /** Handles the copy / preview buttons injected into rendered code blocks. */
+/** Builds the Word/PDF/Excel/PowerPoint file on the server from the card's Markdown and downloads it. */
+async function downloadFile(btn: HTMLElement) {
+  const card = btn.closest(".file-card") as HTMLElement | null;
+  if (!card?.dataset.file || btn.dataset.busy) return;
+  const label = btn.querySelector("span");
+  const prev = label?.textContent;
+  btn.dataset.busy = "1";
+  if (label) label.textContent = "…";
+  try {
+    const { type, name, content } = JSON.parse(decodeURIComponent(card.dataset.file)) as { type: string; name: string; content: string };
+    const r = await fetch("/api/files/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token ?? ""}` },
+      body: JSON.stringify({ type, name, content }),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name}.${type}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    if (label) label.textContent = "✓";
+  } catch (err) {
+    if (label) label.textContent = "Xəta";
+    window.dispatchEvent(new CustomEvent("flex:toast", { detail: (err as Error).message }));
+  } finally {
+    delete btn.dataset.busy;
+    setTimeout(() => label && prev && (label.textContent = prev), 2000);
+  }
+}
+
 function onMarkdownClick(e: MouseEvent<HTMLDivElement>) {
+  const dl = (e.target as HTMLElement).closest("[data-download]") as HTMLElement | null;
+  if (dl) {
+    downloadFile(dl);
+    return;
+  }
   const pv = (e.target as HTMLElement).closest("[data-preview]") as HTMLElement | null;
   if (pv) {
     openPreview(pv.closest(".code-block")?.querySelector("code")?.textContent ?? "");

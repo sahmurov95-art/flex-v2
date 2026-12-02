@@ -12,6 +12,7 @@ import type { MessageRow } from "./server-store.ts";
 import { connectorHint, connectorTools } from "./server-connectors.ts";
 import { addTokens, recordAiUsage } from "./server-costs.ts";
 import { memoryPrompt, updateMemory } from "./server-memory.ts";
+import { projectPrompt, userProjectId } from "./server-projects.ts";
 import { assertDailyMessages, planOf } from "./server-billing.ts";
 import type { Proposal } from "./server-connectors.ts";
 import { recordError } from "./server-system.ts";
@@ -31,6 +32,11 @@ function systemPrompt(opts: {
     "Be direct: lead with the answer, keep it as long as needed and no longer. Use Markdown (headings, lists, tables, fenced code with language tags) when it helps readability.",
     "If you are not sure about something, say so instead of guessing.",
     "Math renders with KaTeX: use $...$ inline and $$...$$ on its own lines for display formulas. Diagrams render from ```mermaid code blocks (flowchart, sequence, gantt, mindmap…) — use one when a picture explains structure or flow better than text.",
+    "You CAN create downloadable files. When the user asks for a Word document, PDF, Excel spreadsheet or PowerPoint presentation (or a report/CV/letter/table/slides they want as a file), " +
+      "write ONE fenced block with language `flexfile`: first line a JSON header {\"type\":\"docx\"|\"pdf\"|\"xlsx\"|\"pptx\",\"name\":\"short file name\"}, then the full content in Markdown. " +
+      "docx/pdf: headings, paragraphs, lists, tables. xlsx: one Markdown table per sheet (a heading above names the sheet; numbers as plain numbers; formulas start with =, e.g. =SUM(B2:B9)). " +
+      "pptx: '# Title' + subtitle line for the cover, then '## Slide title' per slide with 3–6 short bullets (tables allowed). Write the complete content — never placeholders. " +
+      "Before the block, one short sentence; after it, nothing long. The app shows a download card; never say you cannot create files.",
   ];
   if (opts.code)
     lines.push(
@@ -53,7 +59,7 @@ export function chatRouter(): Router {
     "/conversations",
     ah(async (req: AuthedRequest, res) => {
       const rows = await q(
-        `select id, title, updated_at, pinned, archived from conversations
+        `select id, title, updated_at, pinned, archived, project_id from conversations
          where user_id = $1 order by pinned desc, updated_at desc limit 300`,
         [req.user!.id]
       );
@@ -262,6 +268,10 @@ export function chatRouter(): Router {
       let userMessageId: string | null = null;
       const fileName = attachment?.name ? String(attachment.name).replace(/[\r\n]/g, " ").slice(0, 120) : "";
       const conv = await ensureConversation(user.id, body.conversationId, content || fileName || "Şəkil");
+      if (conv.created) {
+        const pid = await userProjectId(user.id, body.projectId);
+        if (pid) await q("update conversations set project_id = $1 where id = $2", [pid, conv.id]);
+      }
 
       // Persist the user's turn (unless regenerating the last answer).
       // Earlier answers to the same question, kept so the user can flip between versions (‹ 1/2 ›).
@@ -384,6 +394,7 @@ export function chatRouter(): Router {
             code,
           }) +
           (await memoryPrompt(user.id).catch(() => "")) +
+          (await projectPrompt(conv.id).catch(() => "")) +
           (toolkit ? `\n\n${toolkit.prompt}` : research || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`);
 
         for (let round = 0; round < 8; round++) {

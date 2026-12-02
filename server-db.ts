@@ -116,6 +116,33 @@ create table if not exists memories (
 );
 create index if not exists memories_user_idx on memories (user_id, created_at);
 
+-- Projects: folders of chats with their own instructions and knowledge files
+create table if not exists projects (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null references users(id) on delete cascade,
+  name         text not null,
+  instructions text not null default '',
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+create index if not exists projects_user_idx on projects (user_id, updated_at desc);
+create table if not exists project_files (
+  id         uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  name       text not null,
+  mime       text not null default '',
+  size       integer not null default 0,
+  content    text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists project_files_idx on project_files (project_id);
+alter table conversations add column if not exists project_id uuid references projects(id) on delete set null;
+create index if not exists conversations_project_idx on conversations (project_id);
+
+-- Shared chats (public read-only snapshot by link)
+alter table conversations add column if not exists share_id text unique;
+alter table conversations add column if not exists shared_at timestamptz;
+
 -- Archived chats (hidden from the main list, kept)
 alter table conversations add column if not exists archived boolean not null default false;
 
