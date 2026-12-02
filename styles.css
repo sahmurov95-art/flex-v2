@@ -1130,3 +1130,12 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
   .stat:hover, .today-tile:hover { transform: none; box-shadow: none; }
   .btn-secondary:hover, .chip:hover { box-shadow: none; }
 }
+
+/* Touch feel for list rows (phones have no hover, so the press itself must be visible). */
+.history-item, .menu-item, .sheet-row, .settings-row, .mem-item, .sc-card {
+  transition: background 0.18s, transform 0.28s var(--spring);
+}
+.history-item:active, .menu-item:active, .sheet-row:active, .mem-item:active { background: var(--bg-active); transform: scale(0.985); transition-duration: 0.08s; }
+.sc-card:active { transform: scale(0.97); transition-duration: 0.08s; }
+.msg-actions button:active { transform: scale(0.85); }
+.msg-actions button { transition: transform 0.28s var(--spring), color 0.15s, background 0.15s; }
