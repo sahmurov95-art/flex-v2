@@ -432,6 +432,240 @@ const GITHUB_TOOLS: ToolDef[] = [
   },
 ];
 
+
+// ---------------------------------------------------------------------------
+// Google (Drive · Gmail · Calendar — read-only) and Notion
+// ---------------------------------------------------------------------------
+
+const GOOGLE_ID = () => env("GOOGLE_CLIENT_ID");
+const GOOGLE_SECRET = () => env("GOOGLE_CLIENT_SECRET");
+export const googleConfigured = () => Boolean(GOOGLE_ID() && GOOGLE_SECRET()) && env("GOOGLE_CONNECTOR_DISABLED") !== "true";
+const GOOGLE_SCOPES = [
+  "openid",
+  "email",
+  "https://www.googleapis.com/auth/drive.readonly",
+  "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/calendar.readonly",
+].join(" ");
+
+const NOTION_ID = () => env("NOTION_CLIENT_ID");
+const NOTION_SECRET = () => env("NOTION_CLIENT_SECRET");
+export const notionConfigured = () => Boolean(NOTION_ID() && NOTION_SECRET());
+
+interface GoogleTokens {
+  access: string;
+  refresh: string;
+  exp: number;
+}
+
+/** Valid Google access token for the user (refreshes and re-saves when it expired). */
+async function googleToken(userId: string): Promise<{ account: string; token: string } | null> {
+  const conn = await getConnection(userId, "google");
+  if (!conn) return null;
+  let t: GoogleTokens;
+  try {
+    t = JSON.parse(conn.token);
+  } catch {
+    return null;
+  }
+  if (t.exp > Date.now() + 60_000) return { account: conn.account, token: t.access };
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: GOOGLE_ID(), client_secret: GOOGLE_SECRET(), refresh_token: t.refresh, grant_type: "refresh_token" }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
+  if (!j.access_token) return null;
+  t = { ...t, access: j.access_token, exp: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  await q("update connections set token = $1 where user_id = $2 and provider = 'google'", [encrypt(JSON.stringify(t)), userId]);
+  return { account: conn.account, token: t.access };
+}
+
+async function gapi(token: string, url: string, raw = false): Promise<any> {
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) {
+    const body = await r.text().catch(() => "");
+    throw new Error(`Google ${r.status}: ${body.slice(0, 200)}`);
+  }
+  return raw ? r.text() : r.json();
+}
+
+const b64urlText = (s: string) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+function gmailBody(payload: any): string {
+  if (!payload) return "";
+  if (payload.mimeType === "text/plain" && payload.body?.data) return b64urlText(payload.body.data);
+  for (const part of payload.parts ?? []) {
+    const t = gmailBody(part);
+    if (t) return t;
+  }
+  if (payload.mimeType === "text/html" && payload.body?.data)
+    return b64urlText(payload.body.data).replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  return "";
+}
+
+type GTool = { label: string; declaration: { name: string; description: string; parameters: unknown }; run: (token: string, a: Record<string, unknown>) => Promise<unknown> };
+
+const GOOGLE_TOOLS: GTool[] = [
+  {
+    label: "Drive axtarış",
+    declaration: {
+      name: "google_drive_search",
+      description: "Search the user's Google Drive files by name or full text. Returns id, name, type, modified time, link.",
+      parameters: obj({ query: str("Words to search for"), max: { type: "NUMBER", description: "Max results (default 10)" } }, ["query"]),
+    },
+    run: async (t, a) => {
+      const term = String(a.query ?? "").replace(/'/g, "\\'");
+      const qs = new URLSearchParams({
+        q: `(name contains '${term}' or fullText contains '${term}') and trashed = false`,
+        pageSize: String(Math.min(20, Number(a.max) || 10)),
+        fields: "files(id,name,mimeType,modifiedTime,webViewLink,owners(displayName))",
+        orderBy: "modifiedTime desc",
+      });
+      return (await gapi(t, `https://www.googleapis.com/drive/v3/files?${qs}`)).files;
+    },
+  },
+  {
+    label: "Drive faylı",
+    declaration: {
+      name: "google_drive_read",
+      description: "Read the text content of a Google Drive file by id (Docs, Sheets as CSV, Slides, text files).",
+      parameters: obj({ file_id: str("Drive file id") }, ["file_id"]),
+    },
+    run: async (t, a) => {
+      const id = encodeURIComponent(String(a.file_id ?? ""));
+      const meta = await gapi(t, `https://www.googleapis.com/drive/v3/files/${id}?fields=id,name,mimeType,webViewLink`);
+      const exportAs: Record<string, string> = {
+        "application/vnd.google-apps.document": "text/plain",
+        "application/vnd.google-apps.spreadsheet": "text/csv",
+        "application/vnd.google-apps.presentation": "text/plain",
+      };
+      let text: string;
+      if (exportAs[meta.mimeType]) text = await gapi(t, `https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=${encodeURIComponent(exportAs[meta.mimeType])}`, true);
+      else if (/^text\/|json|xml|csv/.test(meta.mimeType)) text = await gapi(t, `https://www.googleapis.com/drive/v3/files/${id}?alt=media`, true);
+      else return { ...meta, note: "This file type (e.g. PDF/image) can't be read as text here; ask the user to attach it to the chat instead." };
+      return { name: meta.name, link: meta.webViewLink, content: cut(text, 60_000) };
+    },
+  },
+  {
+    label: "Gmail axtarış",
+    declaration: {
+      name: "gmail_search",
+      description: "Search the user's Gmail with Gmail search syntax (e.g. 'from:bank newer_than:7d', 'is:unread'). Returns id, from, subject, date, snippet.",
+      parameters: obj({ query: str("Gmail search query"), max: { type: "NUMBER", description: "Max results (default 10)" } }, ["query"]),
+    },
+    run: async (t, a) => {
+      const qs = new URLSearchParams({ q: String(a.query ?? ""), maxResults: String(Math.min(20, Number(a.max) || 10)) });
+      const list = await gapi(t, `https://gmail.googleapis.com/gmail/v1/users/me/messages?${qs}`);
+      const out = [];
+      for (const m of (list.messages ?? []).slice(0, 20)) {
+        const d = await gapi(t, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`);
+        const h = Object.fromEntries((d.payload?.headers ?? []).map((x: any) => [x.name.toLowerCase(), x.value]));
+        out.push({ id: m.id, from: h.from, subject: h.subject, date: h.date, snippet: d.snippet });
+      }
+      return out;
+    },
+  },
+  {
+    label: "Gmail məktubu",
+    declaration: {
+      name: "gmail_read",
+      description: "Read one Gmail message (headers + plain text body) by id.",
+      parameters: obj({ message_id: str("Gmail message id") }, ["message_id"]),
+    },
+    run: async (t, a) => {
+      const d = await gapi(t, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(String(a.message_id ?? ""))}?format=full`);
+      const h = Object.fromEntries((d.payload?.headers ?? []).map((x: any) => [x.name.toLowerCase(), x.value]));
+      return { from: h.from, to: h.to, subject: h.subject, date: h.date, body: cut(gmailBody(d.payload), 30_000) };
+    },
+  },
+  {
+    label: "Təqvim",
+    declaration: {
+      name: "calendar_events",
+      description: "List events from the user's primary Google Calendar between now and N days ahead (optionally matching text).",
+      parameters: obj({ days: { type: "NUMBER", description: "Days ahead (default 7, max 60)" }, query: str("Optional text to match") }),
+    },
+    run: async (t, a) => {
+      const days = Math.min(60, Math.max(1, Number(a.days) || 7));
+      const qs = new URLSearchParams({
+        timeMin: new Date().toISOString(),
+        timeMax: new Date(Date.now() + days * 86_400_000).toISOString(),
+        singleEvents: "true",
+        orderBy: "startTime",
+        maxResults: "50",
+        ...(a.query ? { q: String(a.query) } : {}),
+      });
+      const r = await gapi(t, `https://www.googleapis.com/calendar/v3/calendars/primary/events?${qs}`);
+      return (r.items ?? []).map((e: any) => ({
+        title: e.summary,
+        start: e.start?.dateTime ?? e.start?.date,
+        end: e.end?.dateTime ?? e.end?.date,
+        location: e.location,
+        attendees: (e.attendees ?? []).slice(0, 10).map((x: any) => x.email),
+        link: e.htmlLink,
+      }));
+    },
+  },
+];
+
+async function notion(token: string, path: string, body?: unknown): Promise<any> {
+  const r = await fetch(`https://api.notion.com/v1${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${token}`, "Notion-Version": "2022-06-28", ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!r.ok) throw new Error(`Notion ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
+  return r.json();
+}
+const notionTitle = (p: any) => {
+  for (const v of Object.values(p?.properties ?? {}) as any[]) if (v?.type === "title") return (v.title ?? []).map((x: any) => x.plain_text).join("");
+  return (p?.title ?? []).map((x: any) => x.plain_text).join("") || "Untitled";
+};
+
+const NOTION_TOOLS: GTool[] = [
+  {
+    label: "Notion axtarış",
+    declaration: {
+      name: "notion_search",
+      description: "Search the user's Notion pages and databases shared with Flex. Returns id, title, url, last edited.",
+      parameters: obj({ query: str("Words to search for") }, ["query"]),
+    },
+    run: async (t, a) => {
+      const r = await notion(t, "/search", { query: String(a.query ?? ""), page_size: 15 });
+      return (r.results ?? []).map((p: any) => ({ id: p.id, type: p.object, title: notionTitle(p), url: p.url, edited: p.last_edited_time }));
+    },
+  },
+  {
+    label: "Notion səhifəsi",
+    declaration: {
+      name: "notion_read_page",
+      description: "Read the text of a Notion page by id.",
+      parameters: obj({ page_id: str("Notion page id") }, ["page_id"]),
+    },
+    run: async (t, a) => {
+      const id = encodeURIComponent(String(a.page_id ?? ""));
+      const page = await notion(t, `/pages/${id}`);
+      const lines: string[] = [];
+      let cursor: string | undefined;
+      for (let i = 0; i < 5; i++) {
+        const r = await notion(t, `/blocks/${id}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ""}`);
+        for (const b of r.results ?? []) {
+          const v = b[b.type];
+          const text = (v?.rich_text ?? []).map((x: any) => x.plain_text).join("");
+          if (!text && b.type !== "divider") continue;
+          const prefix = ({ heading_1: "# ", heading_2: "## ", heading_3: "### ", bulleted_list_item: "- ", numbered_list_item: "1. ", to_do: v?.checked ? "[x] " : "[ ] ", quote: "> " } as Record<string, string>)[b.type] ?? "";
+          lines.push(b.type === "divider" ? "---" : prefix + text);
+        }
+        if (!r.has_more) break;
+        cursor = r.next_cursor;
+      }
+      return { title: notionTitle(page), url: page.url, content: cut(lines.join("\n"), 60_000) };
+    },
+  },
+];
+
 export interface ConnectorToolkit {
   declarations: ToolDef["declaration"][];
   prompt: string;
@@ -439,45 +673,88 @@ export interface ConnectorToolkit {
   run: (name: string, args: Record<string, unknown>) => Promise<{ response: Record<string, unknown>; proposal?: Proposal }>;
 }
 
-/** Prompt line for users who have NOT connected GitHub yet, so Flex points them to the right place. */
+/** Prompt line for users who have NOT connected some apps yet, so Flex points them to the right place. */
 export async function connectorHint(userId: string): Promise<string> {
-  if (!githubConfigured() || (await getConnection(userId, "github"))) return "";
+  const missing: string[] = [];
+  if (githubConfigured() && !(await getConnection(userId, "github"))) missing.push("GitHub (their code/repos, changing their app or website)");
+  if (googleConfigured() && !(await getConnection(userId, "google"))) missing.push("Google (Drive files, Gmail, Calendar)");
+  if (notionConfigured() && !(await getConnection(userId, "notion"))) missing.push("Notion (pages)");
+  if (!missing.length) return "";
   return (
-    "GitHub is NOT connected for this user, so you cannot see or change their repositories right now. If they ask about their " +
-    "GitHub repos or code, or ask you to change their app/website (e.g. Flex or viviinn), tell them in one short sentence to open " +
-    "Settings → Connectors (Ayarlar → Qoşulmalar) and press “Connect” (Qoş) next to GitHub — after that you can read their code " +
-    "and prepare changes they publish with one button. Don't give generic manual instructions instead."
+    `These apps are NOT connected for this user: ${missing.join("; ")}. If they ask about data in one of them, tell them in one ` +
+    `short sentence to open Settings → Connectors (Ayarlar → Qoşulmalar) and press “Connect” (Qoş) — then you can read it. ` +
+    `Don't give generic manual instructions instead.`
   );
 }
 
-/** Tools available to this user's chat, or null when nothing is connected. */
+/** Tools available to this user's chat (all connected apps), or null when nothing is connected. */
 export async function connectorTools(userId: string): Promise<ConnectorToolkit | null> {
-  if (!githubConfigured()) return null;
-  const conn = await getConnection(userId, "github");
-  if (!conn) return null;
-  const byName = new Map(GITHUB_TOOLS.map((t) => [t.declaration.name, t]));
-  return {
-    declarations: GITHUB_TOOLS.map((t) => t.declaration),
-    prompt:
-      `The user has connected their GitHub account (@${conn.account}). Use the github_* tools whenever the request is about ` +
-      `their repositories, code, issues, pull requests or commits — look things up instead of guessing, read the relevant files ` +
-      `before answering, and cite file paths. Don't call tools for unrelated questions.\n` +
-      `CHANGING CODE (e.g. "change the design of X", "fix this bug on my site", "add a feature to Flex"): act as a careful senior engineer. ` +
-      `1) Find the right repo and files (github_repo_tree, github_search_code, github_read_file) and read every file you will touch. ` +
-      `2) Make the smallest complete change that fits the project's existing style and stack; keep everything else working; never add secrets to code. ` +
-      `3) Call github_propose_changes ONCE with all files (prefer \`edits\` for existing large files). ` +
-      `4) Then explain briefly what you changed, any risk, and tell the user to review and press "Yayımla" (publish) under your message; ` +
-      `after publishing, the site redeploys automatically (Railway/Cloudflare) in a few minutes, and "Geri qaytar" undoes it. ` +
-      `If the request is ambiguous or risky (payments, auth, deleting data), ask one short question before proposing. ` +
-      `The Flex app itself lives in sahmurov95-art/flex-v2 (Node/Express + React, flat file layout, plain CSS in styles.css).`,
-    labelFor: (name) => `GitHub · ${byName.get(name)?.label ?? name}`,
-    run: async (name, args) => {
-      const tool = byName.get(name);
-      if (!tool) return { response: { error: "Naməlum alət." } };
-      try {
-        const out = (await tool.run(conn.token, args ?? {})) as any;
+  const declarations: ToolDef["declaration"][] = [];
+  const prompts: string[] = [];
+  const labels = new Map<string, string>();
+  const runners = new Map<string, (args: Record<string, unknown>) => Promise<{ response: Record<string, unknown>; proposal?: Proposal }>>();
+
+  const ghConn = githubConfigured() ? await getConnection(userId, "github") : null;
+  if (ghConn) {
+    for (const tool of GITHUB_TOOLS) {
+      declarations.push(tool.declaration);
+      labels.set(tool.declaration.name, `GitHub · ${tool.label}`);
+      runners.set(tool.declaration.name, async (args) => {
+        const out = (await tool.run(ghConn.token, args ?? {})) as any;
         if (out && typeof out === "object" && "__proposal" in out) return { response: { result: out.__result }, proposal: out.__proposal };
         return { response: { result: out } };
+      });
+    }
+    prompts.push(
+      `The user has connected their GitHub account (@${ghConn.account}). Use the github_* tools whenever the request is about ` +
+        `their repositories, code, issues, pull requests or commits — look things up instead of guessing, read the relevant files ` +
+        `before answering, and cite file paths. Don't call tools for unrelated questions.\n` +
+        `CHANGING CODE (e.g. "change the design of X", "fix this bug on my site", "add a feature to Flex"): act as a careful senior engineer. ` +
+        `1) Find the right repo and files (github_repo_tree, github_search_code, github_read_file) and read every file you will touch. ` +
+        `2) Make the smallest complete change that fits the project's existing style and stack; keep everything else working; never add secrets to code. ` +
+        `3) Call github_propose_changes ONCE with all files (prefer \`edits\` for existing large files). ` +
+        `4) Then explain briefly what you changed, any risk, and tell the user to review and press "Yayımla" (publish) under your message; ` +
+        `after publishing, the site redeploys automatically (Railway/Cloudflare) in a few minutes, and "Geri qaytar" undoes it. ` +
+        `If the request is ambiguous or risky (payments, auth, deleting data), ask one short question before proposing. ` +
+        `The Flex app itself lives in sahmurov95-art/flex-v2 (Node/Express + React, flat file layout, plain CSS in styles.css).`
+    );
+  }
+
+  const g = googleConfigured() ? await googleToken(userId).catch(() => null) : null;
+  if (g) {
+    for (const tool of GOOGLE_TOOLS) {
+      declarations.push(tool.declaration as ToolDef["declaration"]);
+      labels.set(tool.declaration.name, `Google · ${tool.label}`);
+      runners.set(tool.declaration.name, async (args) => ({ response: { result: await tool.run(g.token, args ?? {}) } }));
+    }
+    prompts.push(
+      `The user has connected Google (${g.account}) read-only: Drive, Gmail and Calendar. Use google_drive_*, gmail_* and calendar_events ` +
+        `when they ask about their files, emails or schedule (e.g. "what meetings do I have tomorrow", "find the contract in Drive", ` +
+        `"summarise unread emails from today"). Search first, then read. Quote only what is needed; never forward or expose emails to anyone. ` +
+        `You cannot send emails or change anything there.`
+    );
+  }
+
+  const n = notionConfigured() ? await getConnection(userId, "notion") : null;
+  if (n) {
+    for (const tool of NOTION_TOOLS) {
+      declarations.push(tool.declaration as ToolDef["declaration"]);
+      labels.set(tool.declaration.name, `Notion · ${tool.label}`);
+      runners.set(tool.declaration.name, async (args) => ({ response: { result: await tool.run(n.token, args ?? {}) } }));
+    }
+    prompts.push(`The user has connected Notion (${n.account}). Use notion_search then notion_read_page when they ask about their notes, docs or plans in Notion.`);
+  }
+
+  if (!declarations.length) return null;
+  return {
+    declarations,
+    prompt: prompts.join("\n\n"),
+    labelFor: (name) => labels.get(name) ?? name,
+    run: async (name, args) => {
+      const fn = runners.get(name);
+      if (!fn) return { response: { error: "Naməlum alət." } };
+      try {
+        return await fn(args ?? {});
       } catch (e) {
         return { response: { error: (e as Error).message } };
       }
@@ -523,6 +800,65 @@ export function connectorsRouter(): Router {
     })
   );
 
+  r.get(
+    "/google/callback",
+    ah(async (req: Request, res: Response) => {
+      const back = (status: string) => res.redirect(`${origin(req)}/#/settings/connectors?google=${status}`);
+      const userId = readState(String(req.query.state ?? ""));
+      if (!userId || !req.query.code || !googleConfigured()) return back("error");
+      const tokRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code: String(req.query.code),
+          client_id: GOOGLE_ID(),
+          client_secret: GOOGLE_SECRET(),
+          redirect_uri: `${origin(req)}/api/connectors/google/callback`,
+          grant_type: "authorization_code",
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const tok = (await tokRes.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; id_token?: string };
+      if (!tok.access_token || !tok.refresh_token) return back("error");
+      let email = "";
+      try {
+        email = JSON.parse(Buffer.from(String(tok.id_token).split(".")[1], "base64url").toString("utf8")).email ?? "";
+      } catch {
+        /* optional */
+      }
+      const blob: GoogleTokens = { access: tok.access_token, refresh: tok.refresh_token, exp: Date.now() + (tok.expires_in ?? 3600) * 1000 };
+      await q(
+        `insert into connections (user_id, provider, account, token, scopes) values ($1, 'google', $2, $3, $4)
+         on conflict (user_id, provider) do update set account = excluded.account, token = excluded.token, scopes = excluded.scopes, created_at = now()`,
+        [userId, email, encrypt(JSON.stringify(blob)), tok.scope ?? ""]
+      );
+      back("connected");
+    })
+  );
+
+  r.get(
+    "/notion/callback",
+    ah(async (req: Request, res: Response) => {
+      const back = (status: string) => res.redirect(`${origin(req)}/#/settings/connectors?notion=${status}`);
+      const userId = readState(String(req.query.state ?? ""));
+      if (!userId || !req.query.code || !notionConfigured()) return back("error");
+      const tokRes = await fetch("https://api.notion.com/v1/oauth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Basic ${Buffer.from(`${NOTION_ID()}:${NOTION_SECRET()}`).toString("base64")}` },
+        body: JSON.stringify({ grant_type: "authorization_code", code: String(req.query.code), redirect_uri: `${origin(req)}/api/connectors/notion/callback` }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const tok = (await tokRes.json().catch(() => ({}))) as { access_token?: string; workspace_name?: string };
+      if (!tok.access_token) return back("error");
+      await q(
+        `insert into connections (user_id, provider, account, token, scopes) values ($1, 'notion', $2, $3, '')
+         on conflict (user_id, provider) do update set account = excluded.account, token = excluded.token, created_at = now()`,
+        [userId, tok.workspace_name ?? "Notion", encrypt(tok.access_token)]
+      );
+      back("connected");
+    })
+  );
+
   r.use(requireUser);
 
   r.get(
@@ -532,20 +868,12 @@ export function connectorsRouter(): Router {
         "select provider, account, created_at from connections where user_id = $1",
         [req.user!.id]
       );
-      const gh = rows.find((x) => x.provider === "github");
       const locked = (await planOf(req.user!)).id === "free";
-      res.json({
-        connectors: [
-          {
-            id: "github",
-            available: githubConfigured(),
-            locked,
-            connected: Boolean(gh),
-            account: gh?.account ?? null,
-            connectedAt: gh?.created_at ?? null,
-          },
-        ],
-      });
+      const item = (id: string, available: boolean) => {
+        const c = rows.find((x) => x.provider === id);
+        return { id, available, locked, connected: Boolean(c), account: c?.account ?? null, connectedAt: c?.created_at ?? null };
+      };
+      res.json({ connectors: [item("github", githubConfigured()), item("google", googleConfigured()), item("notion", notionConfigured())] });
     })
   );
 
@@ -627,6 +955,53 @@ export function connectorsRouter(): Router {
 
       await q("update messages set meta = jsonb_set(meta, '{proposals}', $1::jsonb) where id = $2", [JSON.stringify(proposals), messageId]);
       res.json({ ok: true, proposal: p });
+    })
+  );
+
+  r.post(
+    "/:provider/start",
+    ah(async (req: AuthedRequest, res) => {
+      const provider = req.params.provider;
+      if ((await planOf(req.user!)).id === "free") throw new HttpError(403, "Qoşulmalar Plus və Pro planlarında mövcuddur.", "PLAN_REQUIRED");
+      if (provider === "google") {
+        if (!googleConfigured()) throw new HttpError(503, "Google qoşulması hələ aktiv deyil.");
+        const qs = new URLSearchParams({
+          client_id: GOOGLE_ID(),
+          redirect_uri: `${origin(req)}/api/connectors/google/callback`,
+          response_type: "code",
+          scope: GOOGLE_SCOPES,
+          access_type: "offline",
+          prompt: "consent",
+          include_granted_scopes: "true",
+          state: makeState(req.user!.id),
+        });
+        return res.json({ url: `https://accounts.google.com/o/oauth2/v2/auth?${qs}` });
+      }
+      if (provider === "notion") {
+        if (!notionConfigured()) throw new HttpError(503, "Notion qoşulması hələ aktiv deyil.");
+        const qs = new URLSearchParams({
+          client_id: NOTION_ID(),
+          redirect_uri: `${origin(req)}/api/connectors/notion/callback`,
+          response_type: "code",
+          owner: "user",
+          state: makeState(req.user!.id),
+        });
+        return res.json({ url: `https://api.notion.com/v1/oauth/authorize?${qs}` });
+      }
+      throw new HttpError(404, "Naməlum qoşulma.");
+    })
+  );
+
+  r.delete(
+    "/:provider(google|notion)",
+    ah(async (req: AuthedRequest, res) => {
+      const provider = req.params.provider;
+      if (provider === "google") {
+        const t = await googleToken(req.user!.id).catch(() => null);
+        if (t) fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(t.token)}`, { method: "POST" }).catch(() => {});
+      }
+      await q("delete from connections where user_id = $1 and provider = $2", [req.user!.id, provider]);
+      res.json({ ok: true });
     })
   );
 

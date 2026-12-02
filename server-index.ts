@@ -23,13 +23,15 @@ import { memoryRouter } from "./server-memory.ts";
 import { filesRouter } from "./server-files.ts";
 import { shareRouter } from "./server-share.ts";
 import { projectsRouter } from "./server-projects.ts";
+import { pushRouter } from "./server-push.ts";
+import { startTaskRunner, tasksRouter } from "./server-tasks.ts";
 import { i18nRouter } from "./server-i18n.ts";
 import { Marked } from "marked";
 import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
 
 // Flat layout: every file lives in the project root.
 const root = path.dirname(fileURLToPath(import.meta.url));
-const ROOT_ASSETS = ["favicon.svg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const ROOT_ASSETS = ["favicon.svg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "sw.js"];
 
 async function main() {
   assertConfig();
@@ -90,6 +92,8 @@ async function main() {
   app.use("/api/memory", memoryRouter());
   app.use("/api/files", filesRouter());
   app.use("/api/projects", projectsRouter());
+  app.use("/api/push", pushRouter());
+  app.use("/api/tasks", tasksRouter());
   app.use("/api", shareRouter());
   app.use("/api/i18n", i18nRouter());
   app.use("/api", mediaRouter());
@@ -161,6 +165,7 @@ ${md.parse(doc.body[lang]) as string}
 
   const server = http.createServer(app);
   attachLive(server);
+  startTaskRunner();
 
   if (!config.isProd) {
     const { createServer } = await import("vite");
@@ -174,7 +179,7 @@ ${md.parse(doc.body[lang]) as string}
     const dist = path.join(root, "dist");
     for (const name of ROOT_ASSETS) {
       app.get(`/${name}`, (_req, res) =>
-        res.sendFile(path.join(root, name), { maxAge: name === "manifest.webmanifest" ? 0 : "1d" })
+        res.sendFile(path.join(root, name), { maxAge: name === "manifest.webmanifest" || name === "sw.js" ? 0 : "1d" })
       );
     }
     if (fs.existsSync(dist)) {

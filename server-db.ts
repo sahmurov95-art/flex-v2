@@ -116,6 +116,45 @@ create table if not exists memories (
 );
 create index if not exists memories_user_idx on memories (user_id, created_at);
 
+-- Notifications (in-app list + Web Push)
+create table if not exists push_subscriptions (
+  id         bigserial primary key,
+  user_id    uuid not null references users(id) on delete cascade,
+  endpoint   text unique not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists notifications (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references users(id) on delete cascade,
+  title      text not null,
+  body       text not null default '',
+  url        text not null default '/',
+  pushed_at  timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_idx on notifications (user_id, created_at desc);
+
+-- Scheduled tasks ("every morning send me a news summary")
+create table if not exists scheduled_tasks (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null references users(id) on delete cascade,
+  title           text not null,
+  prompt          text not null,
+  schedule        text not null default 'daily',
+  hour            integer not null default 9,
+  minute          integer not null default 0,
+  weekday         integer,
+  tz              text not null default 'Asia/Baku',
+  research        boolean not null default true,
+  enabled         boolean not null default true,
+  conversation_id uuid references conversations(id) on delete set null,
+  last_run_at     timestamptz,
+  last_error      text,
+  next_run_at     timestamptz,
+  created_at      timestamptz not null default now()
+);
+create index if not exists scheduled_tasks_due_idx on scheduled_tasks (next_run_at) where enabled;
+
 -- Projects: folders of chats with their own instructions and knowledge files
 create table if not exists projects (
   id           uuid primary key default gen_random_uuid(),

@@ -48,3 +48,15 @@ PADDLE_ENV=sandbox
 # FLEX_TTS_VOICE_MALE=Charon
 # V1_TTS_DEADLINE_MS=4800
 # V1_TTS_RATE_LIMIT_PER_MIN=60
+
+# Connectors: Google (Drive/Gmail/Calendar, read-only) reuses GOOGLE_CLIENT_ID/SECRET.
+# Add redirect URI in Google Cloud → Credentials: https://<your-domain>/api/connectors/google/callback
+# GOOGLE_CONNECTOR_DISABLED=true   # hide the Google connector
+# Notion public integration (notion.so/my-integrations): redirect https://<your-domain>/api/connectors/notion/callback
+# NOTION_CLIENT_ID=
+# NOTION_CLIENT_SECRET=
+
+# Web Push (optional; generated automatically and stored in the DB if not set)
+# VAPID_PUBLIC_KEY=
+# VAPID_PRIVATE_KEY=
+# VAPID_CONTACT=support@flexmind.app

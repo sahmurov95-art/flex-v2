@@ -24,6 +24,7 @@ function systemPrompt(opts: {
   think: boolean;
   research: boolean;
   code: boolean;
+  analyze?: boolean;
 }): string {
   const lines = [
     `You are Flex (${opts.modelLabel}), a thoughtful, precise and warm AI assistant.`,
@@ -32,6 +33,12 @@ function systemPrompt(opts: {
     "Be direct: lead with the answer, keep it as long as needed and no longer. Use Markdown (headings, lists, tables, fenced code with language tags) when it helps readability.",
     "If you are not sure about something, say so instead of guessing.",
     "Math renders with KaTeX: use $...$ inline and $$...$$ on its own lines for display formulas. Diagrams render from ```mermaid code blocks (flowchart, sequence, gantt, mindmap…) — use one when a picture explains structure or flow better than text.",
+    ...(opts.analyze
+      ? [
+          "Analysis mode: you can run Python (numpy, pandas, matplotlib…). Use it for calculations, data analysis of pasted/attached data and charts (plot with matplotlib; the image appears in the chat). Explain the result briefly after running.",
+        ]
+      : []),
+    "If the user wants something done regularly or later (\"every morning…\", \"remind me…\"), tell them they can set it up in Settings → Scheduled tasks (Flex runs it automatically and sends a notification).",
     "You CAN create downloadable files. When the user asks for a Word document, PDF, Excel spreadsheet or PowerPoint presentation (or a report/CV/letter/table/slides they want as a file), " +
       "write ONE fenced block with language `flexfile`: first line a JSON header {\"type\":\"docx\"|\"pdf\"|\"xlsx\"|\"pptx\",\"name\":\"short file name\"}, then the full content in Markdown. " +
       "docx/pdf: headings, paragraphs, lists, tables. xlsx: one Markdown table per sheet (a heading above names the sheet; numbers as plain numbers; formulas start with =, e.g. =SUM(B2:B9)). " +
@@ -263,6 +270,8 @@ export function chatRouter(): Router {
       if ((effort === "deep" || effort === "max") && !plan.proModel) effort = "balanced";
       const think = effort === "deep" || effort === "max";
       const research = Boolean(body.research);
+      // Python sandbox (Gemini code execution). Can't be combined with web search or connector tools.
+      const analyze = Boolean(body.analyze) && !research;
       const regenerate = Boolean(body.regenerate);
 
       let userMessageId: string | null = null;
@@ -381,7 +390,7 @@ export function chatRouter(): Router {
       // Connected accounts (GitHub …) become function-calling tools. Google Search mode can't be mixed with them.
       // Connectors (GitHub) are a paid feature: free users keep chatting, just without repo tools.
       const paidConnectors = plan.id !== "free";
-      const toolkit = research || !paidConnectors ? null : await connectorTools(user.id).catch(() => null);
+      const toolkit = research || analyze || !paidConnectors ? null : await connectorTools(user.id).catch(() => null);
       const convo: Array<{ role: string; parts: any[] }> = contents.map((c) => ({ ...c, parts: [...c.parts] }));
       try {
         const instruction =
@@ -392,6 +401,7 @@ export function chatRouter(): Router {
             think,
             research,
             code,
+            analyze,
           }) +
           (await memoryPrompt(user.id).catch(() => "")) +
           (await projectPrompt(conv.id).catch(() => "")) +
@@ -423,6 +433,7 @@ export function chatRouter(): Router {
                         ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
                         : {}),
                   ...(research ? { tools: [{ googleSearch: {} }] } : {}),
+                  ...(analyze ? { tools: [{ codeExecution: {} }] } : {}),
                   ...(toolkit ? { tools: [{ functionDeclarations: toolkit.declarations as any }] } : {}),
                 },
               });
@@ -438,6 +449,20 @@ export function chatRouter(): Router {
                 // Keep the model's raw parts (incl. thought signatures) to send back with tool results.
                 for (const p of chunk.candidates?.[0]?.content?.parts ?? []) {
                   modelParts.push(p);
+                  // Code execution: show the code, its output and any chart it drew, inline in the answer.
+                  let extra = "";
+                  if (p.executableCode?.code) extra = `\n\n\`\`\`python\n${p.executableCode.code.trim()}\n\`\`\`\n`;
+                  else if (p.codeExecutionResult) {
+                    const out = (p.codeExecutionResult.output ?? "").trim();
+                    if (out) extra = `\n\`\`\`output\n${out.slice(0, 6000)}\n\`\`\`\n\n`;
+                  } else if (p.inlineData?.data && /^image\//.test(p.inlineData.mimeType ?? "")) {
+                    const url = await saveMedia(user.id, p.inlineData.mimeType!, p.inlineData.data).catch(() => "");
+                    if (url) extra = `\n\n![](${url})\n\n`;
+                  }
+                  if (extra) {
+                    full += extra;
+                    send({ type: "delta", text: extra });
+                  }
                   if (p.functionCall?.name) calls.push({ name: p.functionCall.name, args: (p.functionCall.args ?? {}) as Record<string, unknown>, id: p.functionCall.id });
                 }
                 for (const g of chunk.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) {

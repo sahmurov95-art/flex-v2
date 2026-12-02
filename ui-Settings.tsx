@@ -16,9 +16,12 @@ import { PlansSection } from "./ui-Plans";
 import { AdminPlans } from "./ui-AdminPlans";
 import { SupportInbox } from "./ui-Inbox";
 import { ContactForm } from "./ui-Landing";
+import { NotificationsSection, TasksSection } from "./ui-Tasks";
 import {
   IconArrowLeft,
   IconChat,
+  IconClock,
+  IconBell,
   IconTrash,
   IconCard,
   IconChevronRight,
@@ -48,6 +51,8 @@ export type SettingsSection =
   | "privacy"
   | "legal"
   | "support"
+  | "tasks"
+  | "notifications"
   | "about"
   | "admin"
   | "system"
@@ -64,6 +69,8 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "connectors", label: "stConnectors", icon: IconPlug },
   { id: "privacy", label: "stPrivacy", icon: IconShield },
   { id: "legal", label: "stLegal", icon: IconScale },
+  { id: "tasks", label: "stTasks", icon: IconClock },
+  { id: "notifications", label: "stNotifications", icon: IconBell },
   { id: "support", label: "stSupport", icon: IconChat },
   { id: "about", label: "stAbout", icon: IconInfo },
   { id: "admin", label: "stAdmin", icon: IconZap, admin: true },
@@ -157,6 +164,8 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "connectors" && <ConnectorsSection />}
             {active === "privacy" && <PrivacySection onNavigate={onNavigate} />}
             {active === "legal" && <LegalSection />}
+            {active === "tasks" && <TasksSection onNavigate={onNavigate} />}
+            {active === "notifications" && <NotificationsSection />}
             {active === "support" && <ContactForm compact defaultEmail={user?.email ?? ""} />}
             {active === "about" && <AboutSection />}
             {(active === "admin" || adminTab) && user?.isAdmin && (

@@ -7,6 +7,7 @@ import {
   IconMic,
   IconCheck,
   IconChevronDown,
+  IconChart,
   IconCode,
   IconGlobe,
   IconImage,
@@ -29,6 +30,8 @@ export interface ComposerOptions {
   effort: Effort;
   think: boolean;
   research: boolean;
+  /** Python code execution (data analysis, charts, exact math). */
+  analyze: boolean;
   code: boolean;
   aspectRatio: string;
   videoAspect: string;
@@ -225,6 +228,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                 {(
                   [
                     ["research", IconGlobe, t("research"), t("researchDesc")],
+                    ["analyze", IconChart, t("analyze"), t("analyzeDesc")],
                     ["code", IconCode, t("code"), t("codeDesc")],
                   ] as const
                 ).map(([key, Icon, label, desc]) => (
@@ -293,6 +297,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
               (
                 [
                   ["research", IconGlobe, t("research")],
+                  ["analyze", IconChart, t("analyze")],
                   ["code", IconCode, t("code")],
                 ] as const
               )

@@ -11,6 +11,7 @@ import type { AttachmentPayload } from "./server-http.ts";
 import { getSettings } from "./server-settings.ts";
 import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia } from "./server-store.ts";
 import { recordError } from "./server-system.ts";
+import { notify } from "./server-push.ts";
 import { recordAiUsage } from "./server-costs.ts";
 
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
@@ -346,6 +347,7 @@ export function mediaRouter(): Router {
           });
           const msg = await addMessage(conv.id, { role: "assistant", kind: "video", content: "", mediaUrl, meta: { engine } });
           Object.assign(job, { status: "done", mediaUrl, messageId: msg.id });
+          void notify(user.id, "🎬 Video hazırdır", prompt.slice(0, 120), `/#/c/${conv.id}`);
         })
         .catch(async (err) => {
           recordError("video", err);

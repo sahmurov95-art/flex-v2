@@ -15,6 +15,7 @@ import { VoiceOverlay } from "./ui-VoiceOverlay";
 import { PreviewOverlay } from "./ui-Preview";
 import { ShareDialog, SharedView } from "./ui-Share";
 import { ProjectPage, ProjectsPage } from "./ui-Projects";
+import { needsOnboarding, Onboarding } from "./ui-Onboarding";
 
 type Route =
   | { name: "chat"; id: string | null; projectId?: string | null }
@@ -49,6 +50,7 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => !isMobile());
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [onboarding, setOnboarding] = useState(needsOnboarding);
   // Public shared chat (/s/<id>) is readable without an account.
   const sharedId = location.pathname.match(/^\/s\/([A-Za-z0-9_-]{10,40})\/?$/)?.[1] ?? null;
   const [title, setTitle] = useState("");
@@ -245,6 +247,7 @@ export function App() {
       </main>
 
       {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
+      {onboarding && <Onboarding onDone={() => setOnboarding(false)} />}
       <PreviewOverlay />
     </div>
   );
