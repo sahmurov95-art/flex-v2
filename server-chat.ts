@@ -11,6 +11,7 @@ import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } f
 import type { MessageRow } from "./server-store.ts";
 import { connectorHint, connectorTools } from "./server-connectors.ts";
 import { addTokens, recordAiUsage } from "./server-costs.ts";
+import { memoryPrompt, updateMemory } from "./server-memory.ts";
 import { assertDailyMessages, planOf } from "./server-billing.ts";
 import type { Proposal } from "./server-connectors.ts";
 import { recordError } from "./server-system.ts";
@@ -29,6 +30,7 @@ function systemPrompt(opts: {
     `The user's interface language is ${opts.language}. Reply in ${opts.language} unless the user writes in or asks for another language.`,
     "Be direct: lead with the answer, keep it as long as needed and no longer. Use Markdown (headings, lists, tables, fenced code with language tags) when it helps readability.",
     "If you are not sure about something, say so instead of guessing.",
+    "Math renders with KaTeX: use $...$ inline and $$...$$ on its own lines for display formulas. Diagrams render from ```mermaid code blocks (flowchart, sequence, gantt, mindmap…) — use one when a picture explains structure or flow better than text.",
   ];
   if (opts.code)
     lines.push(
@@ -51,11 +53,58 @@ export function chatRouter(): Router {
     "/conversations",
     ah(async (req: AuthedRequest, res) => {
       const rows = await q(
-        `select id, title, updated_at, pinned from conversations
-         where user_id = $1 order by pinned desc, updated_at desc limit 200`,
+        `select id, title, updated_at, pinned, archived from conversations
+         where user_id = $1 order by pinned desc, updated_at desc limit 300`,
         [req.user!.id]
       );
       res.json({ conversations: rows });
+    })
+  );
+
+  // Settings → Privacy → "Download my data": everything we keep about the user, as one JSON file (GDPR art. 15/20).
+  r.get(
+    "/export",
+    ah(async (req: AuthedRequest, res) => {
+      const uid = req.user!.id;
+      const user = await one(
+        "select id, email, name, credits, plan, plan_until, plan_period, created_at, memory_enabled from users where id = $1",
+        [uid]
+      );
+      const conversations = await q<{ id: string; title: string; created_at: string; updated_at: string; pinned: boolean; archived: boolean }>(
+        "select id, title, created_at, updated_at, pinned, archived from conversations where user_id = $1 order by created_at asc",
+        [uid]
+      );
+      const messages = await q<{ conversation_id: string; role: string; kind: string; content: string; media_url: string | null; created_at: string }>(
+        `select m.conversation_id, m.role, m.kind, m.content, m.media_url, m.created_at
+           from messages m join conversations c on c.id = m.conversation_id
+          where c.user_id = $1 order by m.created_at asc`,
+        [uid]
+      );
+      const memories = await q("select content, created_at from memories where user_id = $1 order by created_at asc", [uid]);
+      const payments = await q("select provider, kind, item, amount_cents, currency, created_at from payments where user_id = $1 order by created_at asc", [uid]).catch(() => []);
+      const byConv = new Map<string, typeof messages>();
+      for (const m of messages) (byConv.get(m.conversation_id) ?? byConv.set(m.conversation_id, []).get(m.conversation_id)!).push(m);
+      const origin = `${req.protocol}://${req.get("host")}`;
+      const data = {
+        exportedAt: new Date().toISOString(),
+        user,
+        memories,
+        payments,
+        conversations: conversations.map((c) => ({
+          ...c,
+          messages: (byConv.get(c.id) ?? []).map(({ conversation_id: _c, media_url, ...m }) => ({
+            ...m,
+            ...(media_url ? { media_url: media_url.startsWith("/") ? origin + media_url : media_url } : {}),
+          })),
+        })),
+      };
+      res
+        .set({
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Disposition": `attachment; filename="flex-data-${new Date().toISOString().slice(0, 10)}.json"`,
+          "Cache-Control": "no-store",
+        })
+        .send(JSON.stringify(data, null, 2));
     })
   );
 
@@ -89,6 +138,13 @@ export function chatRouter(): Router {
     "/conversations/:id",
     ah(async (req: AuthedRequest, res) => {
       if (!UUID_RE.test(req.params.id)) throw new HttpError(404, "Söhbət tapılmadı.");
+      if (typeof req.body?.archived === "boolean") {
+        await q("update conversations set archived = $1, pinned = case when $1 then false else pinned end where id = $2 and user_id = $3", [
+          req.body.archived,
+          req.params.id,
+          req.user!.id,
+        ]);
+      }
       if (typeof req.body?.pinned === "boolean") {
         await q("update conversations set pinned = $1 where id = $2 and user_id = $3", [req.body.pinned, req.params.id, req.user!.id]);
       }
@@ -194,7 +250,12 @@ export function chatRouter(): Router {
       // Flex Pro is a paid feature: free users quietly get Flex Flash.
       const modelKey: ChatModelKey = wantsPro && plan.proModel ? "flex-pro" : "flex-flash";
       const model = CHAT_MODELS[modelKey];
-      const think = Boolean(body.think);
+      // Effort (thinking depth): fast / balanced / deep / max. Deep & max are paid; old clients send think=true.
+      const EFFORTS = ["fast", "balanced", "deep", "max"] as const;
+      type Effort = (typeof EFFORTS)[number];
+      let effort: Effort = EFFORTS.includes(body.effort) ? body.effort : body.think ? "max" : "balanced";
+      if ((effort === "deep" || effort === "max") && !plan.proModel) effort = "balanced";
+      const think = effort === "deep" || effort === "max";
       const research = Boolean(body.research);
       const regenerate = Boolean(body.regenerate);
 
@@ -203,13 +264,19 @@ export function chatRouter(): Router {
       const conv = await ensureConversation(user.id, body.conversationId, content || fileName || "Şəkil");
 
       // Persist the user's turn (unless regenerating the last answer).
+      // Earlier answers to the same question, kept so the user can flip between versions (‹ 1/2 ›).
+      let prevVersions: Array<{ content: string; meta: Record<string, unknown> }> = [];
       if (regenerate) {
-        await q(
+        const gone = await q<{ content: string; meta: Record<string, unknown> | null }>(
           `delete from messages where id = (
              select id from messages where conversation_id = $1 order by created_at desc limit 1
-           ) and role = 'assistant'`,
+           ) and role = 'assistant' returning content, meta`,
           [conv.id]
         );
+        if (gone[0]) {
+          const { versions, ...rest } = (gone[0].meta ?? {}) as { versions?: typeof prevVersions } & Record<string, unknown>;
+          prevVersions = [...(Array.isArray(versions) ? versions : []), { content: gone[0].content, meta: rest }].slice(-9);
+        }
       } else if (typeof body.editMessageId === "string" && UUID_RE.test(body.editMessageId)) {
         // Edit & resend: drop the edited turn and everything after it, keep its attachment.
         const old = await one<MessageRow>(
@@ -315,7 +382,9 @@ export function chatRouter(): Router {
             think,
             research,
             code,
-          }) + (toolkit ? `\n\n${toolkit.prompt}` : research || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`);
+          }) +
+          (await memoryPrompt(user.id).catch(() => "")) +
+          (toolkit ? `\n\n${toolkit.prompt}` : research || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`);
 
         for (let round = 0; round < 8; round++) {
           let calls: Array<{ name: string; args: Record<string, unknown>; id?: string }> = [];
@@ -335,7 +404,13 @@ export function chatRouter(): Router {
                 config: {
                   abortSignal: abort.signal,
                   systemInstruction: instruction,
-                  ...(think || research ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } } : {}),
+                  ...(research || effort === "max"
+                    ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } }
+                    : effort === "deep"
+                      ? { thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } }
+                      : effort === "fast"
+                        ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                        : {}),
                   ...(research ? { tools: [{ googleSearch: {} }] } : {}),
                   ...(toolkit ? { tools: [{ functionDeclarations: toolkit.declarations as any }] } : {}),
                 },
@@ -404,9 +479,11 @@ export function chatRouter(): Router {
               ...(sourceList.length ? { sources: sourceList } : {}),
               ...(toolsUsed.length ? { tools: [...new Set(toolsUsed)] } : {}),
               ...(proposals.length ? { proposals } : {}),
+              ...(prevVersions.length ? { versions: prevVersions } : {}),
             },
           });
-          send({ type: "done", messageId: saved.id, sources: sourceList });
+          send({ type: "done", messageId: saved.id, sources: sourceList, versions: prevVersions.length ? prevVersions : undefined });
+          if (!research) void updateMemory(user.id, conv.id, content, full);
         } else {
           send({ type: "done" });
         }

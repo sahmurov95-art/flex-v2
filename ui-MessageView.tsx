@@ -1,7 +1,7 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { Message } from "./lib-api";
-import { renderMarkdown } from "./lib-markdown";
+import { enhanceRendered, renderMarkdown } from "./lib-markdown";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
@@ -47,7 +47,14 @@ function onMarkdownClick(e: MouseEvent<HTMLDivElement>) {
 
 const Markdown = memo(function Markdown({ text }: { text: string }) {
   const html = useMemo(() => renderMarkdown(text), [text]);
-  return <div className="md" onClick={onMarkdownClick} dangerouslySetInnerHTML={{ __html: html }} />;
+  const ref = useRef<HTMLDivElement>(null);
+  // Math (KaTeX) and diagrams (Mermaid) load lazily; wait until streaming pauses before drawing.
+  useEffect(() => {
+    if (!/class="(math|mermaid-block)/.test(html)) return;
+    const tm = setTimeout(() => ref.current && enhanceRendered(ref.current), 250);
+    return () => clearTimeout(tm);
+  }, [html]);
+  return <div ref={ref} className="md" onClick={onMarkdownClick} dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
 interface Props {
@@ -118,7 +125,7 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
                 aria-label={t("copy")}
                 title={copied ? t("copied") : t("copy")}
                 onClick={async () => {
-                  if (await copyText(m.content)) {
+                  if (await copyText(shownContent)) {
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1500);
                   }
@@ -142,8 +149,17 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
 export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback }: Props) {
   const { t } = useApp();
   const [copied, setCopied] = useState(false);
+  // Earlier answers kept on "regenerate": ‹ 1/2 › switches between them (null = latest).
+  const versions = (Array.isArray(m.meta?.versions) ? m.meta.versions : []) as Array<{ content: string; meta?: { sources?: { url: string; title: string }[] } }>;
+  const [ver, setVer] = useState<number | null>(null);
+  useEffect(() => setVer(null), [versions.length, m.id]);
 
   if (m.role === "user") return <UserMessage m={m} onEdit={onEdit} />;
+  const total = versions.length + 1;
+  const idx = ver ?? total - 1;
+  const old = idx < total - 1 ? versions[idx] : null;
+  const shownContent = old ? old.content : m.content;
+  const shownSources = old ? old.meta?.sources ?? [] : m.meta?.sources ?? [];
   const feedback = m.meta?.feedback as number | undefined;
 
   const waiting = m.pending && !m.content && m.kind === "text";
@@ -198,7 +214,7 @@ export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback 
             )
           ))}
 
-        {m.content && <Markdown text={m.content} />}
+        {shownContent && <Markdown text={shownContent} />}
 
         {m.error && (
           <div className="error-card" style={{ marginTop: m.content ? 12 : 0 }}>
@@ -211,9 +227,9 @@ export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback 
           (m.meta.proposals as Proposal[]).map((p) => (
             <ProposalCard key={`${p.repo}#${p.number}`} p={p} messageId={m.id.startsWith("local-") ? null : m.id} />
           ))}
-        {!!m.meta?.sources?.length && (
+        {!!shownSources.length && (
           <div className="sources">
-            {m.meta.sources.map((s) => (
+            {shownSources.map((s) => (
               <a key={s.url} className="source" href={s.url} target="_blank" rel="noopener noreferrer" title={s.url}>
                 <IconGlobe size={13} />
                 <span>{s.title}</span>
@@ -224,6 +240,19 @@ export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback 
 
         {!m.pending && m.kind === "text" && (m.content || m.error) && (
           <div className="msg-actions">
+            {total > 1 && (
+              <span className="versions">
+                <button className="icon-btn sm" aria-label="‹" disabled={idx === 0} onClick={() => setVer(idx - 1)}>
+                  ‹
+                </button>
+                <span className="versions-n">
+                  {idx + 1}/{total}
+                </span>
+                <button className="icon-btn sm" aria-label="›" disabled={idx === total - 1} onClick={() => setVer(idx + 1 === total - 1 ? null : idx + 1)}>
+                  ›
+                </button>
+              </span>
+            )}
             {m.content && (
               <button
                 className="icon-btn sm"

@@ -5,7 +5,6 @@ import { useApp, useDismiss } from "./state";
 import {
   IconArrowUp,
   IconMic,
-  IconBulb,
   IconCheck,
   IconChevronDown,
   IconCode,
@@ -21,10 +20,13 @@ import {
 
 export type Mode = "chat" | "image" | "video";
 export type ModelKey = "flex-flash" | "flex-pro";
+export type Effort = "fast" | "balanced" | "deep" | "max";
 
 export interface ComposerOptions {
   mode: Mode;
   model: ModelKey;
+  /** How hard the model thinks (Gemini thinking level). "deep" and "max" are paid. */
+  effort: Effort;
   think: boolean;
   research: boolean;
   code: boolean;
@@ -66,7 +68,6 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const plusRef = useDismiss(plusOpen, useCallback(() => setPlusOpen(false), []));
-  const modelRef = useDismiss(modelOpen, useCallback(() => setModelOpen(false), []));
 
   const resize = () => {
     const ta = taRef.current;
@@ -223,7 +224,6 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                 <div className="menu-label">{t("tools")}</div>
                 {(
                   [
-                    ["think", IconBulb, t("think"), t("thinkDesc")],
                     ["research", IconGlobe, t("research"), t("researchDesc")],
                     ["code", IconCode, t("code"), t("codeDesc")],
                   ] as const
@@ -292,7 +292,6 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
             {opts.mode === "chat" &&
               (
                 [
-                  ["think", IconBulb, t("think")],
                   ["research", IconGlobe, t("research")],
                   ["code", IconCode, t("code")],
                 ] as const
@@ -309,38 +308,19 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
           </div>
 
           {opts.mode === "chat" && !opts.code && (
-            <div className="pop-anchor" ref={modelRef}>
-              <button className="model-btn" onClick={() => setModelOpen((o) => !o)}>
-                {opts.model === "flex-pro" ? t("modelPro") : t("modelFlash")}
-                <IconChevronDown size={14} />
-              </button>
-              {modelOpen && (
-                <div className="popover up right">
-                  {(
-                    [
-                      ["flex-flash", t("modelFlash"), t("modelFlashDesc")],
-                      ["flex-pro", t("modelPro"), t("modelProDesc")],
-                    ] as const
-                  ).map(([key, label, desc]) => (
-                    <button
-                      key={key}
-                      className="menu-item"
-                      onClick={() => {
-                        set({ model: key });
-                        setModelOpen(false);
-                      }}
-                    >
-                      <span>
-                        {label}
-                        {key === "flex-pro" && user && !user.isAdmin && user.plan === "free" && <span className="plan-pill">{t("plusBadge")}</span>}
-                        <span className="desc">{desc}</span>
-                      </span>
-                      {opts.model === key && <IconCheck size={16} className="check" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <button className="model-btn" onClick={() => setModelOpen(true)}>
+              {opts.model === "flex-pro" ? t("modelPro") : t("modelFlash")}
+              {opts.effort !== "balanced" && <span className="model-effort">· {t(EFFORT_LABEL[opts.effort])}</span>}
+              <IconChevronDown size={14} />
+            </button>
+          )}
+          {modelOpen && (
+            <ModelSheet
+              opts={opts}
+              locked={!!user && !user.isAdmin && user.plan === "free"}
+              onChange={(patch) => set(patch)}
+              onClose={() => setModelOpen(false)}
+            />
           )}
 
           {!busy && (
@@ -389,5 +369,84 @@ export function FileChip({ name, mime, href }: { name: string; mime?: string; hr
     </a>
   ) : (
     <span className="file-chip">{inner}</span>
+  );
+}
+
+const EFFORT_LABEL = { fast: "effortFast", balanced: "effortBalanced", deep: "effortDeep", max: "effortMax" } as const;
+
+/** Claude-style model picker: models + "effort" (thinking depth). Bottom sheet on phones, dialog on desktop. */
+function ModelSheet({
+  opts,
+  locked,
+  onChange,
+  onClose,
+}: {
+  opts: ComposerOptions;
+  locked: boolean;
+  onChange: (patch: Partial<ComposerOptions>) => void;
+  onClose: () => void;
+}) {
+  const { t } = useApp();
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  const models = [
+    ["flex-pro", t("modelPro"), t("modelProDesc"), locked],
+    ["flex-flash", t("modelFlash"), t("modelFlashDesc"), false],
+  ] as const;
+  const efforts = [
+    ["fast", "effortFastDesc", false],
+    ["balanced", "effortBalancedDesc", false],
+    ["deep", "effortDeepDesc", locked],
+    ["max", "effortMaxDesc", locked],
+  ] as const;
+  const goPlans = () => {
+    onClose();
+    location.hash = "#/settings/credits";
+  };
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={t("modelSheetTitle")} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" />
+        <div className="sheet-head">
+          <button className="icon-btn sheet-x" onClick={onClose} aria-label="Bağla">
+            <IconX size={18} />
+          </button>
+          <h3>{t("modelSheetTitle")}</h3>
+        </div>
+        <div className="sheet-group">
+          {models.map(([key, label, desc, lock]) => (
+            <button key={key} className="sheet-row" onClick={() => (lock ? goPlans() : (onChange({ model: key }), onClose()))}>
+              <span className="sheet-text">
+                <span className="sheet-title">
+                  {label}
+                  {lock && <span className="plan-pill">{t("plusBadge")}</span>}
+                </span>
+                <span className="sheet-desc">{desc}</span>
+              </span>
+              {opts.model === key && <IconCheck size={20} className="check" />}
+            </button>
+          ))}
+        </div>
+        <div className="sheet-label">{t("effort")}</div>
+        <div className="sheet-group">
+          {efforts.map(([key, desc, lock]) => (
+            <button key={key} className="sheet-row" onClick={() => (lock ? goPlans() : onChange({ effort: key }))}>
+              <span className="sheet-text">
+                <span className="sheet-title">
+                  {t(EFFORT_LABEL[key])}
+                  {key === "balanced" && <span className="rec-pill">{t("recommended")}</span>}
+                  {lock && <span className="plan-pill">{t("plusBadge")}</span>}
+                </span>
+                <span className="sheet-desc">{t(desc)}</span>
+              </span>
+              {opts.effort === key && <IconCheck size={20} className="check" />}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

@@ -21,6 +21,7 @@ interface Props {
 const DEFAULT_OPTS: ComposerOptions = {
   mode: "chat",
   model: "flex-flash",
+  effort: "balanced",
   think: false,
   research: false,
   code: false,
@@ -40,7 +41,12 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
   const [busy, setBusy] = useState(false);
   const [opts, setOpts] = useState<ComposerOptions>(() => {
     try {
-      return { ...DEFAULT_OPTS, model: (localStorage.getItem("flex.model") as ComposerOptions["model"]) || "flex-flash" };
+      const effort = localStorage.getItem("flex.effort") as ComposerOptions["effort"] | null;
+      return {
+        ...DEFAULT_OPTS,
+        model: (localStorage.getItem("flex.model") as ComposerOptions["model"]) || "flex-flash",
+        effort: effort && ["fast", "balanced", "deep", "max"].includes(effort) ? effort : "balanced",
+      };
     } catch {
       return DEFAULT_OPTS;
     }
@@ -57,10 +63,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
   useEffect(() => {
     try {
       localStorage.setItem("flex.model", opts.model);
+      localStorage.setItem("flex.effort", opts.effort);
     } catch {
       /* ignore */
     }
-  }, [opts.model]);
+  }, [opts.model, opts.effort]);
 
   // Prefer the strongest video engine (Runway) once the server says it is available.
   useEffect(() => {
@@ -147,6 +154,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
           conversationId: convRef.current,
           model: opts.model,
           think: opts.think,
+          effort: opts.effort,
           research: opts.research,
           code: opts.code,
           language: lang,
@@ -170,7 +178,12 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle }: Props) {
             patchLast((m) => ({ ...m, meta: { ...m.meta, tools: [...((m.meta.tools as string[]) ?? []), ev.label] } }));
           else if (ev.type === "delta") patchLast((m) => ({ ...m, content: m.content + ev.text }));
           else if (ev.type === "done")
-            patchLast((m) => ({ ...m, id: ev.messageId || m.id, pending: false, meta: { ...m.meta, sources: ev.sources } }));
+            patchLast((m) => ({
+              ...m,
+              id: ev.messageId || m.id,
+              pending: false,
+              meta: { ...m.meta, sources: ev.sources, ...(ev.versions ? { versions: ev.versions } : {}) },
+            }));
           else if (ev.type === "error") patchLast((m) => ({ ...m, pending: false, error: ev.error }));
         },
         ctrl.signal

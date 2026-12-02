@@ -18,6 +18,7 @@ export interface Conversation {
   title: string;
   updated_at: string;
   pinned?: boolean;
+  archived?: boolean;
 }
 
 export interface Message {
@@ -132,7 +133,7 @@ export type ChatEvent =
   | { type: "delta"; text: string }
   | { type: "tool"; label: string }
   | { type: "proposal"; proposal: Record<string, unknown> }
-  | { type: "done"; messageId?: string; sources?: { url: string; title: string }[] }
+  | { type: "done"; messageId?: string; sources?: { url: string; title: string }[]; versions?: Array<{ content: string; meta?: Record<string, unknown> }> }
   | { type: "error"; error: string; code?: string };
 
 /** POSTs a chat turn and streams server-sent events back. */

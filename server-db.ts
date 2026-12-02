@@ -106,6 +106,19 @@ create table if not exists showcase (
   created_at  timestamptz not null default now()
 );
 
+-- Memory: facts Flex remembers about a user across chats
+alter table users add column if not exists memory_enabled boolean not null default true;
+create table if not exists memories (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references users(id) on delete cascade,
+  content    text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists memories_user_idx on memories (user_id, created_at);
+
+-- Archived chats (hidden from the main list, kept)
+alter table conversations add column if not exists archived boolean not null default false;
+
 -- Support / contact messages (landing page + Settings → Support)
 create table if not exists support_messages (
   id          uuid primary key default gen_random_uuid(),

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { AdminToday } from "./ui-AdminToday";
 import type { ReactNode } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
@@ -48,7 +49,7 @@ function Wrap({ embedded, children }: { embedded: boolean; children: ReactNode }
   );
 }
 
-export function AdminPanel({ embedded = false }: { embedded?: boolean }) {
+export function AdminPanel({ embedded = false, onNavigate }: { embedded?: boolean; onNavigate?: (h: string) => void }) {
   const { toast } = useApp();
   const [state, setState] = useState<State | null>(null);
   const [query, setQuery] = useState("");
@@ -125,6 +126,7 @@ export function AdminPanel({ embedded = false }: { embedded?: boolean }) {
 
   return (
     <Wrap embedded={embedded}>
+        {onNavigate && <AdminToday newToday={state.stats.newToday} users={state.stats.users} onNavigate={onNavigate} />}
 
         <div className="stat-grid">
           {stats.map((s) => (

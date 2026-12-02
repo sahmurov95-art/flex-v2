@@ -14,6 +14,7 @@ import {
   IconShield,
   IconSidebar,
   IconTrash,
+  IconArchive,
   IconZap,
 } from "./ui-Icons";
 
@@ -37,6 +38,7 @@ function groupByDate(list: Conversation[], t: ReturnType<typeof useApp>["t"]) {
     { label: t("older"), items: [] },
   ];
   for (const c of list) {
+    if (c.archived) continue;
     const ts = new Date(c.updated_at).getTime();
     const g = c.pinned ? 0 : ts >= startToday ? 1 : ts >= startToday - day ? 2 : ts >= startToday - 7 * day ? 3 : 4;
     groups[g].items.push(c);
@@ -71,6 +73,17 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
     return () => window.removeEventListener("keydown", onKey);
   }, [onNavigate]);
 
+  const [showArchived, setShowArchived] = useState(false);
+  const toggleArchive = async (c: Conversation) => {
+    upsertConversation({ ...c, archived: !c.archived, pinned: c.archived ? c.pinned : false });
+    try {
+      await api(`/conversations/${c.id}`, { method: "PATCH", body: { archived: !c.archived } });
+      if (!c.archived) toast(t("archivedToast"));
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
   const togglePin = async (c: Conversation) => {
     upsertConversation({ ...c, pinned: !c.pinned });
     try {
@@ -85,6 +98,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
     return q ? conversations.filter((c) => c.title.toLowerCase().includes(q)) : conversations;
   }, [conversations, query]);
   const groups = useMemo(() => groupByDate(filtered, t), [filtered, t]);
+  const archived = useMemo(() => filtered.filter((c) => c.archived), [filtered]);
 
   const commitRename = async (c: Conversation) => {
     const title = draft.trim();
@@ -139,7 +153,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
 
       <nav className="history scroll">
         {groups.length === 0 && <div className="history-empty">{t("noChats")}</div>}
-        {groups.map((g) => (
+        {[...groups, ...(showArchived && archived.length ? [{ label: t("archived"), items: archived }] : [])].map((g) => (
           <div className="history-group" key={g.label}>
             <div className="history-label">{g.label}</div>
             {g.items.map((c) => (
@@ -178,6 +192,17 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
                       </button>
                       <button
                         className="icon-btn sm"
+                        aria-label={c.archived ? t("unarchive") : t("archive")}
+                        title={c.archived ? t("unarchive") : t("archive")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleArchive(c);
+                        }}
+                      >
+                        <IconArchive size={15} />
+                      </button>
+                      <button
+                        className="icon-btn sm"
                         aria-label={t("rename")}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -204,6 +229,12 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             ))}
           </div>
         ))}
+        {archived.length > 0 && (
+          <button className="history-archive-toggle" onClick={() => setShowArchived((v) => !v)}>
+            <IconArchive size={14} />
+            {showArchived ? t("hideArchived") : `${t("archived")} (${archived.length})`}
+          </button>
+        )}
       </nav>
 
       <div className="sidebar-foot pop-anchor" ref={menuRef}>

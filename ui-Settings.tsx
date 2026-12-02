@@ -19,6 +19,7 @@ import { ContactForm } from "./ui-Landing";
 import {
   IconArrowLeft,
   IconChat,
+  IconTrash,
   IconCard,
   IconChevronRight,
   IconInfo,
@@ -130,10 +131,17 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
 
   return (
     <div className="settings scroll">
-      <div className={`settings-inner${active === "admin" || active === "system" || active === "costs" || active === "plans" || active === "credits" ? " wide" : ""}`}>
-        {!mobile && <h1 className="settings-title">{t("settings")}</h1>}
-        <div className="settings-grid">
-          {!mobile && nav}
+      <div
+        className={`settings-inner${adminTab || active === "admin" ? " full" : active === "credits" ? " wide" : ""}`}
+      >
+        {!mobile && !(adminTab || active === "admin") && <h1 className="settings-title">{t("settings")}</h1>}
+        {!mobile && (adminTab || active === "admin") && (
+          <button className="settings-back cc-back" onClick={() => onNavigate("/settings")}>
+            <IconArrowLeft size={18} /> {t("settings")}
+          </button>
+        )}
+        <div className={`settings-grid${!mobile && (adminTab || active === "admin") ? " solo" : ""}`}>
+          {!mobile && !(adminTab || active === "admin") && nav}
           <section className="settings-detail" key={active}>
             {mobile && (
               <button className="settings-back" onClick={() => onNavigate("/settings")}>
@@ -175,7 +183,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                     </button>
                   ))}
                 </div>
-                {active === "admin" && <AdminPanel embedded />}
+                {active === "admin" && <AdminPanel embedded onNavigate={onNavigate} />}
                 {active === "system" && <SystemStatus />}
                 {active === "costs" && <CostsSection />}
                 {active === "plans" && <AdminPlans />}
@@ -331,6 +339,99 @@ function PersonalizationSection() {
       >
         {t("save")}
       </button>
+      <MemorySection />
+    </div>
+  );
+}
+
+interface MemoryItem {
+  id: string;
+  content: string;
+  created_at: string;
+}
+
+/** Settings → Personalization → Memory: what Flex remembers across chats. */
+function MemorySection() {
+  const { t, toast } = useApp();
+  const [data, setData] = useState<{ enabled: boolean; items: MemoryItem[] } | null>(null);
+  const [draft, setDraft] = useState("");
+  useEffect(() => {
+    api<{ enabled: boolean; items: MemoryItem[] }>("/memory")
+      .then(setData)
+      .catch(() => setData({ enabled: true, items: [] }));
+  }, []);
+  if (!data) return null;
+  const fail = (e: unknown) => toast((e as Error).message);
+  return (
+    <div style={{ marginTop: 26 }}>
+      <Row label={t("memTitle")} hint={t("memHint")}>
+        <button
+          className={`switch${data.enabled ? " on" : ""}`}
+          role="switch"
+          aria-checked={data.enabled}
+          aria-label={t("memOn")}
+          onClick={() => {
+            const enabled = !data.enabled;
+            setData({ ...data, enabled });
+            api("/memory", { method: "PATCH", body: { enabled } }).catch(fail);
+          }}
+        />
+      </Row>
+      {data.enabled && (
+        <>
+          <div className="mem-list">
+            {data.items.length === 0 && <p className="faint" style={{ fontSize: 14 }}>{t("memEmpty")}</p>}
+            {data.items.map((m) => (
+              <div key={m.id} className="mem-item">
+                <span>{m.content}</span>
+                <button
+                  className="icon-btn sm"
+                  aria-label={t("delete")}
+                  onClick={() => {
+                    setData({ ...data, items: data.items.filter((x) => x.id !== m.id) });
+                    api(`/memory/${m.id}`, { method: "DELETE" }).catch(fail);
+                  }}
+                >
+                  <IconTrash size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <form
+            className="row"
+            style={{ flexWrap: "nowrap", marginTop: 10 }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!draft.trim()) return;
+              try {
+                const row = await api<MemoryItem>("/memory", { body: { content: draft } });
+                setData((d) => (d ? { ...d, items: [row, ...d.items] } : d));
+                setDraft("");
+              } catch (err) {
+                fail(err);
+              }
+            }}
+          >
+            <input className="input" value={draft} maxLength={220} placeholder={t("memAddPh")} onChange={(e) => setDraft(e.target.value)} />
+            <button className="btn btn-secondary" disabled={!draft.trim()}>
+              {t("memAdd")}
+            </button>
+          </form>
+          {data.items.length > 0 && (
+            <button
+              className="btn btn-ghost btn-danger"
+              style={{ marginTop: 10 }}
+              onClick={() => {
+                if (!confirm(t("memClearConfirm"))) return;
+                setData({ ...data, items: [] });
+                api("/memory/all", { method: "DELETE" }).catch(fail);
+              }}
+            >
+              {t("memClear")}
+            </button>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -384,6 +485,32 @@ function PrivacySection({ onNavigate }: { onNavigate: (h: string) => void }) {
         <p className="muted" style={{ margin: 0 }}>{t("stPrivacyText2")}</p>
       </div>
       <div className="settings-card" style={{ marginTop: 14 }}>
+        <Row label={t("exportData")} hint={t("exportDataHint")}>
+          <button
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const token = localStorage.getItem("flex.token") || "";
+                const r = await fetch("/api/export", { headers: { Authorization: `Bearer ${token}` } });
+                if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Error");
+                const url = URL.createObjectURL(await r.blob());
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `flex-data-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+              } catch (e) {
+                toast((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {t("download")}
+          </button>
+        </Row>
         <Row label={t("stDeleteAll")}>
           <button
             className="btn btn-secondary btn-danger"

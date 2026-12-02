@@ -19,6 +19,7 @@ import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter } from "./server-billing.ts";
 import { showcaseRouter } from "./server-showcase.ts";
 import { supportRouter } from "./server-support.ts";
+import { memoryRouter } from "./server-memory.ts";
 import { i18nRouter } from "./server-i18n.ts";
 import { Marked } from "marked";
 import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
@@ -83,6 +84,7 @@ async function main() {
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());
   app.use("/api/support", supportRouter());
+  app.use("/api/memory", memoryRouter());
   app.use("/api/i18n", i18nRouter());
   app.use("/api", mediaRouter());
   app.use("/api", chatRouter());
