@@ -60,3 +60,11 @@ PADDLE_ENV=sandbox
 # VAPID_PUBLIC_KEY=
 # VAPID_PRIVATE_KEY=
 # VAPID_CONTACT=support@flexmind.app
+
+# --- Partner chat models (optional, off by default) ---
+# Set a key here AND switch the model on in Admin → Engines. Paid plans only.
+# ANTHROPIC_API_KEY=            # Claude Sonnet / Opus  (platform.claude.com → API keys)
+# OPENAI_API_KEY=               # GPT                    (platform.openai.com → API keys)
+# FLEX_MODEL_CLAUDE=claude-sonnet-5-5
+# FLEX_MODEL_CLAUDE_OPUS=claude-opus-5-5
+# FLEX_MODEL_OPENAI=gpt-5.5

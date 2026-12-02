@@ -10,7 +10,7 @@ import { config } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { revenueThisMonth } from "./server-billing.ts";
 
-export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts";
+export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_openai";
 
 export function recordAiUsage(e: {
   kind: UsageKind;
@@ -47,6 +47,12 @@ export interface Prices {
   videoRunwayPerSec: number;
   voicePerMin: number;
   ttsPerMin: number; // Gemini TTS, $ per minute of generated audio
+  claudeInPerM: number; // Claude Sonnet, $ per 1M input tokens
+  claudeOutPerM: number;
+  claudeOpusInPerM: number;
+  claudeOpusOutPerM: number;
+  openaiInPerM: number; // GPT, $ per 1M input tokens
+  openaiOutPerM: number;
 }
 
 export interface Subscription {
@@ -70,7 +76,7 @@ export interface CostSettings {
   /** Bumped when new default services are added, so existing installs get them once (deleted ones stay deleted). */
   defaultsVersion?: number;
 }
-const DEFAULTS_VERSION = 3;
+const DEFAULTS_VERSION = 4;
 
 const DEFAULT_PRICES: Prices = {
   textInputPerM: 0.5,
@@ -82,6 +88,12 @@ const DEFAULT_PRICES: Prices = {
   videoRunwayPerSec: 0.12,
   voicePerMin: 0.05,
   ttsPerMin: 0.02,
+  claudeInPerM: 2,
+  claudeOutPerM: 10,
+  claudeOpusInPerM: 4,
+  claudeOpusOutPerM: 20,
+  openaiInPerM: 5,
+  openaiOutPerM: 30,
 };
 
 const DEFAULT_SUBS: Subscription[] = [
@@ -95,6 +107,8 @@ const DEFAULT_SUBS: Subscription[] = [
   { id: "runway", name: "Runway (video)", amount: 0, period: "usage", nextDate: "", url: "https://dev.runwayml.com/", note: "Kredit alınır", method: "none", card: "", history: [] },
   { id: "fal", name: "fal.ai (studio şəkil, video)", amount: 0, period: "usage", nextDate: "", url: "https://fal.ai/dashboard/billing", note: "", method: "none", card: "", history: [] },
   { id: "domain", name: "Domen flexmind.app", amount: 15, period: "year", nextDate: "", url: "https://dash.cloudflare.com/", note: "Hələ alınmayıb", method: "none", card: "", history: [] },
+  { id: "anthropic", name: "Anthropic (Claude modelləri)", amount: 0, period: "usage", nextDate: "", url: "https://platform.claude.com/settings/billing", note: "İstəyə bağlı: ANTHROPIC_API_KEY + Admin → Mühərriklər. Kredit əvvəlcədən alınır", method: "none", card: "", history: [] },
+  { id: "openai", name: "OpenAI (GPT)", amount: 0, period: "usage", nextDate: "", url: "https://platform.openai.com/settings/organization/billing", note: "İstəyə bağlı: OPENAI_API_KEY + Admin → Mühərriklər. Kredit əvvəlcədən alınır", method: "none", card: "", history: [] },
   { id: "github", name: "GitHub", amount: 0, period: "free", nextDate: "", url: "https://github.com/settings/billing", note: "", method: "none", card: "", history: [] },
   { id: "supabase", name: "Supabase (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://supabase.com/dashboard/org/_/billing", note: "Planınızı yazın", method: "none", card: "", history: [] },
   { id: "cloudflare", name: "Cloudflare (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://dash.cloudflare.com/", note: "", method: "none", card: "", history: [] },
@@ -208,6 +222,9 @@ const LABELS: Record<UsageKind, string> = {
   voice: "Səsli söhbət (Gemini Live)",
   api_voice: "viviinn səsli Vi (Gemini Live)",
   api_tts: "viviinn mətndən səsə (Gemini TTS)",
+  chat_claude: "Söhbət (Claude Sonnet)",
+  chat_claude_opus: "Söhbət (Claude Opus)",
+  chat_openai: "Söhbət (OpenAI GPT)",
 };
 
 const UNIT: Record<UsageKind, string> = {
@@ -221,6 +238,9 @@ const UNIT: Record<UsageKind, string> = {
   voice: "dəq",
   api_voice: "dəq",
   api_tts: "dəq",
+  chat_claude: "tokens",
+  chat_claude_opus: "tokens",
+  chat_openai: "tokens",
 };
 
 function costOf(kind: UsageKind, r: { input: number; output: number; units: number }, p: Prices): number {
@@ -243,6 +263,12 @@ function costOf(kind: UsageKind, r: { input: number; output: number; units: numb
       return r.units * p.voicePerMin;
     case "api_tts":
       return r.units * p.ttsPerMin;
+    case "chat_claude":
+      return (r.input / 1e6) * p.claudeInPerM + (r.output / 1e6) * p.claudeOutPerM;
+    case "chat_claude_opus":
+      return (r.input / 1e6) * p.claudeOpusInPerM + (r.output / 1e6) * p.claudeOpusOutPerM;
+    case "chat_openai":
+      return (r.input / 1e6) * p.openaiInPerM + (r.output / 1e6) * p.openaiOutPerM;
   }
 }
 

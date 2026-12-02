@@ -13,6 +13,12 @@ interface Prices {
   videoRunwayPerSec: number;
   voicePerMin: number;
   ttsPerMin: number;
+  claudeInPerM: number;
+  claudeOutPerM: number;
+  claudeOpusInPerM: number;
+  claudeOpusOutPerM: number;
+  openaiInPerM: number;
+  openaiOutPerM: number;
 }
 interface Subscription {
   id: string;
@@ -56,6 +62,12 @@ const PRICE_FIELDS: Array<[keyof Prices, string]> = [
   ["videoRunwayPerSec", "Video Runway, 1 saniyə"],
   ["voicePerMin", "Səsli söhbət, 1 dəqiqə"],
   ["ttsPerMin", "Mətndən səsə (TTS), 1 dəqiqə"],
+  ["claudeInPerM", "Claude Sonnet — giriş, 1M token"],
+  ["claudeOutPerM", "Claude Sonnet — çıxış, 1M token"],
+  ["claudeOpusInPerM", "Claude Opus — giriş, 1M token"],
+  ["claudeOpusOutPerM", "Claude Opus — çıxış, 1M token"],
+  ["openaiInPerM", "OpenAI GPT — giriş, 1M token"],
+  ["openaiOutPerM", "OpenAI GPT — çıxış, 1M token"],
 ];
 
 function daysUntil(date: string) {

@@ -15,6 +15,8 @@ export interface AppSettings {
     videoFast: boolean;
     videoRunway: boolean;
     voice: boolean;
+    chatClaude: boolean;
+    chatOpenAI: boolean;
   };
   announcement: { enabled: boolean; text: string };
 }
@@ -29,6 +31,9 @@ const DEFAULTS: AppSettings = {
     videoFast: true,
     videoRunway: true,
     voice: true,
+    // Partner chat models: off until the admin turns them on (and the API key is set).
+    chatClaude: false,
+    chatOpenAI: false,
   },
   announcement: { enabled: false, text: "" },
 };

@@ -11,6 +11,7 @@ import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } f
 import type { MessageRow } from "./server-store.ts";
 import { connectorHint, connectorTools } from "./server-connectors.ts";
 import { addTokens, recordAiUsage } from "./server-costs.ts";
+import { partnerModel, streamPartner } from "./server-providers.ts";
 import { memoryPrompt, updateMemory } from "./server-memory.ts";
 import { projectPrompt, userProjectId } from "./server-projects.ts";
 import { assertDailyMessages, planOf } from "./server-billing.ts";
@@ -280,6 +281,8 @@ export function chatRouter(): Router {
       // Python sandbox (Gemini code execution). Can't be combined with web search or connector tools.
       const analyze = Boolean(body.analyze) && !research;
       const regenerate = Boolean(body.regenerate);
+      // Partner model (Claude / GPT): paid plans only, plain chat (search / Python stay on Gemini).
+      const partner = plan.proModel && !research && !analyze ? partnerModel(body.model) : null;
 
       let userMessageId: string | null = null;
       const fileName = attachment?.name ? String(attachment.name).replace(/[\r\n]/g, " ").slice(0, 120) : "";
@@ -397,7 +400,7 @@ export function chatRouter(): Router {
       // Connected accounts (GitHub …) become function-calling tools. Google Search mode can't be mixed with them.
       // Connectors (GitHub) are a paid feature: free users keep chatting, just without repo tools.
       const paidConnectors = plan.id !== "free";
-      const toolkit = research || analyze || !paidConnectors ? null : await connectorTools(user.id).catch(() => null);
+      const toolkit = research || analyze || partner || !paidConnectors ? null : await connectorTools(user.id).catch(() => null);
       const convo: Array<{ role: string; parts: any[] }> = contents.map((c) => ({ ...c, parts: [...c.parts] }));
       try {
         const instruction =
@@ -412,9 +415,35 @@ export function chatRouter(): Router {
           }) +
           (await memoryPrompt(user.id).catch(() => "")) +
           (await projectPrompt(conv.id).catch(() => "")) +
-          (toolkit ? `\n\n${toolkit.prompt}` : research || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`);
+          (toolkit ? `\n\n${toolkit.prompt}` : research || partner || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`) +
+          (partner
+            ? `\n\nENGINE: In this chat the user chose ${partner.label} (${partner.provider === "anthropic" ? "Anthropic" : "OpenAI"}) as Flex's engine. If asked which model is answering, say so honestly. Web search and file tools aren't available with this engine; suggest switching to Flex for live web results.`
+            : "");
 
-        for (let round = 0; round < 8; round++) {
+        // Partner model first; if it fails before writing anything, Flex quietly answers with Gemini.
+        let partnerDone = false;
+        if (partner) {
+          try {
+            const u = await streamPartner(partner, {
+              system: instruction,
+              turns: convo,
+              signal: abort.signal,
+              deep: think,
+              onText: (text) => {
+                full += text;
+                send({ type: "delta", text });
+              },
+            });
+            recordAiUsage({ kind: partner.kind, model: partner.id, input: u.input, output: u.output, userId: user.id });
+            usedModel = partner.id;
+            partnerDone = true;
+          } catch (err) {
+            if (abort.signal.aborted || full) throw err;
+            console.warn(`[chat] ${partner.provider} cavab vermədi (${errorText(err).slice(0, 160)}), Gemini ilə davam...`);
+          }
+        }
+
+        for (let round = 0; round < (partnerDone ? 0 : 8); round++) {
           let calls: Array<{ name: string; args: Record<string, unknown>; id?: string }> = [];
           let modelParts: any[] = [];
           // Try the chosen model, retry once, then fall back to backup models if Google is overloaded.
@@ -518,7 +547,7 @@ export function chatRouter(): Router {
             role: "assistant",
             content: full.trim() ? full : "Dəyişiklik hazırdır.",
             meta: {
-              model: modelKey,
+              model: partnerDone && partner ? partner.key : modelKey,
               ...(sourceList.length ? { sources: sourceList } : {}),
               ...(toolsUsed.length ? { tools: [...new Set(toolsUsed)] } : {}),
               ...(proposals.length ? { proposals } : {}),
@@ -531,7 +560,7 @@ export function chatRouter(): Router {
           send({ type: "done" });
         }
         await logUsage(user.id, "chat");
-        recordAiUsage({ kind: "chat", model: usedModel, input: tokens.input, output: tokens.output, userId: user.id });
+        if (!partnerDone) recordAiUsage({ kind: "chat", model: usedModel, input: tokens.input, output: tokens.output, userId: user.id });
       } catch (err) {
         if (abort.signal.aborted) {
           // User pressed stop: keep what was generated so far.

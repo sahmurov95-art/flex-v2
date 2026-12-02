@@ -45,6 +45,8 @@ export interface AppConfig {
   googleAuth: boolean;
   studioImages: boolean;
   runwayVideo?: boolean;
+  /** Partner chat models the admin turned on (Claude, GPT). */
+  partnerModels?: Array<{ key: string; label: string; provider: "anthropic" | "openai"; desc: { az: string; en: string } }>;
   pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost?: number };
   engines: Record<string, boolean>;
   announcement: string | null;

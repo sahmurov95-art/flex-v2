@@ -34,6 +34,8 @@ const ENGINE_LABELS: Record<string, string> = {
   videoFast: "Video Fast 720p",
   videoRunway: "Video Runway Gen-4.5 (RUNWAY_API_KEY)",
   voice: "Səsli söhbət",
+  chatClaude: "Claude modelləri (ANTHROPIC_API_KEY)",
+  chatOpenAI: "OpenAI GPT (OPENAI_API_KEY)",
 };
 
 /** Standalone page, or embedded inside Settings (no own scroll/title). */

@@ -20,7 +20,8 @@ import {
 } from "./ui-Icons";
 
 export type Mode = "chat" | "image" | "video";
-export type ModelKey = "flex-flash" | "flex-pro";
+/** "flex-flash" | "flex-pro" | a partner model key from /api/config (e.g. "claude-sonnet"). */
+export type ModelKey = string;
 export type Effort = "fast" | "balanced" | "deep" | "max";
 
 export interface ComposerOptions {
@@ -314,7 +315,9 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
 
           {opts.mode === "chat" && !opts.code && (
             <button className="model-btn" onClick={() => setModelOpen(true)}>
-              {opts.model === "flex-pro" ? t("modelPro") : t("modelFlash")}
+              {opts.model === "flex-pro"
+                ? t("modelPro")
+                : config?.partnerModels?.find((m) => m.key === opts.model)?.label ?? t("modelFlash")}
               {opts.effort !== "balanced" && <span className="model-effort">· {t(EFFORT_LABEL[opts.effort])}</span>}
               <IconChevronDown size={14} />
             </button>
@@ -391,16 +394,18 @@ function ModelSheet({
   onChange: (patch: Partial<ComposerOptions>) => void;
   onClose: () => void;
 }) {
-  const { t } = useApp();
+  const { t, config, lang } = useApp();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
-  const models = [
+  const models: Array<readonly [string, string, string, boolean]> = [
     ["flex-pro", t("modelPro"), t("modelProDesc"), locked],
     ["flex-flash", t("modelFlash"), t("modelFlashDesc"), false],
-  ] as const;
+    // Partner models appear only when the admin enabled them; paid plans only.
+    ...(config?.partnerModels ?? []).map((m) => [m.key, m.label, lang === "az" ? m.desc.az : m.desc.en, locked] as const),
+  ];
   const efforts = [
     ["fast", "effortFastDesc", false],
     ["balanced", "effortBalancedDesc", false],

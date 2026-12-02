@@ -6,6 +6,7 @@ import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import { assertConfig, config } from "./server-config.ts";
 import { migrate } from "./server-db.ts";
+import { enabledPartnerModels } from "./server-providers.ts";
 import { getSettings, loadSettings } from "./server-settings.ts";
 import { authRouter } from "./server-auth.ts";
 import { chatRouter } from "./server-chat.ts";
@@ -76,6 +77,7 @@ async function main() {
       googleAuth: Boolean(config.googleClientId && config.googleClientSecret),
       studioImages: Boolean(config.falKey) && s.engines.imageStudio,
       runwayVideo: Boolean(config.runwayKey) && s.engines.videoRunway,
+      partnerModels: enabledPartnerModels(),
       pricing: s.pricing,
       engines: s.engines,
       announcement: s.announcement.enabled && s.announcement.text ? s.announcement.text : null,
