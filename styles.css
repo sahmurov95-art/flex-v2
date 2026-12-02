@@ -1055,3 +1055,7 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 .task-ideas .chip { font-size: 12.5px; line-height: 1.35; padding: 7px 12px; border-radius: 12px; border: 1px solid var(--border); color: var(--text-2); text-align: left; }
 .task-ideas .chip:hover { color: var(--text); border-color: var(--text-3); }
 .pill-on { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; background: rgba(80, 200, 120, 0.14); color: #5bd08a; font-size: 13.5px; }
+/* iOS standalone viewport bug: fill to the real screen bottom with 100vh (see main.tsx "use-vh"). */
+html.standalone.use-vh, html.standalone.use-vh body { height: 100vh; }
+html.standalone.use-vh #root { bottom: auto; height: 100vh; }
+@media (max-width: 820px) { html.standalone.use-vh .sidebar { bottom: auto; height: 100vh; } }
