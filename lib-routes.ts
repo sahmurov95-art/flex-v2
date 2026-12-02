@@ -1,0 +1,22 @@
+export type SettingsSection =
+  | "profile"
+  | "appearance"
+  | "personalization"
+  | "account"
+  | "credits"
+  | "connectors"
+  | "privacy"
+  | "legal"
+  | "support"
+  | "tasks"
+  | "notifications"
+  | "about"
+  | "admin"
+  | "system"
+  | "costs"
+  | "plans"
+  | "inbox";
+
+const IDS: readonly string[] = ["profile", "appearance", "personalization", "account", "credits", "connectors", "privacy", "legal", "support", "tasks", "notifications", "about", "admin", "system", "costs", "plans", "inbox"];
+
+export const isSettingsSection = (s: string): s is SettingsSection => IDS.includes(s);

@@ -117,6 +117,16 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
+  const pendingText = useRef("");
+  const flushRaf = useRef(0);
+  /** Applies buffered streamed text immediately (before done/error/tool events). */
+  const flushPending = () => {
+    if (flushRaf.current) cancelAnimationFrame(flushRaf.current);
+    flushRaf.current = 0;
+    const add = pendingText.current;
+    pendingText.current = "";
+    if (add) patchLast((m) => ({ ...m, content: m.content + add }));
+  };
   const patchLast = (fn: (m: Message) => Message) =>
     setMessages((list) => {
       const copy = list.slice();
@@ -167,6 +177,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           instructions,
         },
         (ev) => {
+          if (ev.type !== "delta") flushPending();
           if (ev.type === "meta") {
             adoptConversation(ev.conversationId, ev.title, ev.created);
             // Swap the optimistic id of the user turn for the saved one so it can be edited later.
@@ -182,7 +193,17 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
             patchLast((m) => ({ ...m, meta: { ...m.meta, proposals: [...((m.meta.proposals as unknown[]) ?? []), ev.proposal] } }));
           else if (ev.type === "tool")
             patchLast((m) => ({ ...m, meta: { ...m.meta, tools: [...((m.meta.tools as string[]) ?? []), ev.label] } }));
-          else if (ev.type === "delta") patchLast((m) => ({ ...m, content: m.content + ev.text }));
+          else if (ev.type === "delta") {
+            // Coalesce tokens: one re-render per animation frame keeps long answers smooth on phones.
+            pendingText.current += ev.text;
+            if (!flushRaf.current)
+              flushRaf.current = requestAnimationFrame(() => {
+                flushRaf.current = 0;
+                const add = pendingText.current;
+                pendingText.current = "";
+                if (add) patchLast((m) => ({ ...m, content: m.content + add }));
+              });
+          }
           else if (ev.type === "done")
             patchLast((m) => ({
               ...m,
@@ -335,6 +356,12 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   };
 
   const isSaved = (m: Message) => !m.id.startsWith("local-");
+  // Stable callbacks (always call the latest version) so memoised messages don't re-render on every token.
+  const handlers = useRef({ retry, editMessage, feedback });
+  handlers.current = { retry, editMessage, feedback };
+  const onRetry = useCallback(() => handlers.current.retry(), []);
+  const onEdit = useCallback((m: Message, text: string) => handlers.current.editMessage(m, text), []);
+  const onFeedback = useCallback((m: Message, v: 1 | -1 | 0) => handlers.current.feedback(m, v), []);
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
@@ -427,9 +454,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
               m={m}
               isLast={i === messages.length - 1}
               streaming={busy}
-              onRetry={i === messages.length - 1 && m.kind === "text" ? retry : undefined}
-              onEdit={m.role === "user" && !m.meta?.mode && isSaved(m) && !busy ? editMessage : undefined}
-              onFeedback={m.role === "assistant" && isSaved(m) ? feedback : undefined}
+              onRetry={i === messages.length - 1 && m.kind === "text" ? onRetry : undefined}
+              onEdit={m.role === "user" && !m.meta?.mode && isSaved(m) && !busy ? onEdit : undefined}
+              onFeedback={m.role === "assistant" && isSaved(m) ? onFeedback : undefined}
             />
           ))}
         </div>

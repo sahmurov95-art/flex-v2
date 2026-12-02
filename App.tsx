@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useSwipeNavigation } from "./lib-swipe";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
@@ -8,14 +8,26 @@ import { AuthScreen } from "./ui-AuthScreen";
 import { Chat } from "./ui-Chat";
 import { FlexMark } from "./ui-Logo";
 import { IconAlert, IconMegaphone, IconPlus, IconShare, IconSidebar, IconX } from "./ui-Icons";
-import { isSettingsSection, Settings } from "./ui-Settings";
-import type { SettingsSection } from "./ui-Settings";
+import { isSettingsSection } from "./lib-routes";
+import type { SettingsSection } from "./lib-routes";
 import { Sidebar } from "./ui-Sidebar";
-import { VoiceOverlay } from "./ui-VoiceOverlay";
 import { PreviewOverlay } from "./ui-Preview";
-import { ShareDialog, SharedView } from "./ui-Share";
-import { ProjectPage, ProjectsPage } from "./ui-Projects";
-import { needsOnboarding, Onboarding } from "./ui-Onboarding";
+
+// Rarely-needed screens load on demand so the chat opens fast.
+const Settings = lazy(() => import("./ui-Settings").then((m) => ({ default: m.Settings })));
+const VoiceOverlay = lazy(() => import("./ui-VoiceOverlay").then((m) => ({ default: m.VoiceOverlay })));
+const ShareDialog = lazy(() => import("./ui-Share").then((m) => ({ default: m.ShareDialog })));
+const SharedView = lazy(() => import("./ui-Share").then((m) => ({ default: m.SharedView })));
+const ProjectPage = lazy(() => import("./ui-Projects").then((m) => ({ default: m.ProjectPage })));
+const ProjectsPage = lazy(() => import("./ui-Projects").then((m) => ({ default: m.ProjectsPage })));
+const Onboarding = lazy(() => import("./ui-Onboarding").then((m) => ({ default: m.Onboarding })));
+const needsOnboarding = () => {
+  try {
+    return !localStorage.getItem("flex.onboarded.v1");
+  } catch {
+    return false;
+  }
+};
 
 type Route =
   | { name: "chat"; id: string | null; projectId?: string | null }
@@ -135,7 +147,7 @@ export function App() {
     onBack: () => navigate("/settings"),
   });
 
-  if (sharedId) return <SharedView shareId={sharedId} />;
+  if (sharedId) return <Suspense fallback={null}><SharedView shareId={sharedId} /></Suspense>;
   if (booting) {
     return (
       <div style={{ height: "100%", display: "grid", placeItems: "center" }}>
@@ -187,7 +199,11 @@ export function App() {
             <IconPlus />
           </button>
         </header>
-        {shareOpen && route.name === "chat" && route.id && <ShareDialog conversationId={route.id} onClose={() => setShareOpen(false)} />}
+        {shareOpen && route.name === "chat" && route.id && (
+          <Suspense fallback={null}>
+            <ShareDialog conversationId={route.id} onClose={() => setShareOpen(false)} />
+          </Suspense>
+        )}
 
         {payAlerts.length > 0 && !hidePay && !(route.name === "settings" && route.section === "costs") && (
           <div className="announcement pay-alert">
@@ -229,11 +245,17 @@ export function App() {
         )}
 
         {route.name === "settings" ? (
-          <Settings section={route.section} onNavigate={navigate} onLogout={logout} />
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <Settings section={route.section} onNavigate={navigate} onLogout={logout} />
+          </Suspense>
         ) : route.name === "projects" ? (
-          <ProjectsPage onNavigate={navigate} />
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <ProjectsPage onNavigate={navigate} />
+          </Suspense>
         ) : route.name === "project" ? (
-          <ProjectPage id={route.id} onNavigate={navigate} setTitle={setTitle} />
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <ProjectPage id={route.id} onNavigate={navigate} setTitle={setTitle} />
+          </Suspense>
         ) : (
           <Chat
             key={route.projectId && !activeId ? `p-${route.projectId}` : undefined}
@@ -246,8 +268,10 @@ export function App() {
         )}
       </main>
 
-      {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
-      {onboarding && <Onboarding onDone={() => setOnboarding(false)} />}
+      <Suspense fallback={null}>
+        {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
+        {onboarding && <Onboarding onDone={() => setOnboarding(false)} />}
+      </Suspense>
       <PreviewOverlay />
     </div>
   );

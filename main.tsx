@@ -13,8 +13,6 @@ if (standalone) {
   document.documentElement.classList.add("standalone");
   const vv = window.visualViewport;
   const root = () => document.getElementById("root");
-  const portraitScreenH = () =>
-    window.innerHeight >= window.innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
   let maxH = window.innerHeight;
 
   const sync = () => {
@@ -25,10 +23,6 @@ if (standalone) {
     const kb = gap > 150 ? gap : 0;
     document.documentElement.style.setProperty("--kb", `${kb}px`);
     document.documentElement.classList.toggle("kb-open", kb > 0);
-    // iOS 26 bug: the web view can end one status bar above the screen bottom (that strip can't be painted).
-    // The home indicator then sits outside our area, so drop the extra bottom padding we keep for it.
-    const short = portraitScreenH() - window.innerHeight;
-    document.documentElement.classList.toggle("vp-short", !kb && short > 20 && short <= 100);
     if (window.scrollY) window.scrollTo(0, 0);
     return kb;
   };
@@ -39,7 +33,7 @@ if (standalone) {
   let healing = false;
   const heal = () => {
     if (healing || document.documentElement.classList.contains("kb-open")) return;
-    const short = Math.max(maxH, portraitScreenH()) - window.innerHeight;
+    const short = maxH - window.innerHeight;
     if (short <= 4 || short > 100) return;
     const el = root();
     if (!el) return;
@@ -62,7 +56,7 @@ if (standalone) {
   window.addEventListener("resize", sync);
   document.addEventListener("focusout", () => setTimeout(heal, 140));
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && setTimeout(heal, 200));
-  window.addEventListener("orientationchange", () => setTimeout(() => (sync(), heal()), 300));
+  window.addEventListener("orientationchange", () => setTimeout(() => ((maxH = window.innerHeight), sync()), 300));
   sync();
   window.addEventListener("load", () => setTimeout(heal, 300));
   setTimeout(heal, 600);

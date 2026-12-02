@@ -186,7 +186,7 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
   );
 }
 
-export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback }: Props) {
+function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: Props) {
   const { t } = useApp();
   const [copied, setCopied] = useState(false);
   // Earlier answers kept on "regenerate": ‹ 1/2 › switches between them (null = latest).
@@ -339,3 +339,15 @@ export function MessageView({ m, isLast, streaming, onRetry, onEdit, onFeedback 
     </div>
   );
 }
+
+/** Only the message itself and its position/streaming state matter; callbacks are stable in Chat. */
+export const MessageView = memo(
+  MessageViewImpl,
+  (a, b) =>
+    a.m === b.m &&
+    a.isLast === b.isLast &&
+    (a.isLast ? a.streaming === b.streaming : true) &&
+    a.onRetry === b.onRetry &&
+    a.onEdit === b.onEdit &&
+    a.onFeedback === b.onFeedback
+);

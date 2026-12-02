@@ -41,24 +41,10 @@ import {
   IconWallet,
 } from "./ui-Icons";
 
-export type SettingsSection =
-  | "profile"
-  | "appearance"
-  | "personalization"
-  | "account"
-  | "credits"
-  | "connectors"
-  | "privacy"
-  | "legal"
-  | "support"
-  | "tasks"
-  | "notifications"
-  | "about"
-  | "admin"
-  | "system"
-  | "costs"
-  | "plans"
-  | "inbox";
+import type { SettingsSection } from "./lib-routes";
+import { isSettingsSection } from "./lib-routes";
+export type { SettingsSection };
+export { isSettingsSection };
 
 const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin?: boolean; hidden?: boolean }[] = [
   { id: "profile", label: "stProfile", icon: IconUser },
@@ -81,7 +67,6 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "inbox", label: "adminTabInbox", icon: IconChat, admin: true, hidden: true },
 ];
 
-export const isSettingsSection = (s: string): s is SettingsSection => SECTIONS.some((x) => x.id === s);
 
 interface Props {
   section: SettingsSection | null;
