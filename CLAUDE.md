@@ -49,7 +49,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 3. Paddle: verify flexmind.app, create remaining price IDs, sandbox test.
 4. Google OAuth: DONE 2026-12-07 — client "Flex" in Google Cloud project "My Project 51916", consent screen In production (no logo, basic scopes; logo later needs Search Console domain verification). Drive/Gmail/Calendar connector scopes are sensitive → need Google verification before public use.
 5. VÖEN activity code 62.01; USD bank account.
-6. Railway: set APP_URL=https://flexmind.app (OAuth redirects, mail links, old-domain redirect).
+6. Railway APP_URL=https://flexmind.app, GOOGLE_CLIENT_ID/SECRET: set 2026-12-07.
 7. Resend: verify flexmind.app domain, set RESEND_API_KEY (password reset + confirmation mails).
 8. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, NOWPAYMENTS_API_KEY + NOWPAYMENTS_IPN_SECRET, Apple ($99) / Google Play ($25) then build `native/`.
 
