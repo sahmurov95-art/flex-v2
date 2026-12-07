@@ -47,7 +47,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 1. Google Cloud billing — account created, needs a $30 prepayment to activate (owner postponed all payments on 2026-12-07). Gemini stays on free-tier quota until then.
 2. Railway: move from Trial to Hobby before ~31 Dec.
 3. Paddle: verify flexmind.app, create remaining price IDs, sandbox test.
-4. Google OAuth: add flexmind.app redirect/origin. GitHub OAuth already moved to flexmind.app. Check any base-URL variable in Railway.
+4. Google OAuth: DONE 2026-12-07 — client "Flex" in Google Cloud project "My Project 51916", consent screen In production (no logo, basic scopes; logo later needs Search Console domain verification). Drive/Gmail/Calendar connector scopes are sensitive → need Google verification before public use.
 5. VÖEN activity code 62.01; USD bank account.
 6. Railway: set APP_URL=https://flexmind.app (OAuth redirects, mail links, old-domain redirect).
 7. Resend: verify flexmind.app domain, set RESEND_API_KEY (password reset + confirmation mails).
