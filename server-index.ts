@@ -40,7 +40,24 @@ import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
 
 // Flat layout: every file lives in the project root.
 const root = path.dirname(fileURLToPath(import.meta.url));
-const ROOT_ASSETS = ["favicon.svg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "sw.js", "splash-440x956@3-dark.png", "splash-440x956@3-light.png", "splash-402x874@3-dark.png", "splash-402x874@3-light.png", "splash-430x932@3-dark.png", "splash-430x932@3-light.png", "splash-393x852@3-dark.png", "splash-393x852@3-light.png", "splash-390x844@3-dark.png", "splash-390x844@3-light.png", "splash-428x926@3-dark.png", "splash-428x926@3-light.png", "splash-420x912@3-dark.png", "splash-420x912@3-light.png", "splash-375x812@3-dark.png", "splash-375x812@3-light.png", "splash-414x896@2-dark.png", "splash-414x896@2-light.png", "splash-414x896@3-dark.png", "splash-414x896@3-light.png"];
+const ROOT_ASSETS = ["og-image.png", "favicon.svg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "sw.js", "splash-440x956@3-dark.png", "splash-440x956@3-light.png", "splash-402x874@3-dark.png", "splash-402x874@3-light.png", "splash-430x932@3-dark.png", "splash-430x932@3-light.png", "splash-393x852@3-dark.png", "splash-393x852@3-light.png", "splash-390x844@3-dark.png", "splash-390x844@3-light.png", "splash-428x926@3-dark.png", "splash-428x926@3-light.png", "splash-420x912@3-dark.png", "splash-420x912@3-light.png", "splash-375x812@3-dark.png", "splash-375x812@3-light.png", "splash-414x896@2-dark.png", "splash-414x896@2-light.png", "splash-414x896@3-dark.png", "splash-414x896@3-light.png"];
+
+const NOT_FOUND_HTML = `<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>404 · Flex</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg">
+<style>
+:root{color-scheme:light dark;--bg:#faf9f5;--text:#1f1e1d;--muted:#73726c;--btn:#1f1e1d;--btnt:#faf9f5}
+@media(prefers-color-scheme:dark){:root{--bg:#262624;--text:#f5f4ef;--muted:#a6a39a;--btn:#f5f4ef;--btnt:#262624}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+.code{font:400 96px/1 Georgia,"Source Serif 4",serif;letter-spacing:-0.03em;margin:18px 0 6px;opacity:.9}
+p{color:var(--muted);margin:6px 0}
+a.btn{display:inline-block;margin-top:22px;padding:12px 22px;border-radius:999px;background:var(--btn);color:var(--btnt);text-decoration:none;font-weight:600}
+</style></head><body><main>
+<img src="/favicon.svg" width="48" height="48" alt="Flex">
+<div class="code">404</div>
+<p><strong style="color:var(--text)">Bu səhifə tapılmadı.</strong></p>
+<p>This page doesn't exist.</p>
+<a class="btn" href="/">Flex-ə qayıt · Back to Flex</a>
+</main></body></html>`;
 
 async function main() {
   assertConfig();
@@ -261,8 +278,12 @@ ${md.parse(doc.body[lang]) as string}
       );
       app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }));
       const indexHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
-      app.get("*", async (_req, res) => {
+      // The app uses #/ routes, so the only real page paths are "/" and shared chats "/s/<id>".
+      // Anything else gets a proper 404 (good for SEO: no endless duplicate copies of the home page).
+      const SPA_PATH = /^\/(?:index\.html)?$|^\/s\/[A-Za-z0-9_-]{10,40}\/?$/;
+      app.get("*", async (req, res) => {
         noCache(res);
+        if (!SPA_PATH.test(req.path)) return void res.status(404).type("html").send(NOT_FOUND_HTML);
         res.type("html").send(indexHtml.replace("<!--SEO-->", await seoTag()));
       });
     }

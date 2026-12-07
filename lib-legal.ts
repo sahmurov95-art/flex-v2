@@ -310,6 +310,17 @@ Qanuna əsasən aşağıdakı hüquqlarınız var:
 
 Sorğu üçün **${E}** ünvanına yazın. 30 gün ərzində cavab veririk.
 
+### Avropa Birliyi, AİZ və Böyük Britaniya istifadəçiləri üçün (GDPR)
+Məlumatlarınızı bu hüquqi əsaslarla emal edirik:
+- **Müqavilənin icrası:** hesab, söhbətlər, fayllar, yaradılan media və plan — xidməti göstərmək üçün.
+- **Qanuni maraq:** təhlükəsizlik, sui-istifadənin qarşısının alınması, limitlər və xəta qeydləri.
+- **Razılıq:** yaddaş (Flex-in sizin haqqınızda yadda saxladığı faktlar), bildirişlər və qoşduğunuz xidmətlər (Google, GitHub, Notion). Razılığı istənilən vaxt Ayarlarda geri götürə bilərsiniz.
+- **Qanuni öhdəlik:** ödəniş və vergi qeydləri qanunun tələb etdiyi müddətdə saxlanılır.
+
+Yuxarıdakı hüquqlardan əlavə, məlumatlarınızı maşın oxuya bilən formatda almaq (**Ayarlar → Məxfilik → Məlumatlarımı yüklə**) və emalın məhdudlaşdırılmasını tələb etmək hüququnuz var. Yaşadığınız ölkənin məlumatların qorunması üzrə nəzarət orqanına şikayət edə bilərsiniz.
+
+Məlumatlar Avropadan kənara (əsasən ABŞ-a) ötürülür. Bunun üçün provayderlərimizin təqdim etdiyi Standart Müqavilə Bəndlərinə (SCC) və ya bərabər təminatlara əsaslanırıq. Hüquqi nəticə doğuran avtomatlaşdırılmış qərarlar qəbul etmirik.
+
 ## 8. Uşaqlar
 ${P} 18 yaşdan kiçik şəxslər üçün nəzərdə tutulmayıb. Belə şəxsin məlumatlarını topladığımızı aşkar etsək, onları silirik.
 
@@ -406,6 +417,17 @@ Under the law, you have these rights:
 - to complain to the competent authority or a court if you believe your rights were violated.
 
 Send requests to **${E}**. We reply within 30 days.
+
+### Users in the EU, EEA and UK (GDPR)
+We process your data on these legal bases:
+- **Performance of a contract:** account, chats, files, generated media and your plan — to provide the service.
+- **Legitimate interests:** security, abuse prevention, rate limits and error logs.
+- **Consent:** memory (facts Flex remembers about you), notifications and the services you connect (Google, GitHub, Notion). You can withdraw consent at any time in Settings.
+- **Legal obligation:** payment and tax records are kept for as long as the law requires.
+
+In addition to the rights above, you can receive your data in a machine-readable format (**Settings → Privacy → Download my data**) and ask us to restrict processing. You can complain to the data protection authority of the country where you live.
+
+Data is transferred outside Europe (mainly to the USA). For this we rely on the Standard Contractual Clauses (SCCs) or equivalent safeguards offered by our providers. We do not make automated decisions that have legal effects on you.
 
 ## 8. Children
 ${P} is not intended for anyone under 18. If we learn we hold such a person's data, we delete it.
@@ -525,6 +547,7 @@ ${P} insan deyil. Cavablar Google Gemini və digər süni intellekt modelləri i
 - Süni intellektlə yaradılıb və real hadisələri əks etdirmir.
 - Real insanlar kimi görünən şəxslər uydurmadır, əgər siz real şəxsin təsvirini istəməmisinizsə. Bu halda məsuliyyət sizin üzərinizdədir.
 - Paylaşanda bunların süni intellektlə yaradıldığını qeyd etməyiniz tövsiyə olunur.
+- ${P}-in yaratdığı şəkil fayllarına maşın oxuya bilən "AI ilə yaradılıb" işarəsi (IPTC/XMP meta məlumatı) əlavə olunur. Google modelləri ilə yaradılan şəkil və videolarda həmçinin Google-un görünməz SynthID su nişanı var.
 
 ## Kod
 ${P}-in yazdığı kodu istifadədən əvvəl yoxlayın və test edin. Önizləmə funksiyası kodu təcrid olunmuş mühitdə işlədir və hesabınıza toxunmur.
@@ -548,6 +571,7 @@ ${P} is not a person. Answers are generated automatically by Google Gemini and o
 - They are made by AI and don't show real events.
 - People who look real are fictional, unless you asked for a real person. In that case you are responsible.
 - When you share them, we recommend saying they are AI-generated.
+- Image files made by ${P} carry a machine-readable "AI-generated" label (IPTC/XMP metadata). Images and videos made with Google models also carry Google's invisible SynthID watermark.
 
 ## Code
 Review and test code from ${P} before you use it. The preview feature runs code in an isolated sandbox that cannot touch your account.

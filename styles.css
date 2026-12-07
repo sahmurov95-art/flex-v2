@@ -1496,3 +1496,6 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Anchored landing sections stay clear of the sticky header. */
+.lp-section { scroll-margin-top: 84px; }

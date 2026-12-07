@@ -1,4 +1,5 @@
 import express from "express";
+import { markAiGenerated } from "./lib-aimark.ts";
 import type { Router, Response } from "express";
 import { ThinkingLevel } from "@google/genai";
 import { ai, CHAT_MODELS, errorText, IDENTITY_RULES, isRetryable, LANGUAGE_NAMES, modelAttempts, sleep, toUserError } from "./server-ai.ts";
@@ -512,7 +513,7 @@ export function chatRouter(): Router {
                     const out = (p.codeExecutionResult.output ?? "").trim();
                     if (out) extra = `\n\`\`\`output\n${out.slice(0, 6000)}\n\`\`\`\n\n`;
                   } else if (p.inlineData?.data && /^image\//.test(p.inlineData.mimeType ?? "")) {
-                    const url = await saveMedia(user.id, p.inlineData.mimeType!, p.inlineData.data).catch(() => "");
+                    const url = await saveMedia(user.id, p.inlineData.mimeType!, markAiGenerated(p.inlineData.mimeType!, p.inlineData.data!)).catch(() => "");
                     if (url) extra = `\n\n![](${url})\n\n`;
                   }
                   if (extra) {

@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { markAiGenerated } from "./lib-aimark.ts";
 import express from "express";
 import type { Router } from "express";
 import { ai, IMAGE_MODEL, isRetryable, sleep, toUserError, VIDEO_MODEL } from "./server-ai.ts";
@@ -272,7 +273,7 @@ export function mediaRouter(): Router {
       try {
         const img = studio ? await generateStudioImage(prompt, aspectRatio) : await generatePrimaryImage(prompt, aspectRatio, attachment);
         recordAiUsage({ kind: studio ? "image_studio" : "image", model: studio ? "fal" : IMAGE_MODEL, units: 1, userId: user.id });
-        const mediaUrl = await saveMedia(user.id, img.mimeType, img.base64);
+        const mediaUrl = await saveMedia(user.id, img.mimeType, markAiGenerated(img.mimeType, img.base64));
         await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "image", aspectRatio } });
         const msg = await addMessage(conv.id, {
           role: "assistant",
