@@ -1255,3 +1255,24 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 .badge.srv { background: rgba(229, 83, 75, 0.15); color: #e5534b; } .badge.cli { background: rgba(224, 160, 48, 0.15); color: #e0a030; }
 .err-msg { display: block; width: 100%; text-align: left; font-family: var(--font-mono, monospace); font-size: 13px; line-height: 1.45; color: var(--text); padding: 6px 0; word-break: break-word; }
 .err-stack { font-size: 11.5px; max-height: 220px; overflow: auto; }
+
+/* Team plan */
+.team-pitch { padding: 22px 20px; border-radius: 22px; border: 1px solid var(--border); background: var(--bg-elev); background-image: linear-gradient(160deg, rgba(255,255,255,0.05), transparent 50%); }
+.team-pitch h3 { margin: 12px 0 6px; font-size: 19px; }
+.team-pitch p { margin: 0 0 14px; line-height: 1.5; }
+.team-ico { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--bg-active); }
+.team-perks { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; font-size: 14.5px; }
+.team-perks li { display: flex; gap: 8px; align-items: flex-start; }
+.team-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg-elev); }
+.team-name { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+.team-seats { text-align: center; font-size: 14px; color: var(--text-3); display: flex; flex-direction: column; }
+.team-seats b { font-size: 22px; color: var(--text); }
+.team-invite { display: flex; gap: 8px; }
+.team-invite .input { flex: 1; min-width: 0; }
+.team-invite .btn { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.team-link { margin-top: 10px; display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--bg-active); }
+.team-link code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.team-admin-form { display: grid; gap: 10px; padding: 14px; margin-bottom: 14px; }
+.team-admin-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.team-admin-row label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-3); }
+.team-admin-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }

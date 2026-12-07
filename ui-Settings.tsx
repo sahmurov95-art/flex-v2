@@ -6,6 +6,7 @@ import type { User } from "./lib-api";
 import type { TKey } from "./lib-i18n";
 import { SoundsSection } from "./ui-Sounds";
 import { ErrorsPanel } from "./ui-Errors";
+import { AdminTeams, TeamSection } from "./ui-Teams";
 import { useApp } from "./state";
 import type { Theme } from "./state";
 import { AdminPanel } from "./ui-AdminPanel";
@@ -21,26 +22,27 @@ import { ContactForm } from "./ui-Landing";
 import { NotificationsSection, TasksSection } from "./ui-Tasks";
 import {
   IconArrowLeft,
-  IconChat,
-  IconClock,
   IconBell,
-  IconTrash,
   IconCard,
+  IconChat,
   IconChevronRight,
+  IconClock,
   IconInfo,
   IconLock,
   IconMonitor,
   IconMoon,
   IconPalette,
+  IconPlug,
+  IconScale,
+  IconServer,
   IconShield,
   IconSliders,
   IconSun,
+  IconTrash,
   IconUser,
-  IconZap,
-  IconServer,
-  IconScale,
-  IconPlug,
+  IconUsers,
   IconWallet,
+  IconZap,
 } from "./ui-Icons";
 
 import type { SettingsSection } from "./lib-routes";
@@ -59,6 +61,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "legal", label: "stLegal", icon: IconScale },
   { id: "tasks", label: "stTasks", icon: IconClock },
   { id: "notifications", label: "stNotifications", icon: IconBell },
+  { id: "team", label: "stTeam", icon: IconUsers },
   { id: "support", label: "stSupport", icon: IconChat },
   { id: "about", label: "stAbout", icon: IconInfo },
   { id: "admin", label: "stAdmin", icon: IconZap, admin: true },
@@ -68,6 +71,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "plans", label: "stPlansAdmin", icon: IconZap, admin: true, hidden: true },
   { id: "inbox", label: "adminTabInbox", icon: IconChat, admin: true, hidden: true },
   { id: "errors", label: "adminTabErrors", icon: IconServer, admin: true, hidden: true },
+  { id: "teams", label: "adminTabTeams", icon: IconUsers, admin: true, hidden: true },
 ];
 
 
@@ -93,7 +97,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
   // Desktop always shows a section; mobile shows the list until one is picked.
   const allowed = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
   const active: SettingsSection | null = section && allowed.some((s) => s.id === section) ? section : mobile ? null : "profile";
-  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors";
+  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors" || active === "teams";
   const activeMeta = sections.find((s) => s.id === (adminTab ? "admin" : active));
 
   const nav = (
@@ -154,6 +158,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "legal" && <LegalSection />}
             {active === "tasks" && <TasksSection onNavigate={onNavigate} />}
             {active === "notifications" && <NotificationsSection />}
+            {active === "team" && <TeamSection />}
             {active === "support" && <ContactForm compact defaultEmail={user?.email ?? ""} />}
             {active === "about" && <AboutSection />}
             {(active === "admin" || adminTab) && user?.isAdmin && (
@@ -165,6 +170,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                       ["plans", t("adminTabPlans")],
                       ["costs", t("adminTabCosts")],
                       ["inbox", t("adminTabInbox")],
+                      ["teams", t("adminTabTeams")],
                       ["errors", t("adminTabErrors")],
                       ["system", t("adminTabSystem")],
                     ] as const
@@ -187,6 +193,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                 {active === "plans" && <AdminPlans />}
                 {active === "inbox" && <SupportInbox />}
                 {active === "errors" && <ErrorsPanel />}
+                {active === "teams" && <AdminTeams />}
               </>
             )}
           </section>

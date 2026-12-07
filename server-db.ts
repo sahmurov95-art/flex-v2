@@ -127,6 +127,33 @@ create table if not exists error_reports (
   last_seen   timestamptz not null default now()
 );
 create index if not exists error_reports_last_idx on error_reports (resolved, last_seen desc);
+
+create table if not exists teams (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null,
+  owner_id   uuid not null references users(id) on delete cascade,
+  plan       text not null default 'pro',
+  seats      integer not null default 5,
+  until      timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists team_members (
+  team_id   uuid not null references teams(id) on delete cascade,
+  user_id   uuid not null references users(id) on delete cascade,
+  role      text not null default 'member',
+  joined_at timestamptz not null default now(),
+  primary key (team_id, user_id)
+);
+create unique index if not exists team_members_user_idx on team_members (user_id);
+create table if not exists team_invites (
+  id         uuid primary key default gen_random_uuid(),
+  team_id    uuid not null references teams(id) on delete cascade,
+  email      text not null,
+  token      text unique not null,
+  created_at timestamptz not null default now(),
+  unique (team_id, email)
+);
+alter table users add column if not exists team_id uuid references teams(id) on delete set null;
 create table if not exists memories (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references users(id) on delete cascade,

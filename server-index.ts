@@ -18,6 +18,7 @@ import { HttpError } from "./server-http.ts";
 import { v1Router } from "./server-v1.ts";
 import { recordError } from "./server-system.ts";
 import { errorsRouter } from "./server-errors.ts";
+import { teamsRouter } from "./server-teams.ts";
 import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter } from "./server-billing.ts";
 import { showcaseRouter } from "./server-showcase.ts";
@@ -100,6 +101,7 @@ async function main() {
   app.use("/api/push", pushRouter());
   app.use("/api/tasks", tasksRouter());
   app.use("/api/errors", errorsRouter());
+  app.use("/api/teams", teamsRouter());
   app.use("/api", shareRouter());
   app.use("/api/i18n", i18nRouter());
   app.use("/api", mediaRouter());

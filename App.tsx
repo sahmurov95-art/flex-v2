@@ -25,6 +25,7 @@ const ChatMenu = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.C
 const OutlineSheet = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.OutlineSheet })));
 const FindBar = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.FindBar })));
 const UsageRing = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.UsageRing })));
+const JoinTeam = lazy(() => import("./ui-Teams").then((m) => ({ default: m.JoinTeam })));
 const Onboarding = lazy(() => import("./ui-Onboarding").then((m) => ({ default: m.Onboarding })));
 const needsOnboarding = () => {
   try {
@@ -106,6 +107,28 @@ export function App() {
   const [resetToken, setResetToken] = useState<string | null>(readReset);
   useEffect(() => {
     const on = () => setResetToken(readReset());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  // Team invite link (#/join/<token>): kept through sign-up / sign-in in sessionStorage.
+  const readJoin = () => {
+    const m = location.hash.match(/^#\/join\/([\w-]+)$/);
+    try {
+      if (m) {
+        sessionStorage.setItem("flex.join", m[1]);
+        history.replaceState(null, "", location.pathname + "#/");
+        return m[1];
+      }
+      return sessionStorage.getItem("flex.join");
+    } catch {
+      return m?.[1] ?? null;
+    }
+  };
+  const [joinToken, setJoinToken] = useState<string | null>(readJoin);
+  useEffect(() => {
+    const on = () => {
+      if (/^#\/join\//.test(location.hash)) setJoinToken(readJoin());
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
@@ -249,16 +272,33 @@ export function App() {
     );
   }
   if (!user) {
-    if (!authMode && !authError) return <Landing onAuth={(m) => { setAuthMode(m); window.scrollTo(0, 0); }} />;
+    if (!authMode && !authError && !joinToken) return <Landing onAuth={(m) => { setAuthMode(m); window.scrollTo(0, 0); }} />;
     return (
       <AuthScreen
         key={authMode || "login"}
         initialError={authError}
-        initialMode={authMode || "login"}
+        initialMode={authMode || (joinToken ? "signup" : "login")}
         onBack={() => { setAuthMode(null); setAuthError(""); }}
       />
     );
   }
+
+  if (joinToken)
+    return (
+      <Suspense fallback={null}>
+        <JoinTeam
+          token={joinToken}
+          onDone={() => {
+            try {
+              sessionStorage.removeItem("flex.join");
+            } catch {
+              /* ignore */
+            }
+            setJoinToken(null);
+          }}
+        />
+      </Suspense>
+    );
 
   const activeId = route.name === "chat" ? route.id : null;
 

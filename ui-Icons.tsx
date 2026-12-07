@@ -66,6 +66,13 @@ export const IconCopy = make(
     <path d="M5 15V5a2 2 0 0 1 2-2h10" />
   </>
 );
+export const IconUsers = make(
+  <>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5" />
+    <path d="M16 5.2a3 3 0 0 1 0 5.6M17.5 14.3c1.7.6 2.7 2.2 3 4.7" />
+  </>
+);
 export const IconCheck = make(<path d="M5 12.5l4.5 4.5L19 7.5" />);
 export const IconRefresh = make(<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />);
 export const IconClock = make(<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />);
