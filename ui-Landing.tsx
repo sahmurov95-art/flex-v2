@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "./lib-api";
-import { LANGUAGES } from "./lib-i18n";
+import { SORTED_LANGUAGES as LANGUAGES } from "./lib-i18n";
 import { LEGAL } from "./lib-legal";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconCheck, IconCode, IconPaperclip, IconGlobe, IconImage, IconMic, IconBranch } from "./ui-Icons";
+import { IconCheck, IconCode, IconPaperclip, IconGlobe, IconImage, IconMic, IconBranch, IconPencil, IconVideo } from "./ui-Icons";
 import type { PublicPlan } from "./ui-Plans";
 import { ShowcaseStrip } from "./ui-Showcase";
 
@@ -27,6 +27,12 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
     { icon: IconPaperclip, title: t("lpF4t"), text: t("lpF4d") },
     { icon: IconBranch, title: t("lpF5t"), text: t("lpF5d") },
     { icon: IconGlobe, title: t("lpF6t"), text: t("lpF6d") },
+  ];
+  const core = [
+    { icon: IconVideo, title: t("lpVidT"), text: t("lpVidD"), points: [t("lpVidB1"), t("lpVidB2"), t("lpVidB3")] },
+    { icon: IconImage, title: t("lpImgT"), text: t("lpImgD"), points: [t("lpImgB1"), t("lpImgB2"), t("lpImgB3")] },
+    { icon: IconCode, title: t("lpCodeT"), text: t("lpCodeD"), points: [t("lpCodeB1"), t("lpCodeB2"), t("lpCodeB3")] },
+    { icon: IconMic, title: t("lpTextT"), text: t("lpTextD"), points: [t("lpTextB1"), t("lpTextB2"), t("lpTextB3")] },
   ];
   const faq = [
     [t("lpQ1"), t("lpA1")],
@@ -59,8 +65,8 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
 
       <section className="lp-hero">
         <FlexMark size={64} glow />
-        <h1>{t("lpHeroTitle")}</h1>
-        <p>{t("lpHeroText")}</p>
+        <h1>{t("lpHero2Title")}</h1>
+        <p>{t("lpHero2Text")}</p>
         <div className="lp-cta">
           <button className="btn btn-primary lg" onClick={() => onAuth("signup")}>
             {t("lpStart")}
@@ -68,6 +74,39 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
           <button className="btn btn-secondary lg" onClick={() => document.getElementById("plans")?.scrollIntoView({ behavior: "smooth" })}>
             {t("lpSeePlans")}
           </button>
+        </div>
+      </section>
+
+      <section className="lp-section" id="capabilities">
+        <h2>{t("lpCoreTitle")}</h2>
+        <div className="lp-core">
+          {core.map((c) => (
+            <article className="lp-core-card" key={c.title}>
+              <span className="lp-ficon">
+                <c.icon size={22} />
+              </span>
+              <h3>{c.title}</h3>
+              <p>{c.text}</p>
+              <ul>
+                {c.points.map((x) => (
+                  <li key={x}>
+                    <IconCheck size={14} /> {x}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="lp-section lp-modes">
+        <h2>{t("lpModesTitle")}</h2>
+        <p className="lp-sub">{t("lpModesText")}</p>
+        <div className="ws-tabs lp-ws" aria-hidden>
+          <span className="on"><IconPencil size={15} /> {t("wsText")}</span>
+          <span><IconImage size={15} /> {t("wsImage")}</span>
+          <span><IconVideo size={15} /> {t("wsVideo")}</span>
+          <span><IconCode size={15} /> {t("wsCode")}</span>
         </div>
       </section>
 
@@ -141,6 +180,7 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
 
       <footer className="lp-foot">
         <div className="lp-links">
+          <a href={`/about${q}`}>{t("lpAbout")}</a>
           <a href={`/terms${q}`}>{lang === "az" ? "İstifadə şərtləri" : "Terms"}</a>
           <a href={`/privacy${q}`}>{lang === "az" ? "Məxfilik" : "Privacy"}</a>
           <a href={`/refund-policy${q}`}>{lang === "az" ? "Geri qaytarma" : "Refunds"}</a>
@@ -149,7 +189,7 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
           <a href="/" onClick={(e) => { e.preventDefault(); document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" }); }}>{t("lpContact")}</a>
         </div>
         <div className="faint">
-          © {new Date().getFullYear()} Flex. {t("lpRights")}
+          © {new Date().getFullYear()} Flex · Sharif Shahmurov. {t("lpRights")}
         </div>
       </footer>
     </div>

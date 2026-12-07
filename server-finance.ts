@@ -21,7 +21,8 @@ export interface FinanceSettings {
   dsmfMonthlyAzn: number; // mandatory social insurance per month (fixed amount you pay)
   otherMonthlyAzn: number; // e.g. medical insurance or accountant
   usdAzn: number; // exchange rate used for the AZN view
-  cryptoFeePct: number; // NOWPayments fee estimate
+  cryptoFeePct: number;
+  localFeePct: number; // Epoint / Payriff contract rate // NOWPayments fee estimate
   paddleFeePct: number; // used only when Paddle didn't report the fee
   paddleFeeFixedUsd: number;
 }
@@ -33,6 +34,7 @@ const DEFAULTS: FinanceSettings = {
   otherMonthlyAzn: 0,
   usdAzn: 1.7,
   cryptoFeePct: 1,
+  localFeePct: 2,
   paddleFeePct: 5,
   paddleFeeFixedUsd: 0.5,
 };
@@ -84,7 +86,10 @@ export async function financeReport(kind: "month" | "quarter" | "year", year: nu
     if (p.fee_cents != null) fee = toUsd(p.fee_cents / 100, p.currency);
     else {
       feesEstimated = true;
-      fee = p.provider === "crypto" ? (g * s.cryptoFeePct) / 100 : (g * s.paddleFeePct) / 100 + s.paddleFeeFixedUsd;
+      fee =
+        p.provider === "crypto" ? (g * s.cryptoFeePct) / 100
+        : p.provider === "epoint" || p.provider === "payriff" ? (g * s.localFeePct) / 100
+        : (g * s.paddleFeePct) / 100 + s.paddleFeeFixedUsd;
     }
     const net = p.earnings_cents != null ? toUsd(p.earnings_cents / 100, p.currency) : Math.max(0, g - tax - fee);
     gross += g;
@@ -180,7 +185,7 @@ export function financeRouter(): Router {
     ah(async (req, res) => {
       const cur = await getFinanceSettings();
       const next = { ...cur };
-      for (const k of ["taxRatePct", "dsmfMonthlyAzn", "otherMonthlyAzn", "usdAzn", "cryptoFeePct", "paddleFeePct", "paddleFeeFixedUsd"] as const) {
+      for (const k of ["taxRatePct", "dsmfMonthlyAzn", "otherMonthlyAzn", "usdAzn", "cryptoFeePct", "localFeePct", "paddleFeePct", "paddleFeeFixedUsd"] as const) {
         const v = Number(req.body?.[k]);
         if (req.body?.[k] !== undefined && Number.isFinite(v) && v >= 0 && v <= 100_000) next[k] = v;
       }

@@ -87,3 +87,10 @@ PADDLE_ENV=sandbox
 # APPLE_KEY_ID=
 # APPLE_PRIVATE_KEY=            # contents of the .p8 file (newlines may be written as \n)
 # GitHub sign-in reuses GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET (callback /api/auth/github/callback).
+
+# Local AZN card gateways (server-gateways.ts) — each is off until its keys are set.
+# Epoint: result URL in the Epoint cabinet → https://flexmind.app/api/billing/epoint/callback
+EPOINT_PUBLIC_KEY=
+EPOINT_PRIVATE_KEY=
+# Payriff: callback URL is sent automatically with each order
+PAYRIFF_SECRET_KEY=

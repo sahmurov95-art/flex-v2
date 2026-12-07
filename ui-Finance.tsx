@@ -6,7 +6,7 @@ import { IconDownload, IconPlus, IconTrash } from "./ui-Icons";
 type Kind = "month" | "quarter" | "year";
 interface Report {
   period: { kind: Kind; year: number; n: number; from: string; to: string; months: number };
-  settings: { taxRatePct: number; dsmfMonthlyAzn: number; otherMonthlyAzn: number; usdAzn: number; cryptoFeePct: number; paddleFeePct: number; paddleFeeFixedUsd: number };
+  settings: { taxRatePct: number; dsmfMonthlyAzn: number; otherMonthlyAzn: number; usdAzn: number; cryptoFeePct: number; localFeePct?: number; paddleFeePct: number; paddleFeeFixedUsd: number };
   sales: { count: number; gross: number; salesTaxCollectedByPaddle: number; fees: number; feesEstimated: boolean; earnings: number; byProvider: Record<string, { count: number; gross: number; earnings: number }> };
   otherIncome: number;
   expenses: { total: number; ai: number; aiByKind: { label: string; cost: number }[]; subscriptions: number; subscriptionsPaid: { name: string; amount: number }[]; manual: number };
@@ -183,6 +183,7 @@ export function FinancePanel() {
               <Num label="Digər sabit (sığorta, mühasib), ₼/ay" value={rep.settings.otherMonthlyAzn} onSave={(v) => saveSettings({ otherMonthlyAzn: v })} />
               <Num label="Məzənnə, ₼ / $1" value={rep.settings.usdAzn} onSave={(v) => saveSettings({ usdAzn: v })} />
               <Num label="Kripto komissiyası, %" value={rep.settings.cryptoFeePct} onSave={(v) => saveSettings({ cryptoFeePct: v })} />
+              <Num label="Yerli kart (Epoint/Payriff) komissiyası, % — müqavilədəki rəqəm" value={rep.settings.localFeePct ?? 2} onSave={(v) => saveSettings({ localFeePct: v })} />
             </div>
           )}
 

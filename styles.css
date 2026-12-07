@@ -1457,3 +1457,21 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .lib-viewer-body img, .lib-viewer-body video { max-width: 100%; max-height: calc(100dvh - 230px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: 12px; object-fit: contain; }
 .lib-viewer-foot { padding: 12px 16px calc(env(safe-area-inset-bottom) + 16px); color: #ddd; text-align: center; }
 .lib-viewer-foot p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; max-height: 4.4em; overflow: hidden; }
+
+/* ---- Workspace switch: Text · Image · Video · Code ---- */
+.ws-tabs { display: flex; gap: 4px; padding: 3px; margin: 0 auto 10px; width: fit-content; max-width: 100%; border-radius: 999px; background: var(--bg-sidebar); border: 1px solid var(--border); }
+.ws-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border-radius: 999px; font-size: 13.5px; color: var(--text-2); transition: background 0.18s, color 0.18s; }
+.ws-tabs button.on { background: var(--ice-bg, var(--bg-elev)); color: var(--text); box-shadow: var(--ice-shadow, var(--shadow)); }
+
+/* ---- Landing: core capabilities + modes ---- */
+.lp-core { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 22px; }
+.lp-core-card { position: relative; overflow: hidden; background: var(--ice-bg, var(--bg-elev)); border: 1px solid var(--ice-border, var(--border)); box-shadow: var(--ice-shadow, none); border-radius: var(--radius-lg); padding: 22px; }
+.lp-core-card h3 { margin: 14px 0 6px; font-size: 18px; font-weight: 600; }
+.lp-core-card > p { margin: 0 0 12px; color: var(--text-2); font-size: 14.5px; line-height: 1.5; }
+.lp-core-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.lp-core-card li { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.4; }
+.lp-core-card li svg { flex: none; margin-top: 3px; color: var(--accent, var(--text)); }
+.lp-modes { text-align: center; }
+.lp-ws { margin-top: 18px; pointer-events: none; }
+.lp-ws span { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; color: var(--text-2); }
+.lp-ws span.on { background: var(--ice-bg, var(--bg-elev)); color: var(--text); box-shadow: var(--ice-shadow, var(--shadow)); }

@@ -33,6 +33,7 @@ export interface PublicPack {
 }
 interface Catalogue {
   providers: { card: boolean; local: boolean; crypto?: boolean };
+  gateways?: { id: string; label: string }[];
   plans: PublicPlan[];
   packs: PublicPack[];
 }
@@ -50,11 +51,22 @@ export function PlansSection() {
   const { t, user, config, toast, setUser, lang } = useApp();
   const [cat, setCat] = useState<Catalogue | null>(null);
   const [yearly, setYearly] = useState(false);
-  const [method, setMethod] = useState<"card" | "crypto">("card");
+  // card = Paddle (global), local = Epoint / Payriff in AZN, crypto = NOWPayments.
+  const [method, setMethod] = useState<"card" | "local" | "crypto">("card");
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    api<Catalogue>("/billing/plans").then(setCat).catch((e) => toast((e as Error).message));
+    api<Catalogue>("/billing/plans")
+      .then((c) => {
+        setCat(c);
+        // No global card checkout yet but a local gateway is on → start on the local one.
+        if (!c.providers.card && c.providers.local) setMethod("local");
+      })
+      .catch((e) => toast((e as Error).message));
+    if (/[?&]failed=1/.test(location.hash)) {
+      toast("Ödəniş alınmadı. Kartdan pul çıxılmayıbsa, yenidən cəhd edin.");
+      history.replaceState(null, "", "#/settings/credits");
+    }
     if (/[?&]paid=1/.test(location.hash)) {
       toast("Ödəniş qəbul edildi — planınız bir neçə saniyəyə aktivləşir");
       history.replaceState(null, "", "#/settings/credits");
@@ -68,9 +80,9 @@ export function PlansSection() {
   const buy = async (kind: "plan" | "pack", id: string) => {
     setBusy(id);
     try {
-      const r = await api<{ url: string }>(method === "crypto" ? "/billing/crypto" : "/billing/checkout", {
+      const r = await api<{ url: string }>(method === "crypto" ? "/billing/crypto" : method === "local" ? "/billing/pay" : "/billing/checkout", {
         method: "POST",
-        body: { kind, id, period: yearly ? "year" : "month" },
+        body: { kind, id, period: yearly ? "year" : "month", provider: cat?.gateways?.[0]?.id, lang },
       });
       location.href = r.url;
     } catch (e) {
@@ -109,10 +121,11 @@ export function PlansSection() {
         <div className="spinner" style={{ margin: 24 }} />
       ) : (
         <>
-          {cat.providers.crypto && (
+          {[cat.providers.card, cat.providers.local, cat.providers.crypto].filter(Boolean).length > 1 && (
             <div className="pay-method segmented">
-              <button className={method === "card" ? "on" : ""} onClick={() => setMethod("card")}>💳 Kart</button>
-              <button className={method === "crypto" ? "on" : ""} onClick={() => setMethod("crypto")}>₮ Kripto (USDT…)</button>
+              {cat.providers.card && <button className={method === "card" ? "on" : ""} onClick={() => setMethod("card")}>💳 Kart ($)</button>}
+              {cat.providers.local && <button className={method === "local" ? "on" : ""} onClick={() => setMethod("local")}>🇦🇿 Kart (₼)</button>}
+              {cat.providers.crypto && <button className={method === "crypto" ? "on" : ""} onClick={() => setMethod("crypto")}>₮ Kripto</button>}
             </div>
           )}
           <div className="plan-toggle segmented">
@@ -128,14 +141,16 @@ export function PlansSection() {
               const usd = yearly ? pl.priceYearUsd : pl.priceMonthUsd;
               const azn = yearly ? pl.priceYearAzn : pl.priceMonthAzn;
               const canBuy =
-                method === "crypto" ? pl.id !== "free" && usd > 0 : cat.providers.card && pl.purchasable && (!yearly || pl.year);
+                method === "crypto" ? pl.id !== "free" && usd > 0
+                : method === "local" ? pl.id !== "free" && azn > 0
+                : cat.providers.card && pl.purchasable && (!yearly || pl.year);
               return (
                 <div key={pl.id} className={`plan-card${pl.id === "plus" ? " featured" : ""}${isCurrent ? " current" : ""}`}>
                   {pl.id === "plus" && <span className="plan-badge">Ən populyar</span>}
                   <div className="plan-name">{pl.name}</div>
                   <div className="faint plan-tag">{pl.tagline}</div>
                   <div className="plan-price">
-                    {pl.id === "free" ? "$0" : money(usd, azn, yearly ? pl.localYear : pl.localMonth, lang)}
+                    {pl.id === "free" ? "$0" : method === "local" ? `${azn} ₼` : money(usd, azn, yearly ? pl.localYear : pl.localMonth, lang)}
                     {pl.id !== "free" && <span className="faint">/{yearly ? "il" : "ay"}</span>}
                   </div>
                   <ul>
@@ -167,14 +182,14 @@ export function PlansSection() {
                   <button
                     key={pk.id}
                     className="pack"
-                    disabled={(method === "crypto" ? !(pk.priceUsd > 0) : !cat.providers.card || !pk.purchasable) || !!busy}
+                    disabled={(method === "crypto" ? !(pk.priceUsd > 0) : method === "local" ? !(pk.priceAzn > 0) : !cat.providers.card || !pk.purchasable) || !!busy}
                     onClick={() => buy("pack", pk.id)}
                   >
                     <span className="pack-credits">
                       <IconZap size={16} /> {pk.credits}
                     </span>
                     <span className="faint">
-                      {method === "crypto" ? `$${pk.priceUsd}` : cat.providers.card && pk.purchasable ? money(pk.priceUsd, pk.priceAzn, pk.local, lang) : "Tezliklə"}
+                      {method === "crypto" ? `$${pk.priceUsd}` : method === "local" ? `${pk.priceAzn} ₼` : cat.providers.card && pk.purchasable ? money(pk.priceUsd, pk.priceAzn, pk.local, lang) : "Tezliklə"}
                     </span>
                   </button>
                 ))}
@@ -182,6 +197,12 @@ export function PlansSection() {
             </>
           )}
 
+          {method === "local" && (
+            <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }}>
+              Manatla ödəniş ({cat.gateways?.map((g) => g.label).join(" / ")}): Visa, Mastercard, bankın icazə verdiyi halda Apple Pay və Google Pay.
+              Avtomatik yenilənmə yoxdur — plan 1 ay / 1 il aktiv olur. Ödəniş təsdiqlənən kimi plan özü aktivləşir.
+            </p>
+          )}
           {method === "crypto" && (
             <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }}>
               Kripto ilə: USDT, BTC, ETH və 300+ valyuta. Avtomatik yenilənmə yoxdur — plan 1 ay / 1 il aktiv olur, sonra yenidən ödəyirsiniz.

@@ -9,7 +9,8 @@
  *       env: PADDLE_API_KEY, PADDLE_CLIENT_TOKEN, PADDLE_WEBHOOK_SECRET, PADDLE_ENV=sandbox|live  (+ price IDs "pri_…" per plan in admin)
  *       webhook URL: https://<host>/api/billing/webhook/paddle      checkout page (Paddle "default payment link"): https://<host>/pay
  *   - Manual: admin grants a plan for N months (bank transfer, gifts, tests).
- *   - Epoint (local AZN cards) — planned once the merchant contract is signed.
+ *   - Local AZN cards: Epoint / Payriff (server-gateways.ts) — off until their keys are set.
+ *   - Crypto: NOWPayments (server-crypto.ts).
  */
 import crypto from "crypto";
 import express from "express";
@@ -20,6 +21,7 @@ import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest, UserRow } from "./server-auth.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { cryptoConfigured } from "./server-crypto.ts";
+import { localGateways } from "./server-gateways.ts";
 
 export type PlanId = "free" | "plus" | "pro";
 
@@ -491,7 +493,8 @@ export function billingRouter(): Router {
       const fmt = (id: string) => (id && local?.prices[id]) || null;
       res.setHeader("Cache-Control", "private, no-store");
       res.json({
-        providers: { card: paddleConfigured(), local: false, crypto: cryptoConfigured() },
+        providers: { card: paddleConfigured(), local: localGateways().length > 0, crypto: cryptoConfigured() },
+        gateways: localGateways(),
         currency: local?.currency || null,
         plans: plans.map(({ priceIdMonth, priceIdYear, ...p }) => ({
           ...p,

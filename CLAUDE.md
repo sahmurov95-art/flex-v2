@@ -29,9 +29,11 @@ Performance: streamed tokens batched per frame, memoised messages, lazy-loaded s
 Accounts: sign in with Google, Apple (APPLE_* env), GitHub (GITHUB_CLIENT_*), magic e-mail link, or password; forgot password + e-mail confirmation (`server-email.ts`, Resend; RESEND_API_KEY). Reset bumps `users.session_version` (signs out other devices).
 Sidebar: Create image / Create video shortcuts (`#/?mode=image|video`), Upgrade button. UI: ice-glass buttons (CSS vars --ice-*), swipe-down to close sheets + haptics (`lib-gestures.ts`), chat skeleton, theme cross-fade, ice toasts, welcome aurora, focus rings. Sounds: `lib-sound.ts` (Web Audio packs) + Settings → Görünüş.
 Language: like Claude — follows the device/browser language (`detectLang`, navigator.languages order); Settings picker has "Auto (device language)" + alphabetical list (`SORTED_LANGUAGES`). A manual pick is saved in `flex.lang`.
+SEO: `lib-seo.ts` JSON-LD (Organization + SoftwareApplication + WebSite) injected into index.html at `<!--SEO-->` and into /about; `/llms.txt`; About page = LEGAL_DOCS id "about" (footer link). Landing: 4 core capability cards + Text/Image/Video/Code modes. Composer has the same Text/Image/Video/Code switch (`.ws-tabs`, empty chat only). Keep landing/SEO claims true: video max 1080p, no layers, no video editing.
 Library (`#/library`, `ui-Library.tsx`, GET `/api/library`): all images/videos Flex made for the user, filter tabs, full-screen viewer. Opened by swiping left in a chat or from the sidebar.
 Errors: `server-errors.ts` + `lib-errors.ts` → table error_reports, Admin → Xətalar, push to admin on new error kinds.
 Teams: `server-teams.ts` / `ui-Teams.tsx`. Admin creates team (invoice-paid), owner invites by link `#/join/<token>`, members get plan with plan_period='team'.
+Local cards (AZN): `server-gateways.ts` — Epoint (EPOINT_PUBLIC_KEY/PRIVATE_KEY, signed sha1 callbacks) and Payriff (PAYRIFF_SECRET_KEY, callback re-checked via GET order). One flow: POST /api/billing/pay → hosted page (Visa/Mastercard, Apple/Google Pay if enabled on the merchant) → callback → `fulfilPurchase` (shared with crypto). Table gateway_orders. Plans page shows "🇦🇿 Kart (₼)" when a key is set.
 Crypto: `server-crypto.ts` NOWPayments invoices + signed IPN (NOWPAYMENTS_API_KEY, NOWPAYMENTS_IPN_SECRET); card/crypto switch on plans page.
 Finance: `server-finance.ts` / `ui-Finance.tsx` → Admin → Maliyyə: income (Paddle earnings/fee/tax captured from webhook, crypto), AI costs, paid subscriptions, manual entries (finance_entries), simplified tax estimate (rate/DSMF/USD-AZN editable in settings key 'finance', default 2%, 1.7), profit, CSV export.
 Native apps: `native/` Capacitor shell loading flexmind.app (UA "FlexApp"); `lib-native.ts` hides purchases inside the iOS app (App Store 3.1.1).
@@ -54,7 +56,8 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 5. VÖEN activity code 62.01; USD bank account.
 6. Railway APP_URL=https://flexmind.app, GOOGLE_CLIENT_ID/SECRET: set 2026-12-07.
 7. Resend: flexmind.app added 2026-12-07 via Cloudflare auto-configure (send/rsend CNAME DNS-only, DKIM, DMARC; receiving OFF so Cloudflare Email Routing MX stays). RESEND_API_KEY added to Railway 2026-12-07 (key name "Flex", sending only). Test magic link once domain shows Verified. Same Resend account as viviinn, separate key.
-8. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, NOWPAYMENTS_API_KEY + NOWPAYMENTS_IPN_SECRET, Apple ($99) / Google Play ($25) then build `native/`.
+8. Epoint or Payriff merchant contract → put keys in Railway (see env-example) and set the result URL in the Epoint cabinet; enter the contract fee % in Maliyyə settings.
+9. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, NOWPAYMENTS_API_KEY + NOWPAYMENTS_IPN_SECRET, Apple ($99) / Google Play ($25) then build `native/`.
 
 ## Ideas queued (code)
 Native push (APNs/FCM); Paddle self-serve team checkout.
@@ -64,3 +67,4 @@ Native push (APNs/FCM); Paddle self-serve team checkout.
 - 2026-12-07: domain flexmind.app connected, support@/info@ mail forwarding working, CLAUDE.md added. Password reset/e-mail confirm, sidebar shortcuts + upgrade, sounds, Azerbaijani default, error tracking, team plan, crypto payments, native app shell.
 - 2026-12-07 (later): swipe back/forward on all screens; voice-mode screenshot button (Flex sees it and points at it).
 - 2026-12-07 (night): Library screen (swipe left in a chat), language follows the device like Claude.
+- 2026-12-08: landing restructured (4 core capabilities, modes), About page + JSON-LD + llms.txt, workspace switch in composer, Epoint/Payriff gateway layer, smoother swipes, tidier Library.

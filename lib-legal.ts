@@ -20,7 +20,7 @@ export const LEGAL = {
 };
 
 export type LegalLang = "az" | "en";
-export type LegalId = "terms" | "privacy" | "refund-policy" | "acceptable-use" | "ai-notice";
+export type LegalId = "about" | "terms" | "privacy" | "refund-policy" | "acceptable-use" | "ai-notice";
 
 export interface LegalDoc {
   id: LegalId;
@@ -621,5 +621,54 @@ Refunds go back to the original payment method and may take 5–10 business days
   },
 };
 
-export const LEGAL_DOCS: LegalDoc[] = [terms, privacy, refund, acceptableUse, aiNotice];
+const about: LegalDoc = {
+  id: "about",
+  title: { az: "Haqqımızda", en: "About us" },
+  summary: {
+    az: "Flex kimdir, nə edir və niyə yaradılıb",
+    en: "Who is behind Flex, what it does and why",
+  },
+  body: {
+    az: `${P} (flexmind.app) — 2026-cı ildə **Şərif Şahmurov** tərəfindən Bakıda yaradılıb. Məqsədimiz video, şəkil, kod və ağıllı təhlil üçün dünyanın ən güclü süni intellekt alətlərini hər kəs üçün əlçatan etmək, hamısını bir sürətli və vahid platformada birləşdirməkdir.
+
+## ${P} nə edir
+- **AI video** — mətndən və ya şəkildən kinematoqrafik video, 1080p-yə qədər.
+- **AI şəkil və dizayn** — mətndən şəkil və foto redaktəsi.
+- **Kod və tətbiq qurucu** — kod yazmaq, xəta tapmaq, veb səhifələrin canlı önizləməsi, Python ilə təhlil.
+- **Mətn, araşdırma və səs** — dərin təhlil, sənədlər (PDF, Word, Excel, PowerPoint), tərcümə, canlı səsli danışıq və mətndən səsə.
+
+Hamısı bir pəncərədədir: Mətn, Şəkil, Video və Kod rejimləri arasında bir toxunuşla keçirsiniz. ${P} 42 dildə, telefonda və kompüterdə işləyir.
+
+## Texnologiya
+${P} öz modellərini öyrətmir. O, aparıcı süni intellekt modelləri (Google Gemini və tərəfdaş mühərriklər) üzərində qurulub və onları vahid, sadə iş məkanında birləşdirir. Ətraflı: [Süni intellekt bildirişi](/ai-notice).
+
+## Şirkət
+- Operator: ${O}
+- Ünvan: Bakı, Azərbaycan
+- Sayt: ${LEGAL.site}
+- E-poçt: support@flexmind.app${W ? `
+- WhatsApp: ${W}` : ""}`,
+    en: `${P} (flexmind.app) was founded in 2026 in Baku by **Sharif Shahmurov**. Our mission is to make the world's most powerful AI tools for video, images, coding and intelligent analysis accessible to anyone, in one fast, unified platform.
+
+## What ${P} does
+- **AI video** — cinematic video from text or a photo, up to 1080p.
+- **AI images & design** — text-to-image and photo editing.
+- **Code & app builder** — write and debug code, live preview of web pages, Python analysis.
+- **Text, research & voice** — deep analysis, documents (PDF, Word, Excel, PowerPoint), translation, live voice conversation and text-to-speech.
+
+Everything lives in one window: switch between Text, Image, Video and Code with one tap. ${P} works in 42 languages, on phone and computer.
+
+## Technology
+${P} does not train its own models. It is built on leading AI models (Google Gemini and partner engines) and brings them together in one simple workspace. More in the [AI notice](/ai-notice).
+
+## Company
+- Operator: ${OEN}
+- Location: Baku, Azerbaijan
+- Website: ${LEGAL.site}
+- Email: support@flexmind.app${W ? `
+- WhatsApp: ${W}` : ""}`,
+  },
+};
+
+export const LEGAL_DOCS: LegalDoc[] = [about, terms, privacy, refund, acceptableUse, aiNotice];
 export const getLegalDoc = (id: string) => LEGAL_DOCS.find((d) => d.id === id);

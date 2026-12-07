@@ -183,6 +183,22 @@ create table if not exists crypto_orders (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+-- Local card gateways (Epoint, Payriff): one row per checkout attempt, AZN amounts.
+create table if not exists gateway_orders (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references users(id) on delete cascade,
+  provider    text not null,
+  kind        text not null,
+  item        text not null,
+  period      text not null default 'month',
+  amount      numeric(10, 2) not null,
+  currency    text not null default 'AZN',
+  ref         text,
+  status      text not null default 'created',
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists gateway_orders_ref_idx on gateway_orders (provider, ref);
 create table if not exists memories (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references users(id) on delete cascade,

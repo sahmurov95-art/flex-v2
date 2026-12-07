@@ -21,9 +21,11 @@ import { recordError } from "./server-system.ts";
 import { errorsRouter } from "./server-errors.ts";
 import { teamsRouter } from "./server-teams.ts";
 import { cryptoRouter } from "./server-crypto.ts";
+import { gatewaysRouter } from "./server-gateways.ts";
+import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
 import { financeRouter } from "./server-finance.ts";
 import { connectorsRouter } from "./server-connectors.ts";
-import { billingRouter, billingWebhookRouter } from "./server-billing.ts";
+import { billingRouter, billingWebhookRouter, getBilling } from "./server-billing.ts";
 import { showcaseRouter } from "./server-showcase.ts";
 import { supportRouter } from "./server-support.ts";
 import { memoryRouter } from "./server-memory.ts";
@@ -98,6 +100,7 @@ async function main() {
   app.use("/api/admin", adminRouter());
   app.use("/api/connectors", connectorsRouter());
   app.use("/api/billing/crypto", cryptoRouter());
+  app.use("/api/billing", gatewaysRouter());
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());
   app.use("/api/support", supportRouter());
@@ -148,7 +151,28 @@ async function main() {
   // Public legal pages (no login) — link these in the Google OAuth consent screen / app stores.
   const md = new Marked({ gfm: true });
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  app.get(["/terms", "/privacy", "/refund-policy", "/acceptable-use", "/ai-notice"], (req, res) => {
+  // Structured data with live plan prices (cached 10 min).
+  let seoCache = { at: 0, tag: "" };
+  const seoTag = async () => {
+    if (Date.now() - seoCache.at < 600_000 && seoCache.tag) return seoCache.tag;
+    let low = 0,
+      high = 0;
+    try {
+      const paid = (await getBilling()).plans.filter((p) => p.enabled).map((p) => p.priceMonthUsd);
+      low = Math.min(...paid, 0);
+      high = Math.max(...paid, 0);
+    } catch {
+      /* db not ready — prices stay 0 */
+    }
+    seoCache = { at: Date.now(), tag: jsonLdTag(structuredData({ low, high })) };
+    return seoCache.tag;
+  };
+  app.get("/llms.txt", (_req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.type("text/plain").send(llmsTxt());
+  });
+
+  app.get(LEGAL_DOCS.map((d) => `/${d.id}`), async (req, res) => {
     const doc = getLegalDoc(req.path.slice(1))!;
     const lang = req.query.lang === "en" ? "en" : "az";
     const nav = LEGAL_DOCS.map((d) => `<a href="/${d.id}${lang === "en" ? "?lang=en" : ""}"${d.id === doc.id ? ' class="on"' : ""}>${esc(d.title[lang])}</a>`).join("");
@@ -156,6 +180,8 @@ async function main() {
     res.setHeader("Cache-Control", "public, max-age=600");
     res.type("html").send(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(doc.title[lang])} · ${LEGAL.product}</title><link rel="icon" href="/favicon.svg">
+<link rel="canonical" href="${baseUrl(req)}/${doc.id}${lang === "en" ? "?lang=en" : ""}"><meta name="description" content="${esc(doc.summary[lang])}">
+${doc.id === "about" ? await seoTag() : ""}
 <style>
 :root{color-scheme:light dark;--bg:#faf9f5;--text:#1f1e1d;--muted:#73726c;--border:#e8e6dc}
 @media(prefers-color-scheme:dark){:root{--bg:#262624;--text:#f5f4ef;--muted:#a6a39a;--border:#3a3936}}
@@ -211,9 +237,10 @@ ${md.parse(doc.body[lang]) as string}
         })
       );
       app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }));
-      app.get("*", (_req, res) => {
+      const indexHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+      app.get("*", async (_req, res) => {
         noCache(res);
-        res.sendFile(path.join(dist, "index.html"));
+        res.type("html").send(indexHtml.replace("<!--SEO-->", await seoTag()));
       });
     }
   }

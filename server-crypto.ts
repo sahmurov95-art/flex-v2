@@ -13,8 +13,8 @@ import { one, q } from "./server-db.ts";
 import { ah, HttpError } from "./server-http.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
-import { getBilling, grantPlan, recordPayment } from "./server-billing.ts";
-import type { PlanId } from "./server-billing.ts";
+import { getBilling, recordPayment } from "./server-billing.ts";
+import { fulfilPurchase } from "./server-gateways.ts";
 
 const apiKey = () => process.env.NOWPAYMENTS_API_KEY?.trim() || "";
 const ipnSecret = () => process.env.NOWPAYMENTS_IPN_SECRET?.trim() || "";
@@ -126,22 +126,7 @@ export function cryptoRouter(): Router {
       });
       if (!fresh) return void res.json({ ok: true }); // retry of an already-fulfilled payment
 
-      const b = await getBilling();
-      if (order.kind === "pack") {
-        const pack = b.packs.find((p) => p.id === order.item);
-        if (pack) {
-          await q("update users set credits = credits + $1 where id = $2", [pack.credits, order.user_id]);
-          await q("insert into usage_events (user_id, kind, credits) values ($1, 'purchase', $2)", [order.user_id, -pack.credits]);
-        }
-      } else {
-        const cur = await one<{ plan: string; plan_until: string | null }>("select plan, plan_until from users where id = $1", [order.user_id]);
-        // Extending the same plan adds time on top of what's left.
-        const startMs = cur?.plan === order.item && cur.plan_until ? Math.max(Date.now(), new Date(cur.plan_until).getTime()) : Date.now();
-        const until = new Date(startMs);
-        if (order.period === "year") until.setFullYear(until.getFullYear() + 1);
-        else until.setMonth(until.getMonth() + 1);
-        await grantPlan(order.user_id, order.item as PlanId, until, { provider: "crypto", period: order.period, addCredits: true });
-      }
+      await fulfilPurchase(order, "crypto");
       res.json({ ok: true });
     })
   );

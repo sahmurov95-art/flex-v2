@@ -2,22 +2,7 @@ import { startDictation } from "./lib-dictation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FILE_ACCEPT, fileToAttachment } from "./lib-api";
 import { useApp, useDismiss } from "./state";
-import {
-  IconArrowUp,
-  IconMic,
-  IconCheck,
-  IconChevronDown,
-  IconChart,
-  IconCode,
-  IconGlobe,
-  IconImage,
-  IconPaperclip,
-  IconPlus,
-  IconStop,
-  IconVideo,
-  IconWave,
-  IconX,
-} from "./ui-Icons";
+import { IconArrowUp, IconChart, IconCheck, IconChevronDown, IconCode, IconGlobe, IconImage, IconMic, IconPaperclip, IconPencil, IconPlus, IconStop, IconVideo, IconWave, IconX } from "./ui-Icons";
 
 export type Mode = "chat" | "image" | "video";
 /** "flex-flash" | "flex-pro" | a partner model key from /api/config (e.g. "claude-sonnet"). */
@@ -140,8 +125,30 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
   const pricing = config?.pricing;
   const videoCost = pricing ? (opts.videoEngine === "runway" ? pricing.runwayVideoCreditCost ?? pricing.videoCreditCost : pricing.videoCreditCost) : 0;
 
+  // One switch for the four workspaces: Text · Image · Video · Code.
+  const ws: "text" | "image" | "video" | "code" = opts.mode === "image" ? "image" : opts.mode === "video" ? "video" : opts.code ? "code" : "text";
+  const pickWs = (w: typeof ws) =>
+    set(w === "text" ? { mode: "chat", code: false } : w === "code" ? { mode: "chat", code: true, research: false, analyze: false } : { mode: w });
+
   return (
     <div className="composer-wrap">
+      {!hasMessages && (
+        <div className="ws-tabs" role="tablist" aria-label={t("wsLabel")}>
+          {(
+            [
+              ["text", IconPencil, t("wsText")],
+              ["image", IconImage, t("wsImage")],
+              ["video", IconVideo, t("wsVideo")],
+              ["code", IconCode, t("wsCode")],
+            ] as const
+          ).map(([w, Icon, label]) => (
+            <button key={w} role="tab" aria-selected={ws === w} className={ws === w ? "on" : ""} onClick={() => pickWs(w)}>
+              <Icon size={15} />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div
         className={`composer${drag ? " drag" : ""}`}
         onDragOver={(e) => {
