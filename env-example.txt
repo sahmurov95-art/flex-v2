@@ -73,3 +73,8 @@ PADDLE_ENV=sandbox
 # resend.com → add & verify the flexmind.app domain (DNS records) → API key.
 # RESEND_API_KEY=
 # EMAIL_FROM=Flex <no-reply@flexmind.app>
+
+# --- Crypto payments (optional): nowpayments.io → Settings → API keys + IPN secret ---
+# Payout wallet (e.g. USDT TRC-20) is set in the NOWPayments dashboard.
+# NOWPAYMENTS_API_KEY=
+# NOWPAYMENTS_IPN_SECRET=

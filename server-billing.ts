@@ -19,6 +19,7 @@ import { one, q } from "./server-db.ts";
 import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest, UserRow } from "./server-auth.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
+import { cryptoConfigured } from "./server-crypto.ts";
 
 export type PlanId = "free" | "plus" | "pro";
 
@@ -245,7 +246,7 @@ export async function grantPlan(
   );
 }
 
-async function recordPayment(p: { userId: string | null; provider: string; ref: string; kind: string; item: string; amountCents: number; currency: string }) {
+export async function recordPayment(p: { userId: string | null; provider: string; ref: string; kind: string; item: string; amountCents: number; currency: string }) {
   const row = await one(
     `insert into payments (user_id, provider, provider_ref, kind, item, amount_cents, currency)
      values ($1, $2, $3, $4, $5, $6, $7) on conflict (provider, provider_ref) do nothing returning id`,
@@ -475,7 +476,7 @@ export function billingRouter(): Router {
       const fmt = (id: string) => (id && local?.prices[id]) || null;
       res.setHeader("Cache-Control", "private, no-store");
       res.json({
-        providers: { card: paddleConfigured(), local: false },
+        providers: { card: paddleConfigured(), local: false, crypto: cryptoConfigured() },
         currency: local?.currency || null,
         plans: plans.map(({ priceIdMonth, priceIdYear, ...p }) => ({
           ...p,

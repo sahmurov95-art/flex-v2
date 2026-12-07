@@ -154,6 +154,19 @@ create table if not exists team_invites (
   unique (team_id, email)
 );
 alter table users add column if not exists team_id uuid references teams(id) on delete set null;
+
+create table if not exists crypto_orders (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references users(id) on delete cascade,
+  kind        text not null,
+  item        text not null,
+  period      text not null default 'month',
+  amount_usd  numeric(10, 2) not null,
+  invoice_id  text,
+  status      text not null default 'created',
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
 create table if not exists memories (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references users(id) on delete cascade,

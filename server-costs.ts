@@ -76,7 +76,7 @@ export interface CostSettings {
   /** Bumped when new default services are added, so existing installs get them once (deleted ones stay deleted). */
   defaultsVersion?: number;
 }
-const DEFAULTS_VERSION = 4;
+const DEFAULTS_VERSION = 5;
 
 const DEFAULT_PRICES: Prices = {
   textInputPerM: 0.5,
@@ -109,6 +109,8 @@ const DEFAULT_SUBS: Subscription[] = [
   { id: "domain", name: "Domen flexmind.app", amount: 15, period: "year", nextDate: "", url: "https://dash.cloudflare.com/", note: "Hələ alınmayıb", method: "none", card: "", history: [] },
   { id: "anthropic", name: "Anthropic (Claude modelləri)", amount: 0, period: "usage", nextDate: "", url: "https://platform.claude.com/settings/billing", note: "İstəyə bağlı: ANTHROPIC_API_KEY + Admin → Mühərriklər. Kredit əvvəlcədən alınır", method: "none", card: "", history: [] },
   { id: "openai", name: "OpenAI (GPT)", amount: 0, period: "usage", nextDate: "", url: "https://platform.openai.com/settings/organization/billing", note: "İstəyə bağlı: OPENAI_API_KEY + Admin → Mühərriklər. Kredit əvvəlcədən alınır", method: "none", card: "", history: [] },
+  { id: "resend", name: "Resend (e-poçt göndərmə)", amount: 0, period: "free", nextDate: "", url: "https://resend.com/settings/billing", note: "3000 məktub/ay pulsuz. RESEND_API_KEY Railway-də", method: "none", card: "", history: [] },
+  { id: "nowpayments", name: "NOWPayments (kripto ödəniş)", amount: 0, period: "usage", nextDate: "", url: "https://account.nowpayments.io", note: "Hər ödənişdən ~0.5–1% komissiya. NOWPAYMENTS_API_KEY + NOWPAYMENTS_IPN_SECRET", method: "none", card: "", history: [] },
   { id: "github", name: "GitHub", amount: 0, period: "free", nextDate: "", url: "https://github.com/settings/billing", note: "", method: "none", card: "", history: [] },
   { id: "supabase", name: "Supabase (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://supabase.com/dashboard/org/_/billing", note: "Planınızı yazın", method: "none", card: "", history: [] },
   { id: "cloudflare", name: "Cloudflare (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://dash.cloudflare.com/", note: "", method: "none", card: "", history: [] },

@@ -1276,3 +1276,5 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 .team-admin-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .team-admin-row label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-3); }
 .team-admin-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+
+.pay-method { margin: 0 auto 12px; width: fit-content; }

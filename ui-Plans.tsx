@@ -31,7 +31,7 @@ export interface PublicPack {
   local?: string | null;
 }
 interface Catalogue {
-  providers: { card: boolean; local: boolean };
+  providers: { card: boolean; local: boolean; crypto?: boolean };
   plans: PublicPlan[];
   packs: PublicPack[];
 }
@@ -49,6 +49,7 @@ export function PlansSection() {
   const { t, user, config, toast, setUser, lang } = useApp();
   const [cat, setCat] = useState<Catalogue | null>(null);
   const [yearly, setYearly] = useState(false);
+  const [method, setMethod] = useState<"card" | "crypto">("card");
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -66,7 +67,10 @@ export function PlansSection() {
   const buy = async (kind: "plan" | "pack", id: string) => {
     setBusy(id);
     try {
-      const r = await api<{ url: string }>("/billing/checkout", { method: "POST", body: { kind, id, period: yearly ? "year" : "month" } });
+      const r = await api<{ url: string }>(method === "crypto" ? "/billing/crypto" : "/billing/checkout", {
+        method: "POST",
+        body: { kind, id, period: yearly ? "year" : "month" },
+      });
       location.href = r.url;
     } catch (e) {
       toast((e as Error).message);
@@ -101,6 +105,12 @@ export function PlansSection() {
         <div className="spinner" style={{ margin: 24 }} />
       ) : (
         <>
+          {cat.providers.crypto && (
+            <div className="pay-method segmented">
+              <button className={method === "card" ? "on" : ""} onClick={() => setMethod("card")}>💳 Kart</button>
+              <button className={method === "crypto" ? "on" : ""} onClick={() => setMethod("crypto")}>₮ Kripto (USDT…)</button>
+            </div>
+          )}
           <div className="plan-toggle segmented">
             <button className={!yearly ? "on" : ""} onClick={() => setYearly(false)}>Aylıq</button>
             <button className={yearly ? "on" : ""} onClick={() => setYearly(true)}>
@@ -113,7 +123,8 @@ export function PlansSection() {
               const isCurrent = pl.id === (user?.plan ?? "free");
               const usd = yearly ? pl.priceYearUsd : pl.priceMonthUsd;
               const azn = yearly ? pl.priceYearAzn : pl.priceMonthAzn;
-              const canBuy = cat.providers.card && pl.purchasable && (!yearly || pl.year);
+              const canBuy =
+                method === "crypto" ? pl.id !== "free" && usd > 0 : cat.providers.card && pl.purchasable && (!yearly || pl.year);
               return (
                 <div key={pl.id} className={`plan-card${pl.id === "plus" ? " featured" : ""}${isCurrent ? " current" : ""}`}>
                   {pl.id === "plus" && <span className="plan-badge">Ən populyar</span>}
@@ -152,19 +163,27 @@ export function PlansSection() {
                   <button
                     key={pk.id}
                     className="pack"
-                    disabled={!cat.providers.card || !pk.purchasable || !!busy}
+                    disabled={(method === "crypto" ? !(pk.priceUsd > 0) : !cat.providers.card || !pk.purchasable) || !!busy}
                     onClick={() => buy("pack", pk.id)}
                   >
                     <span className="pack-credits">
                       <IconZap size={16} /> {pk.credits}
                     </span>
-                    <span className="faint">{cat.providers.card && pk.purchasable ? money(pk.priceUsd, pk.priceAzn, pk.local, lang) : "Tezliklə"}</span>
+                    <span className="faint">
+                      {method === "crypto" ? `$${pk.priceUsd}` : cat.providers.card && pk.purchasable ? money(pk.priceUsd, pk.priceAzn, pk.local, lang) : "Tezliklə"}
+                    </span>
                   </button>
                 ))}
               </div>
             </>
           )}
 
+          {method === "crypto" && (
+            <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }}>
+              Kripto ilə: USDT, BTC, ETH və 300+ valyuta. Avtomatik yenilənmə yoxdur — plan 1 ay / 1 il aktiv olur, sonra yenidən ödəyirsiniz.
+              Ödəniş blokçeyndə təsdiqlənəndən sonra (adətən bir neçə dəqiqə) plan özü aktivləşir.
+            </p>
+          )}
           <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }}>
             Kartla ödəniş: Visa, Mastercard, Apple Pay, Google Pay. Abunəliyi istənilən vaxt ləğv edə bilərsiniz — ödənilmiş müddətin sonunadək
             istifadə davam edir. Qiymətlər ölkənizin valyutasında göstərilir (yerli vergi daxil ola bilər); yekun məbləğ ödəniş səhifəsində görünür.

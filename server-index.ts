@@ -19,6 +19,7 @@ import { v1Router } from "./server-v1.ts";
 import { recordError } from "./server-system.ts";
 import { errorsRouter } from "./server-errors.ts";
 import { teamsRouter } from "./server-teams.ts";
+import { cryptoRouter } from "./server-crypto.ts";
 import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter } from "./server-billing.ts";
 import { showcaseRouter } from "./server-showcase.ts";
@@ -92,6 +93,7 @@ async function main() {
   app.use("/api/auth", authRouter());
   app.use("/api/admin", adminRouter());
   app.use("/api/connectors", connectorsRouter());
+  app.use("/api/billing/crypto", cryptoRouter());
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());
   app.use("/api/support", supportRouter());
