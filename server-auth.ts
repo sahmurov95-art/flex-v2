@@ -225,12 +225,8 @@ function appleClientSecret(): string {
 }
 
 /** Creates or finds the user for a verified e-mail and hands a session to the app via a one-time code. */
-async function finishOAuth(
-  res: Response,
-  p: { email: string; name?: string | null; avatar: string | null; googleSub?: string | null },
-  status = 302
-) {
-  const user = await one<UserRow>(
+async function upsertVerifiedUser(p: { email: string; name?: string | null; avatar: string | null; googleSub?: string | null }) {
+  return one<UserRow>(
     `insert into users (email, name, google_sub, avatar_url, credits, email_verified)
      values ($1, $2, $3, $4, $5, true)
      on conflict (email) do update
@@ -240,6 +236,14 @@ async function finishOAuth(
      returning *`,
     [p.email, (p.name || p.email.split("@")[0]).slice(0, 80), p.googleSub ?? null, p.avatar, getSettings().pricing.starterFreeCredits]
   );
+}
+
+async function finishOAuth(
+  res: Response,
+  p: { email: string; name?: string | null; avatar: string | null; googleSub?: string | null },
+  status = 302
+) {
+  const user = await upsertVerifiedUser(p);
   if (!user || user.banned) return void res.redirect(status, `/#auth_error=${encodeURIComponent("Bu hesab dayandırılıb.")}`);
   const now = Date.now();
   for (const [k, v] of pendingExchanges) if (v.expiresAt <= now) pendingExchanges.delete(k);
@@ -589,19 +593,29 @@ export function authRouter(): Router {
     })
   );
 
-  r.get(
-    "/magic",
+  // The e-mail link only hands the token to the app; nothing is spent here.
+  // Mail scanners (Outlook, corporate gateways) open links in advance but don't run JavaScript,
+  // so the one-time link survives until the person actually opens it.
+  r.get("/magic", (req, res) => {
+    const token = String(req.query.token ?? "");
+    res.redirect(`/#magic=${encodeURIComponent(token)}`);
+  });
+
+  r.post(
+    "/magic/consume",
+    authLimiter,
     ah(async (req, res) => {
-      const fail = (reason: string) => res.redirect(`/#auth_error=${encodeURIComponent(reason)}`);
-      const token = String(req.query.token ?? "");
-      const claims = readSignedToken<{ email: string; n: string; ip: string }>("magic", token);
-      if (!claims || magicUsed.has(claims.n)) return fail("Link etibarsızdır və ya vaxtı keçib. Yenisini istəyin.");
+      const claims = readSignedToken<{ email: string; n: string; ip: string }>("magic", String(req.body?.token ?? ""));
+      if (!claims || magicUsed.has(claims.n)) throw new HttpError(400, "Link etibarsızdır və ya vaxtı keçib. Yenisini istəyin.");
+      const exists = await one("select 1 from users where email = $1", [claims.email]);
+      if (!exists && recentSignups(claims.ip).length >= SIGNUPS_PER_IP_DAY)
+        throw new HttpError(429, "Bu şəbəkədən bu gün çox hesab yaradılıb. Sabah yenidən cəhd edin.");
       magicUsed.add(claims.n);
       if (magicUsed.size > 50_000) magicUsed.clear();
-      const exists = await one("select 1 from users where email = $1", [claims.email]);
-      if (!exists && recentSignups(claims.ip).length >= SIGNUPS_PER_IP_DAY) return fail("Bu şəbəkədən bu gün çox hesab yaradılıb. Sabah yenidən cəhd edin.");
       if (!exists) recentSignups(claims.ip).push(Date.now());
-      await finishOAuth(res, { email: claims.email, name: null, avatar: null });
+      const user = await upsertVerifiedUser({ email: claims.email, name: null, avatar: null });
+      if (!user || user.banned) throw new HttpError(403, "Bu hesab dayandırılıb.");
+      res.json({ token: createSession(user), user: toPublicUser(user) });
     })
   );
 

@@ -188,11 +188,14 @@ export function App() {
       const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
       const code = hash.get("auth_code");
       const err = hash.get("auth_error");
-      if (code || err) history.replaceState(null, "", location.pathname);
+      const magic = hash.get("magic");
+      if (code || err || magic) history.replaceState(null, "", location.pathname);
       if (err) setAuthError(err);
       try {
-        if (code) {
-          const r = await api<{ token: string; user: User }>("/auth/google/exchange", { body: { code } });
+        if (code || magic) {
+          const r = code
+            ? await api<{ token: string; user: User }>("/auth/google/exchange", { body: { code } })
+            : await api<{ token: string; user: User }>("/auth/magic/consume", { body: { token: magic } });
           session.set(r.token);
           setUser(r.user);
         } else if (session.token) {
@@ -206,7 +209,7 @@ export function App() {
           setUser(r.user);
         }
       } catch (e) {
-        if (code) setAuthError((e as Error).message);
+        if (code || magic) setAuthError((e as Error).message);
       } finally {
         setBooting(false);
       }
