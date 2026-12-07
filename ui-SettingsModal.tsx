@@ -1,11 +1,11 @@
-import { LANGUAGES } from "./lib-i18n";
+import { SORTED_LANGUAGES } from "./lib-i18n";
 import { useEffect, useState } from "react";
 import { useApp } from "./state";
 import type { Theme } from "./state";
 import { IconMonitor, IconMoon, IconSun, IconX, IconZap } from "./ui-Icons";
 
 export function SettingsModal({ onClose, onLogout }: { onClose: () => void; onLogout: () => void }) {
-  const { t, theme, setTheme, lang, setLang, instructions, setInstructions, user, toast } = useApp();
+  const { t, theme, setTheme, lang, setLang, langAuto, instructions, setInstructions, user, toast } = useApp();
   const [draft, setDraft] = useState(instructions);
 
   useEffect(() => {
@@ -43,8 +43,9 @@ export function SettingsModal({ onClose, onLogout }: { onClose: () => void; onLo
 
           <div className="field">
             <label>{t("sLanguage")}</label>
-<select className="input lang-select" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t("sLanguage")}>
-              {LANGUAGES.map((l) => (
+<select className="input lang-select" value={langAuto ? "auto" : lang} onChange={(e) => setLang(e.target.value)} aria-label={t("sLanguage")}>
+              <option value="auto">{t("langAuto")}</option>
+              {SORTED_LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>
                   {l.name}
                 </option>

@@ -29,6 +29,7 @@ interface Ctx {
   config: AppConfig | null;
   lang: Lang;
   setLang: (l: Lang) => void;
+  langAuto: boolean;
   t: T;
   theme: Theme;
   setTheme: (t: Theme) => void;
@@ -65,6 +66,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const saved = read("flex.lang", "");
     return saved && isLang(saved) ? saved : detectLang();
   });
+  const [langAuto, setLangAuto] = useState(() => !read("flex.lang", ""));
   const [dictTick, setDictTick] = useState(0);
   const [theme, setThemeState] = useState<Theme>(() => read("flex.theme", "system") as Theme);
   const [instructions, setInstr] = useState(() => read("flex.instructions", ""));
@@ -143,9 +145,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       config,
       lang,
       setLang: (l) => {
-        write("flex.lang", l);
-        setLangState(l);
+        // "auto" forgets the choice and follows the device language again.
+        write("flex.lang", l === "auto" ? "" : l);
+        setLangState(l === "auto" ? detectLang() : l);
+        setLangAuto(l === "auto");
       },
+      langAuto,
       t: translator(lang),
       theme,
       setTheme: (t) => {
@@ -171,7 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toastTimer.current = window.setTimeout(() => setToastMsg(null), 2600);
       },
     }),
-    [user, config, lang, dictTick, theme, instructions, conversations, refreshConversations]
+    [user, config, lang, langAuto, dictTick, theme, instructions, conversations, refreshConversations]
   );
 
   // Non-React code (e.g. buttons inside rendered Markdown) can show a toast via window events.

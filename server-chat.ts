@@ -61,6 +61,26 @@ export function chatRouter(): Router {
   const r = express.Router();
   r.use(requireUser);
 
+  // ---- Library: every image / video Flex made for this user -----------------
+  r.get(
+    "/library",
+    ah(async (req: AuthedRequest, res) => {
+      const kind = req.query.kind === "image" || req.query.kind === "video" ? String(req.query.kind) : null;
+      const rows = await q(
+        `select m.id, m.kind, m.media_url, m.created_at, m.conversation_id,
+                coalesce((select u.content from messages u
+                           where u.conversation_id = m.conversation_id and u.role = 'user' and u.created_at <= m.created_at
+                           order by u.created_at desc limit 1), '') as prompt
+           from messages m join conversations c on c.id = m.conversation_id
+          where c.user_id = $1 and m.role = 'assistant' and m.kind in ('image', 'video') and m.media_url is not null
+            and ($2::text is null or m.kind = $2)
+          order by m.created_at desc limit 300`,
+        [req.user!.id, kind]
+      );
+      res.json({ items: rows });
+    })
+  );
+
   // ---- Conversations -------------------------------------------------------
 
   r.get(

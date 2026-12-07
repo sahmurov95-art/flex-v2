@@ -49,15 +49,8 @@ export const isRtl = (l: string) => Boolean(LANGUAGES.find((x) => x.code === l)?
 
 /** Best UI language for this browser on first visit (falls back to English). */
 export function detectLang(): string {
-  // Phones in Azerbaijan are often set to Turkish or Russian: if the device clock is on Baku time
-  // (or any listed language is Azerbaijani), start in Azerbaijani. Users can still switch in Settings.
-  try {
-    if (Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Baku") return "az";
-  } catch {
-    /* old browser */
-  }
-  if ((navigator.languages ?? [navigator.language]).some((l) => String(l).toLowerCase().startsWith("az"))) return "az";
-  for (const raw of navigator.languages ?? [navigator.language]) {
+  // Like Claude: the app speaks the phone's / browser's language (first one we support, in the order set on the device).
+  for (const raw of navigator.languages?.length ? navigator.languages : [navigator.language]) {
     const l = String(raw);
     if (/^zh-(TW|HK|MO|Hant)/i.test(l)) return "zh-TW";
     const base = l.split("-")[0].toLowerCase();
@@ -66,6 +59,13 @@ export function detectLang(): string {
   }
   return "en";
 }
+
+/** Languages for the picker: alphabetical by their own name (Latin scripts first, like Claude's list). */
+export const SORTED_LANGUAGES = [...LANGUAGES].sort((x, y) => {
+  const latin = (n: string) => /^[A-Za-zÀ-ɏ]/.test(n);
+  if (latin(x.name) !== latin(y.name)) return latin(x.name) ? -1 : 1;
+  return x.name.localeCompare(y.name, "en", { sensitivity: "base" });
+});
 
 const az = {
   newChat: "Yeni söhbət",
@@ -199,6 +199,13 @@ const az = {
   sndEvTap: "Hər düyməyə toxunanda",
   navCreateImage: "Şəkil yarat",
   navCreateVideo: "Video yarat",
+  library: "Kitabxana",
+  libAll: "Hamısı",
+  libImages: "Şəkillər",
+  libVideos: "Videolar",
+  libEmpty: "Flex-in yaratdığı şəkil və videolar burada toplanacaq.",
+  libOpenChat: "Söhbəti aç",
+  langAuto: "Avtomatik (cihazın dili)",
   forgotPassword: "Şifrəni unutmusan?",
   forgotHint: "E-poçtunu yaz, şifrəni yeniləmək üçün link göndərək.",
   forgotSent: "Bu e-poçtla hesab varsa, link göndərildi. Gələnlər və Spam qovluğuna bax.",
@@ -636,6 +643,13 @@ const en: Dict = {
   sndEvTap: "Every button tap",
   navCreateImage: "Create image",
   navCreateVideo: "Create video",
+  library: "Library",
+  libAll: "All",
+  libImages: "Images",
+  libVideos: "Videos",
+  libEmpty: "Images and videos Flex makes for you will collect here.",
+  libOpenChat: "Open chat",
+  langAuto: "Auto (device language)",
   forgotPassword: "Forgot password?",
   forgotHint: "Enter your email and we'll send a link to reset your password.",
   forgotSent: "If an account exists for this email, we've sent a link. Check Inbox and Spam.",

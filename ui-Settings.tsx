@@ -1,4 +1,4 @@
-import { LANGUAGES } from "./lib-i18n";
+import { SORTED_LANGUAGES } from "./lib-i18n";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./lib-api";
@@ -287,7 +287,7 @@ function ProfileSection() {
 }
 
 function AppearanceSection() {
-  const { t, theme, setTheme, lang, setLang } = useApp();
+  const { t, theme, setTheme, lang, setLang, langAuto } = useApp();
   const themes: [Theme, TKey, typeof IconSun][] = [
     ["light", "sLight", IconSun],
     ["dark", "sDark", IconMoon],
@@ -315,8 +315,9 @@ function AppearanceSection() {
       </div>
       <div className="settings-card" style={{ marginTop: 20 }}>
         <Row label={t("sLanguage")}>
-<select className="input lang-select" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t("sLanguage")}>
-              {LANGUAGES.map((l) => (
+<select className="input lang-select" value={langAuto ? "auto" : lang} onChange={(e) => setLang(e.target.value)} aria-label={t("sLanguage")}>
+              <option value="auto">{t("langAuto")}</option>
+              {SORTED_LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>
                   {l.name}
                 </option>

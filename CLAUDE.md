@@ -28,7 +28,8 @@ Chat header: usage ring + usage sheet (`/api/billing/usage`), "Files in this cha
 Performance: streamed tokens batched per frame, memoised messages, lazy-loaded screens, cached profile for instant launch.
 Accounts: sign in with Google, Apple (APPLE_* env), GitHub (GITHUB_CLIENT_*), magic e-mail link, or password; forgot password + e-mail confirmation (`server-email.ts`, Resend; RESEND_API_KEY). Reset bumps `users.session_version` (signs out other devices).
 Sidebar: Create image / Create video shortcuts (`#/?mode=image|video`), Upgrade button. UI: ice-glass buttons (CSS vars --ice-*), swipe-down to close sheets + haptics (`lib-gestures.ts`), chat skeleton, theme cross-fade, ice toasts, welcome aurora, focus rings. Sounds: `lib-sound.ts` (Web Audio packs) + Settings → Görünüş.
-Language: devices on Asia/Baku time start in Azerbaijani (`detectLang`).
+Language: like Claude — follows the device/browser language (`detectLang`, navigator.languages order); Settings picker has "Auto (device language)" + alphabetical list (`SORTED_LANGUAGES`). A manual pick is saved in `flex.lang`.
+Library (`#/library`, `ui-Library.tsx`, GET `/api/library`): all images/videos Flex made for the user, filter tabs, full-screen viewer. Opened by swiping left in a chat or from the sidebar.
 Errors: `server-errors.ts` + `lib-errors.ts` → table error_reports, Admin → Xətalar, push to admin on new error kinds.
 Teams: `server-teams.ts` / `ui-Teams.tsx`. Admin creates team (invoice-paid), owner invites by link `#/join/<token>`, members get plan with plan_period='team'.
 Crypto: `server-crypto.ts` NOWPayments invoices + signed IPN (NOWPAYMENTS_API_KEY, NOWPAYMENTS_IPN_SECRET); card/crypto switch on plans page.
@@ -62,3 +63,4 @@ Native push (APNs/FCM); Paddle self-serve team checkout.
 - 2026-12-02: speed work, iOS launch/bottom-gap fixes, lively UI, chat header tools, partner models.
 - 2026-12-07: domain flexmind.app connected, support@/info@ mail forwarding working, CLAUDE.md added. Password reset/e-mail confirm, sidebar shortcuts + upgrade, sounds, Azerbaijani default, error tracking, team plan, crypto payments, native app shell.
 - 2026-12-07 (later): swipe back/forward on all screens; voice-mode screenshot button (Flex sees it and points at it).
+- 2026-12-07 (night): Library screen (swipe left in a chat), language follows the device like Claude.

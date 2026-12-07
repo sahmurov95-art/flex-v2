@@ -5,7 +5,7 @@ import { useApp, useDismiss } from "./state";
 import { playSound } from "./lib-sound";
 import { isIosApp } from "./lib-native";
 import { FlexMark } from "./ui-Logo";
-import { IconArchive, IconChevronDown, IconFolder, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconZap } from "./ui-Icons";
+import { IconArchive, IconChevronDown, IconFolder, IconGrid, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconZap } from "./ui-Icons";
 
 interface Props {
   activeId: string | null;
@@ -150,6 +150,12 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             <IconVideo size={15} />
           </span>
           {t("navCreateVideo")}
+        </button>
+        <button className="nav-item" onClick={() => onNavigate("/library")}>
+          <span className="new-dot ghost">
+            <IconGrid size={15} />
+          </span>
+          {t("library")}
         </button>
       </div>
 
