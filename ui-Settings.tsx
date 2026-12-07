@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { api } from "./lib-api";
 import type { User } from "./lib-api";
 import type { TKey } from "./lib-i18n";
+import { SoundsSection } from "./ui-Sounds";
 import { useApp } from "./state";
 import type { Theme } from "./state";
 import { AdminPanel } from "./ui-AdminPanel";
@@ -308,6 +309,7 @@ function AppearanceSection() {
             </select>
         </Row>
       </div>
+      <SoundsSection />
     </>
   );
 }

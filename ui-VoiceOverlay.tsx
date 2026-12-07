@@ -4,6 +4,7 @@ import { session } from "./lib-api";
 import { canShareScreen, VoiceSession } from "./lib-voice";
 import type { VideoSource, VoiceState } from "./lib-voice";
 import { useApp } from "./state";
+import { playSound } from "./lib-sound";
 import { IconMic, IconMicOff, IconMonitor, IconRefresh, IconVideo, IconX } from "./ui-Icons";
 
 export function VoiceOverlay({ onClose }: { onClose: () => void }) {
@@ -20,6 +21,11 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [aspect, setAspect] = useState(16 / 9);
   const [marker, setMarker] = useState<{ x: number; y: number; label: string; id: number } | null>(null);
+  useEffect(() => {
+    playSound("voiceStart");
+    return () => playSound("voiceEnd");
+  }, []);
+
   useEffect(() => {
     if (!marker) return;
     const tm = setTimeout(() => setMarker((m) => (m?.id === marker.id ? null : m)), 8000);

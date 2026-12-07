@@ -4,6 +4,7 @@ import type { Message } from "./lib-api";
 import { greetingKey } from "./lib-i18n";
 import { ProjectChip } from "./ui-Projects";
 import { useApp } from "./state";
+import { playSound } from "./lib-sound";
 import { Composer } from "./ui-Composer";
 import type { Attachment, ComposerOptions } from "./ui-Composer";
 import { MessageView } from "./ui-MessageView";
@@ -181,7 +182,10 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         },
         (ev) => {
           if (ev.type !== "delta") flushPending();
-          if (ev.type === "done") window.dispatchEvent(new Event("flex:usage"));
+          if (ev.type === "done") {
+            window.dispatchEvent(new Event("flex:usage"));
+            playSound("replyDone");
+          } else if (ev.type === "error") playSound("error");
           if (ev.type === "meta") {
             adoptConversation(ev.conversationId, ev.title, ev.created);
             // Swap the optimistic id of the user turn for the saved one so it can be edited later.
@@ -220,6 +224,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         ctrl.signal
       );
     } catch (e) {
+      if (!ctrl.signal.aborted) playSound("error");
       patchLast((m) => ({ ...m, pending: false, error: errorText(e) }));
     } finally {
       patchLast((m) => (m.pending ? { ...m, pending: false } : m));
@@ -245,7 +250,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       adoptConversation(r.conversationId, r.title, !convRef.current);
       setCredits(r.credits);
       patchLast(() => r.message);
+      playSound("mediaReady");
     } catch (e) {
+      playSound("error");
       patchLast((m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
     } finally {
       setBusy(false);
@@ -278,9 +285,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         if (convRef.current !== owner) return; // user navigated away; result is saved server-side
         if (s.status === "done") {
           patchLast((m) => ({ ...m, id: s.messageId || m.id, pending: false, media_url: s.mediaUrl ?? null }));
+          playSound("mediaReady");
           return;
         }
         if (s.status === "failed") {
+          playSound("error");
           patchLast((m) => ({ ...m, kind: "text", pending: false, error: s.error || "Video yaradılmadı." }));
           api<{ user: { credits: number } }>("/auth/me").then((u) => setCredits(u.user.credits)).catch(() => {});
           return;
@@ -319,6 +328,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     };
     setMessages((list) => [...list, userMsg, pending]);
     stickRef.current = true;
+    playSound("send");
 
     if (mode === "image") runImage(text, attachment);
     else if (mode === "video") runVideo(text, attachment);

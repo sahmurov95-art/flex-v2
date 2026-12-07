@@ -1230,3 +1230,19 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
   box-shadow: 0 4px 14px rgba(0,0,0,0.25); transition: transform 0.28s var(--spring), box-shadow 0.25s;
 }
 .upgrade-btn:active { transform: scale(0.96); transition-duration: 0.08s; }
+
+/* Sounds settings */
+.snd-volume { width: 150px; accent-color: var(--text); }
+.snd-ev { display: flex; align-items: center; gap: 14px; }
+.snd-ev .link-btn { font-size: 13.5px; color: var(--text-3); }
+.snd-packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.snd-pack { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 8px 12px; border-radius: 18px; border: 1px solid var(--border); background: var(--bg-elev); font-size: 14px; color: var(--text-2); transition: transform 0.28s var(--spring), border-color 0.2s, background 0.2s; }
+.snd-pack:active { transform: scale(0.95); transition-duration: 0.08s; }
+.snd-pack.on { border-color: var(--text); color: var(--text); background: var(--bg-active); }
+.snd-wave { display: flex; align-items: flex-end; gap: 3px; height: 22px; }
+.snd-wave i { width: 4px; border-radius: 2px; background: currentColor; height: 30%; opacity: 0.7; }
+.snd-wave i:nth-child(2) { height: 80%; } .snd-wave i:nth-child(3) { height: 55%; } .snd-wave i:nth-child(4) { height: 100%; }
+.snd-pack.on .snd-wave i { animation: snd-bounce 0.9s ease-in-out infinite; }
+.snd-pack.on .snd-wave i:nth-child(2) { animation-delay: 0.1s; } .snd-pack.on .snd-wave i:nth-child(3) { animation-delay: 0.2s; } .snd-pack.on .snd-wave i:nth-child(4) { animation-delay: 0.3s; }
+@keyframes snd-bounce { 50% { transform: scaleY(0.45); } }
+.snd-wave i { transform-origin: bottom; }

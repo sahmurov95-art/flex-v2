@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./lib-api";
 import type { Conversation } from "./lib-api";
 import { useApp, useDismiss } from "./state";
+import { playSound } from "./lib-sound";
 import { FlexMark } from "./ui-Logo";
 import { IconArchive, IconChevronDown, IconFolder, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconZap } from "./ui-Icons";
 
@@ -125,7 +126,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
       </div>
 
       <div className="sidebar-actions">
-        <button className="nav-item" onClick={() => onNavigate("")}>
+        <button className="nav-item" onClick={() => (playSound("newChat"), onNavigate(""))}>
           <span className="new-dot">
             <IconPlus size={15} />
           </span>
