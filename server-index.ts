@@ -167,6 +167,29 @@ async function main() {
     seoCache = { at: Date.now(), tag: jsonLdTag(structuredData({ low, high })) };
     return seoCache.tag;
   };
+  // IndexNow (Bing, Yandex, Seznam…): the key is public by design — it only proves we own the site.
+  // On each production boot we tell them our public pages changed, so no Bing Webmaster login is needed.
+  const INDEXNOW_KEY = "70c0c5c8c0050346a1994371c32fe18c";
+  app.get(`/${INDEXNOW_KEY}.txt`, (_req, res) => res.type("text/plain").send(INDEXNOW_KEY));
+  if (config.isProd && config.appUrl) {
+    setTimeout(() => {
+      const host = new URL(config.appUrl).host;
+      fetch("https://api.indexnow.org/indexnow", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          host,
+          key: INDEXNOW_KEY,
+          keyLocation: `${config.appUrl}/${INDEXNOW_KEY}.txt`,
+          urlList: ["/", ...LEGAL_DOCS.map((d) => `/${d.id}`), "/llms.txt"].map((u) => `${config.appUrl}${u}`),
+        }),
+        signal: AbortSignal.timeout(15_000),
+      })
+        .then((r) => console.log(`[indexnow] ${r.status}`))
+        .catch((e) => console.warn("[indexnow]", (e as Error).message));
+    }, 60_000); // after the new version is live
+  }
+
   app.get("/llms.txt", (_req, res) => {
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.type("text/plain").send(llmsTxt());
