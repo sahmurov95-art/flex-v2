@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./lib-api";
+import { api, session } from "./lib-api";
 import { IconAlert, IconChat, IconUser, IconWallet } from "./ui-Icons";
 
 interface Costs {
@@ -16,7 +16,10 @@ const usd = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(n).toFixed(2)}`;
 export function AdminToday({ newToday, users, onNavigate }: { newToday: number; users: number; onNavigate: (h: string) => void }) {
   const [costs, setCosts] = useState<Costs | null>(null);
   const [inbox, setInbox] = useState<number | null>(null);
+  const [growth, setGrowth] = useState<{ day: string; visitors: number; signups: number }[] | null>(null);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
+    api<{ days: { day: string; visitors: number; signups: number }[] }>("/admin/growth").then((r) => setGrowth(r.days)).catch(() => {});
     api<Costs>("/admin/costs").then(setCosts).catch(() => {});
     api<{ unread?: number; items?: { status: string }[] }>("/support/admin")
       .then((r) => setInbox(r.unread ?? (r.items ?? []).filter((m) => m.status === "new").length))
@@ -25,7 +28,34 @@ export function AdminToday({ newToday, users, onNavigate }: { newToday: number; 
   const spend = costs ? costs.fixedMonthly + costs.variableProjected : 0;
   const net = costs ? costs.revenueMonth - spend : 0;
   const alerts = costs ? costs.alerts.length + costs.missing.length : 0;
+  const todayVisitors = growth?.[growth.length - 1]?.visitors ?? null;
+  const maxBar = Math.max(1, ...(growth ?? []).map((d) => d.visitors));
+  const week = (growth ?? []).slice(-7);
+  const weekV = week.reduce((n, d) => n + d.visitors, 0);
+  const weekS = week.reduce((n, d) => n + d.signups, 0);
+
+  // Download a backup (accounts, plans, payments, teams, settings, finance — no chats or passwords).
+  const backup = async () => {
+    setSaving(true);
+    try {
+      const t = session.token;
+      const r = await fetch("/api/admin/backup", { headers: t ? { Authorization: `Bearer ${t}` } : {} });
+      if (!r.ok) throw new Error(String(r.status));
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `flex-backup-${new Date().toISOString().slice(0, 10)}.json.gz`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch {
+      alert("Ehtiyat nüsxə yüklənmədi.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const tiles = [
+    { icon: IconUser, label: "Ziyarətçi (bu gün)", value: todayVisitors === null ? "…" : String(todayVisitors), sub: `7 gün: ${weekV} ziyarətçi · ${weekS} qeydiyyat`, to: "/settings/admin" },
     { icon: IconUser, label: "Yeni istifadəçi (bu gün)", value: `+${newToday}`, sub: `cəmi ${users}`, to: "/settings/admin" },
     { icon: IconWallet, label: "Bu ay gəlir", value: costs ? usd(costs.revenueMonth) : "…", sub: "Paddle satışları", to: "/settings/plans" },
     { icon: IconWallet, label: "Bu ay xərc (proqnoz)", value: costs ? usd(spend) : "…", sub: `xalis ${costs ? usd(net) : "…"}`, to: "/settings/costs", tone: costs && net < 0 ? "bad" : "" },
@@ -46,6 +76,30 @@ export function AdminToday({ newToday, users, onNavigate }: { newToday: number; 
           </button>
         ))}
       </div>
+      {growth && (
+        <div className="growth">
+          <div className="growth-head">
+            <span>Son 14 gün</span>
+            <span className="growth-legend">
+              <i className="v" /> ziyarətçi <i className="s" /> qeydiyyat
+            </span>
+          </div>
+          <div className="growth-bars">
+            {growth.map((d) => (
+              <div key={d.day} className="growth-col" title={`${d.day}: ${d.visitors} ziyarətçi, ${d.signups} qeydiyyat`}>
+                <div className="bar v" style={{ height: `calc((100% - 20px) * ${d.visitors / maxBar})` }} />
+                <div className="bar s" style={{ height: `calc((100% - 20px) * ${Math.min(d.signups, d.visitors || d.signups) / maxBar})` }} />
+                <span className="growth-day">{d.day.slice(8)}</span>
+              </div>
+            ))}
+          </div>
+          <p className="growth-note">Kukisiz, anonim sayılır: botlar sayılmır.</p>
+        </div>
+      )}
+      <button className="btn btn-secondary backup-btn" disabled={saving} onClick={backup}>
+        {saving ? <span className="spinner xs" /> : "⬇︎"} Ehtiyat nüsxəni yüklə
+      </button>
+      <p className="growth-note">Hesablar, planlar, ödənişlər, komandalar, ayarlar və maliyyə (söhbətlər və parollar daxil deyil). Hər gecə avtomatik admin e-poçtuna da göndərilir.</p>
     </div>
   );
 }

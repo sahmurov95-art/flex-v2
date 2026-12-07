@@ -183,6 +183,21 @@ create table if not exists crypto_orders (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+-- Growth: UI language for e-mails, one welcome mail per user, anonymous daily visitors, video posters.
+alter table users add column if not exists lang text;
+alter table users add column if not exists welcome_sent_at timestamptz;
+update users set welcome_sent_at = created_at where welcome_sent_at is null and created_at < now() - interval '3 days';
+create table if not exists visits (
+  day  date not null,
+  hash text not null,
+  primary key (day, hash)
+);
+create table if not exists media_posters (
+  media_id   uuid primary key references media(id) on delete cascade,
+  data       bytea not null,
+  created_at timestamptz not null default now()
+);
+
 -- Local card gateways (Epoint, Payriff): one row per checkout attempt, AZN amounts.
 create table if not exists gateway_orders (
   id          uuid primary key default gen_random_uuid(),

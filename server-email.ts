@@ -10,14 +10,20 @@ const REPLY_TO = "support@flexmind.app";
 
 export const emailConfigured = () => Boolean(key());
 
-export async function sendEmail(to: string, subject: string, text: string, html: string): Promise<boolean> {
+export async function sendEmail(
+  to: string,
+  subject: string,
+  text: string,
+  html: string,
+  attachments?: { filename: string; content: string }[] // content: base64
+): Promise<boolean> {
   if (!emailConfigured()) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key()}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: from(), to: [to], reply_to: REPLY_TO, subject, text, html }),
-      signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({ from: from(), to: [to], reply_to: REPLY_TO, subject, text, html, ...(attachments?.length ? { attachments } : {}) }),
+      signal: AbortSignal.timeout(attachments?.length ? 60_000 : 10_000),
     });
     if (!res.ok) console.warn(`[email] Resend ${res.status}`);
     return res.ok;

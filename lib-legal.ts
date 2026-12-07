@@ -250,6 +250,8 @@ const privacy: LegalDoc = {
 
 **Texniki məlumatlar**
 - IP ünvanı müraciət limitləri üçün yalnız serverin müvəqqəti yaddaşında saxlanılır.
+- Ziyarətçi sayı kukisiz sayılır: IP və brauzer məlumatından hər gün dəyişən açarla anonim heş yaradılır (IP özü saxlanılmır), 60 gündən sonra silinir.
+- Hesabların, planların və ödənişlərin gündəlik ehtiyat nüsxəsi (söhbətlər və parollar olmadan) operatorun e-poçtuna göndərilir.
 - Xəta qeydlərində e-poçt, telefon və açarlar gizlədilir.
 
 **Cihazınızda saxlananlar**
@@ -358,6 +360,8 @@ Məxfilik sualları üçün: **${E}**`,
 
 **Technical**
 - Your IP address, kept only in server memory for rate limiting.
+- Visitors are counted without cookies: an anonymous hash of IP and browser with a key that changes daily (the IP itself is not stored), deleted after 60 days.
+- A daily backup of accounts, plans and payments (without chats or passwords) is e-mailed to the operator.
 - Error records, with emails, phone numbers and keys redacted.
 
 **On your device**

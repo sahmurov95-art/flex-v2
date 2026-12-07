@@ -78,6 +78,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     api<AppConfig>("/config").then(setConfig).catch(() => {});
   }, []);
 
+  // Let the server know the app language (used for e-mails such as the welcome mail).
+  useEffect(() => {
+    if (!user?.id) return;
+    const k = `flex.lang.sent.${user.id}`;
+    if (read(k, "") === lang) return;
+    api("/auth/lang", { method: "POST", body: { lang } })
+      .then(() => write(k, lang))
+      .catch(() => {});
+  }, [user?.id, lang]);
+
   useEffect(() => {
     applyTheme(theme);
     if (theme !== "system") return;

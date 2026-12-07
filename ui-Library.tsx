@@ -67,10 +67,10 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
           {shown.map((i) => (
             <button key={i.id} className="lib-cell" onClick={() => setOpen(i)} aria-label={i.prompt}>
               {i.kind === "image" ? (
-                <img src={i.media_url} alt="" loading="lazy" />
+                <img src={i.media_url} alt="" loading="lazy" decoding="async" />
               ) : (
                 <>
-                  <video src={i.media_url + "#t=0.1"} muted playsInline preload="metadata" />
+                  <img src={`${i.media_url}/poster`} alt="" loading="lazy" decoding="async" onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")} />
                   <span className="lib-badge">
                     <IconVideo size={13} />
                   </span>

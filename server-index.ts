@@ -23,6 +23,7 @@ import { teamsRouter } from "./server-teams.ts";
 import { cryptoRouter } from "./server-crypto.ts";
 import { gatewaysRouter } from "./server-gateways.ts";
 import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
+import { growthRouter, recordVisit, startGrowthJobs } from "./server-growth.ts";
 import { financeRouter } from "./server-finance.ts";
 import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter, getBilling } from "./server-billing.ts";
@@ -118,6 +119,7 @@ async function main() {
   app.use("/api/connectors", connectorsRouter());
   app.use("/api/billing/crypto", cryptoRouter());
   app.use("/api/billing", gatewaysRouter());
+  app.use("/api", growthRouter());
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());
   app.use("/api/support", supportRouter());
@@ -247,6 +249,7 @@ ${md.parse(doc.body[lang]) as string}
   const server = http.createServer(app);
   attachLive(server);
   startTaskRunner();
+  startGrowthJobs();
 
   if (!config.isProd) {
     const { createServer } = await import("vite");
@@ -284,6 +287,7 @@ ${md.parse(doc.body[lang]) as string}
       app.get("*", async (req, res) => {
         noCache(res);
         if (!SPA_PATH.test(req.path)) return void res.status(404).type("html").send(NOT_FOUND_HTML);
+        if (req.path === "/" || req.path === "/index.html") recordVisit(req);
         res.type("html").send(indexHtml.replace("<!--SEO-->", await seoTag()));
       });
     }
