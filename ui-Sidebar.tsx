@@ -3,21 +3,7 @@ import { api } from "./lib-api";
 import type { Conversation } from "./lib-api";
 import { useApp, useDismiss } from "./state";
 import { FlexMark } from "./ui-Logo";
-import {
-  IconChevronDown,
-  IconLogout,
-  IconPencil,
-  IconPin,
-  IconPlus,
-  IconSearch,
-  IconSettings,
-  IconShield,
-  IconSidebar,
-  IconTrash,
-  IconArchive,
-  IconFolder,
-  IconZap,
-} from "./ui-Icons";
+import { IconArchive, IconChevronDown, IconFolder, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconZap } from "./ui-Icons";
 
 interface Props {
   activeId: string | null;
@@ -150,6 +136,18 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             <IconFolder size={15} />
           </span>
           {t("projects")}
+        </button>
+        <button className="nav-item" onClick={() => onNavigate("/?mode=image")}>
+          <span className="new-dot ghost">
+            <IconImage size={15} />
+          </span>
+          {t("navCreateImage")}
+        </button>
+        <button className="nav-item" onClick={() => onNavigate("/?mode=video")}>
+          <span className="new-dot ghost">
+            <IconVideo size={15} />
+          </span>
+          {t("navCreateVideo")}
         </button>
       </div>
 
@@ -284,6 +282,12 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           </span>
           <IconChevronDown size={16} className="faint" />
         </button>
+        {!user?.isAdmin && (
+          <button className="upgrade-btn" onClick={() => onNavigate("/settings/credits")}>
+            <IconZap size={14} />
+            {user?.plan === "free" ? t("upgrade") : t("usageBuy")}
+          </button>
+        )}
       </div>
     </aside>
   );

@@ -19,6 +19,8 @@ interface Props {
   setTitle: (t: string) => void;
   /** New chat started from a project page: the server files it under that project. */
   projectId?: string | null;
+  /** New chat opened from "Create image / video" in the menu. */
+  startMode?: "image" | "video" | null;
 }
 
 const DEFAULT_OPTS: ComposerOptions = {
@@ -38,7 +40,7 @@ const DEFAULT_OPTS: ComposerOptions = {
 let tempId = 0;
 const localId = () => `local-${++tempId}`;
 
-export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId = null }: Props) {
+export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId = null, startMode = null }: Props) {
   const { t, lang, instructions, user, setCredits, upsertConversation, conversations, toast, config } = useApp();
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
@@ -50,6 +52,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         ...DEFAULT_OPTS,
         model: (localStorage.getItem("flex.model") as ComposerOptions["model"]) || "flex-flash",
         effort: effort && ["fast", "balanced", "deep", "max"].includes(effort) ? effort : "balanced",
+        ...(startMode ? { mode: startMode } : {}),
       };
     } catch {
       return DEFAULT_OPTS;

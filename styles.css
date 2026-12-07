@@ -1220,3 +1220,13 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 
 .auth-forgot { align-self: flex-end; font-size: 13.5px; margin-top: -4px; }
 .auth-hint { font-size: 14px; line-height: 1.5; margin: 0; text-align: left; }
+
+/* Sidebar: upgrade / buy credits under the profile. */
+.upgrade-btn {
+  margin-top: 8px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 14px; border-radius: 999px; font-size: 14.5px; font-weight: 600;
+  color: var(--bg); background: var(--text);
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 60%);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.25); transition: transform 0.28s var(--spring), box-shadow 0.25s;
+}
+.upgrade-btn:active { transform: scale(0.96); transition-duration: 0.08s; }

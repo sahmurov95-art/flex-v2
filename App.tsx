@@ -35,7 +35,7 @@ const needsOnboarding = () => {
 };
 
 type Route =
-  | { name: "chat"; id: string | null; projectId?: string | null }
+  | { name: "chat"; id: string | null; projectId?: string | null; mode?: "image" | "video" | null }
   | { name: "settings"; section: SettingsSection | null }
   | { name: "projects" }
   | { name: "project"; id: string };
@@ -50,8 +50,15 @@ function parseRoute(): Route {
   const sm = h.match(/^\/settings\/([a-z]+)$/);
   if (sm) return { name: "settings", section: isSettingsSection(sm[1]) ? sm[1] : null };
   const m = h.match(/^\/c\/([0-9a-f-]{36})$/i);
-  const projectId = new URLSearchParams(query).get("project");
-  return { name: "chat", id: m ? m[1] : null, projectId: projectId && /^[0-9a-f-]{36}$/i.test(projectId) ? projectId : null };
+  const qs = new URLSearchParams(query);
+  const projectId = qs.get("project");
+  const mode = qs.get("mode");
+  return {
+    name: "chat",
+    id: m ? m[1] : null,
+    projectId: projectId && /^[0-9a-f-]{36}$/i.test(projectId) ? projectId : null,
+    mode: mode === "image" || mode === "video" ? mode : null,
+  };
 }
 
 const USER_CACHE = "flex.user.v1";
@@ -204,7 +211,8 @@ export function App() {
   // Created mid-stream: update the URL without remounting the chat.
   const onCreated = useCallback((id: string) => {
     history.replaceState(null, "", `#/c/${id}`);
-    setRoute({ name: "chat", id });
+    // Keep project/mode so the chat's key stays the same and the stream isn't remounted.
+    setRoute((r) => ({ name: "chat", id, projectId: r.name === "chat" ? r.projectId : null, mode: r.name === "chat" ? r.mode : null }));
   }, []);
 
   const logout = () => {
@@ -391,8 +399,9 @@ export function App() {
           </Suspense>
         ) : (
           <Chat
-            key={route.projectId && !activeId ? `p-${route.projectId}` : undefined}
+            key={route.projectId ? `p-${route.projectId}` : route.mode ? `m-${route.mode}` : undefined}
             projectId={route.id ? null : route.projectId ?? null}
+            startMode={route.id ? null : route.mode ?? null}
             conversationId={activeId}
             onCreated={onCreated}
             onVoice={() => setVoiceOpen(true)}
