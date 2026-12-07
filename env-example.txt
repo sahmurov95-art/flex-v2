@@ -68,3 +68,8 @@ PADDLE_ENV=sandbox
 # FLEX_MODEL_CLAUDE=claude-sonnet-5-5
 # FLEX_MODEL_CLAUDE_OPUS=claude-opus-5-5
 # FLEX_MODEL_OPENAI=gpt-5.5
+
+# --- Outgoing e-mail (password reset, e-mail confirmation) ---
+# resend.com → add & verify the flexmind.app domain (DNS records) → API key.
+# RESEND_API_KEY=
+# EMAIL_FROM=Flex <no-reply@flexmind.app>

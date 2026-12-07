@@ -4,7 +4,7 @@ import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
 import { useApp } from "./state";
 import { Landing } from "./ui-Landing";
-import { AuthScreen } from "./ui-AuthScreen";
+import { AuthScreen, ResetPassword } from "./ui-AuthScreen";
 import { Chat } from "./ui-Chat";
 import { FlexMark } from "./ui-Logo";
 import { IconAlert, IconMegaphone, IconPlus, IconSidebar, IconX } from "./ui-Icons";
@@ -81,7 +81,7 @@ const IconMoreInline = () => (
 const isMobile = () => matchMedia("(max-width: 820px)").matches;
 
 export function App() {
-  const { user, setUser, config, t } = useApp();
+  const { user, setUser, config, t, toast, lang } = useApp();
   const [booting, setBooting] = useState(true);
   const [tool, setTool] = useState<null | "files" | "menu" | "outline" | "find">(null);
   const [usageTick, setUsageTick] = useState(0);
@@ -95,6 +95,24 @@ export function App() {
     location.hash.startsWith("#/login") ? "login" : location.hash.startsWith("#/signup") ? "signup" : null
   );
   const [route, setRoute] = useState<Route>(parseRoute);
+  const readReset = () => location.hash.match(/^#\/reset\/([\w.-]+)$/)?.[1] ?? null;
+  const [resetToken, setResetToken] = useState<string | null>(readReset);
+  useEffect(() => {
+    const on = () => setResetToken(readReset());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  const [verifySent, setVerifySent] = useState(false);
+  // Back from the confirmation link (#/?verified=1): thank the user and refresh the profile.
+  useEffect(() => {
+    const m = location.hash.match(/verified=([01])/);
+    if (!m) return;
+    history.replaceState(null, "", location.pathname + "#/");
+    if (m[1] === "1") {
+      toast(t("emailVerified"));
+      if (session.token) api<{ user: User }>("/auth/me").then((r) => setUser(r.user)).catch(() => {});
+    } else toast(t("verifyLinkBad"));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const routeKey = route.name === "chat" ? `chat:${route.id}` : route.name;
   useEffect(() => setTool(null), [routeKey]);
   useEffect(() => setUsageTick((n) => n + 1), [user?.credits]);
@@ -204,6 +222,16 @@ export function App() {
   });
 
   if (sharedId) return <Suspense fallback={null}><SharedView shareId={sharedId} /></Suspense>;
+  if (resetToken)
+    return (
+      <ResetPassword
+        token={resetToken}
+        onDone={() => {
+          setResetToken(null);
+          history.replaceState(null, "", location.pathname + "#/");
+        }}
+      />
+    );
   if (booting) {
     return (
       // Plain app colour first; the logo only appears if starting takes noticeably long.
@@ -317,6 +345,25 @@ export function App() {
             >
               <IconX size={14} />
             </button>
+          </div>
+        )}
+
+        {config?.email && user && !user.emailVerified && !user.isAdmin && (
+          <div className="announcement">
+            <IconAlert size={16} />
+            <span style={{ flex: 1 }}>{verifySent ? t("verifySent") : t("verifyBanner")}</span>
+            {!verifySent && (
+              <button
+                className="btn btn-secondary sm"
+                onClick={() =>
+                  api("/auth/verify/resend", { body: { lang } })
+                    .then(() => setVerifySent(true))
+                    .catch((e) => toast((e as Error).message))
+                }
+              >
+                {t("verifyResend")}
+              </button>
+            )}
           </div>
         )}
 

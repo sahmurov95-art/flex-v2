@@ -11,6 +11,7 @@ export interface User {
   planUntil: string | null;
   planPeriod: string | null;
   planPortal: string | null;
+  emailVerified?: boolean;
 }
 
 export interface Conversation {
@@ -46,6 +47,8 @@ export interface AppConfig {
   studioImages: boolean;
   runwayVideo?: boolean;
   /** Partner chat models the admin turned on (Claude, GPT). */
+  /** Outgoing e-mail configured (password reset, confirmation). */
+  email?: boolean;
   partnerModels?: Array<{ key: string; label: string; provider: "anthropic" | "openai"; desc: { az: string; en: string } }>;
   pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost?: number };
   engines: Record<string, boolean>;

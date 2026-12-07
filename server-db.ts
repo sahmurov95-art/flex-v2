@@ -108,6 +108,9 @@ create table if not exists showcase (
 
 -- Memory: facts Flex remembers about a user across chats
 alter table users add column if not exists memory_enabled boolean not null default true;
+alter table users add column if not exists email_verified boolean not null default false;
+alter table users add column if not exists session_version integer not null default 0;
+update users set email_verified = true where google_sub is not null and email_verified = false;
 create table if not exists memories (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references users(id) on delete cascade,

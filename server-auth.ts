@@ -5,6 +5,7 @@ import { config, isAdminEmail } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { getSettings } from "./server-settings.ts";
 import { ah, HttpError, rateLimit } from "./server-http.ts";
+import { actionMail, emailConfigured, sendEmail } from "./server-email.ts";
 import { refillCredits } from "./server-billing.ts";
 
 // ---------------------------------------------------------------------------
@@ -26,6 +27,8 @@ export interface UserRow {
   plan_period?: string | null;
   plan_portal?: string | null;
   credits_refill_at?: string | null;
+  email_verified?: boolean;
+  session_version?: number;
 }
 
 export interface PublicUser {
@@ -39,6 +42,7 @@ export interface PublicUser {
   planUntil: string | null;
   planPeriod: string | null;
   planPortal: string | null;
+  emailVerified: boolean;
 }
 
 export interface AuthedRequest extends Request {
@@ -58,6 +62,7 @@ export const toPublicUser = (u: UserRow): PublicUser => ({
   planUntil: u.plan_until ?? null,
   planPeriod: u.plan_period ?? null,
   planPortal: u.plan_portal ?? null,
+  emailVerified: Boolean(u.email_verified || u.google_sub),
 });
 
 // ---------------------------------------------------------------------------
@@ -110,14 +115,16 @@ function readSignedToken<T>(purpose: string, token: string): (T & { exp: number 
 }
 
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
-export const createSession = (u: UserRow) => createSignedToken("session", { sub: u.id }, SESSION_TTL);
+export const createSession = (u: UserRow) => createSignedToken("session", { sub: u.id, v: u.session_version ?? 0 }, SESSION_TTL);
 
 /** Resolves a bearer/session token to an active (non-banned) user. */
 export async function userFromToken(token: string): Promise<UserRow | null> {
-  const claims = readSignedToken<{ sub: string }>("session", token);
+  const claims = readSignedToken<{ sub: string; v?: number }>("session", token);
   if (!claims || typeof claims.sub !== "string") return null;
   const user = await one<UserRow>("select * from users where id = $1", [claims.sub]);
   if (!user || user.banned) return null;
+  // A password reset bumps session_version and signs out every other device.
+  if ((claims.v ?? 0) !== (user.session_version ?? 0)) return null;
   return user;
 }
 
@@ -164,6 +171,37 @@ const DISPOSABLE_DOMAINS = new Set([
   "fakeinbox.com", "mintemail.com", "emailondeck.com", "tempail.com", "mohmal.com", "moakt.com", "spamgourmet.com",
 ]);
 
+// ---------------------------------------------------------------------------
+// Password reset & e-mail confirmation
+// ---------------------------------------------------------------------------
+
+type MailLang = "az" | "en" | "tr" | "ru";
+const mailLang = (v: unknown): MailLang => (v === "az" || v === "tr" || v === "ru" ? v : "en");
+const MAIL = {
+  reset: {
+    az: { s: "Flex şifrəsini yenilə", t: "Şifrəni yenilə", b: "Flex hesabın üçün şifrə yeniləmə istənildi. Link 1 saat etibarlıdır.", btn: "Yeni şifrə qoy", f: "Bunu sən istəməmisənsə, məktuba fikir vermə — şifrən dəyişməyəcək." },
+    en: { s: "Reset your Flex password", t: "Reset your password", b: "Someone asked to reset the password for your Flex account. The link works for 1 hour.", btn: "Set a new password", f: "If this wasn't you, ignore this email — your password stays the same." },
+    tr: { s: "Flex şifreni sıfırla", t: "Şifreni sıfırla", b: "Flex hesabın için şifre sıfırlama istendi. Bağlantı 1 saat geçerli.", btn: "Yeni şifre belirle", f: "Bunu sen istemediysen bu e-postayı yok say — şifren değişmez." },
+    ru: { s: "Сброс пароля Flex", t: "Сброс пароля", b: "Запрошен сброс пароля для вашего аккаунта Flex. Ссылка действует 1 час.", btn: "Задать новый пароль", f: "Если это были не вы, просто проигнорируйте письмо — пароль не изменится." },
+  },
+  verify: {
+    az: { s: "E-poçtunu təsdiqlə — Flex", t: "Xoş gəldin!", b: "Flex hesabını aktivləşdirmək üçün e-poçt ünvanını təsdiqlə.", btn: "E-poçtu təsdiqlə", f: "Qeydiyyatdan keçməmisənsə, bu məktuba fikir vermə." },
+    en: { s: "Confirm your email — Flex", t: "Welcome!", b: "Confirm your email address to finish setting up your Flex account.", btn: "Confirm email", f: "If you didn't sign up, you can ignore this email." },
+    tr: { s: "E-postanı doğrula — Flex", t: "Hoş geldin!", b: "Flex hesabını tamamlamak için e-posta adresini doğrula.", btn: "E-postayı doğrula", f: "Kayıt olmadıysan bu e-postayı yok sayabilirsin." },
+    ru: { s: "Подтвердите e-mail — Flex", t: "Добро пожаловать!", b: "Подтвердите адрес почты, чтобы завершить настройку аккаунта Flex.", btn: "Подтвердить e-mail", f: "Если вы не регистрировались, проигнорируйте письмо." },
+  },
+} as const;
+
+/** Reset links die after one use: they carry a fingerprint of the current password hash. */
+const pwFingerprint = (u: UserRow) => crypto.createHash("sha256").update(`${u.password_hash ?? ""}:${u.session_version ?? 0}`).digest("base64url").slice(0, 16);
+
+async function sendVerifyMail(u: UserRow, origin: string, lang: MailLang) {
+  const token = createSignedToken("verify", { sub: u.id, email: u.email }, 7 * 24 * 3600_000);
+  const m = MAIL.verify[lang];
+  const { html, text } = actionMail({ lang, title: m.t, body: m.b, button: m.btn, url: `${origin}/api/auth/verify?token=${token}`, foot: m.f });
+  return sendEmail(u.email, m.s, text, html);
+}
+
 export function authRouter(): Router {
   const r = express.Router();
   const authLimiter = rateLimit({ windowMs: 15 * 60_000, max: 20, key: (req) => `auth:${req.ip}` });
@@ -202,6 +240,7 @@ export function authRouter(): Router {
         [email, name, hashPassword(password), getSettings().pricing.starterFreeCredits]
       );
       recentSignups(ip).push(Date.now());
+      void sendVerifyMail(user!, appOrigin(req), mailLang(req.body?.lang));
       res.status(201).json({ token: createSession(user!), user: toPublicUser(user!) });
     })
   );
@@ -218,6 +257,74 @@ export function authRouter(): Router {
       }
       if (user.banned) throw new HttpError(403, "Bu hesab dayandırılıb.");
       res.json({ token: createSession(user), user: toPublicUser(user) });
+    })
+  );
+
+  // Forgot password: always answers OK so nobody can probe which e-mails have accounts.
+  const forgotByEmail = new Map<string, number[]>();
+  r.post(
+    "/forgot",
+    authLimiter,
+    ah(async (req, res) => {
+      if (!emailConfigured()) throw new HttpError(503, "E-poçt xidməti hələ qoşulmayıb. support@flexmind.app ünvanına yazın.");
+      const email = String(req.body?.email ?? "").trim().toLowerCase();
+      if (!EMAIL_RE.test(email)) throw new HttpError(400, "Düzgün e-poçt ünvanı daxil edin.");
+      const hour = Date.now() - 3600_000;
+      const sent = (forgotByEmail.get(email) ?? []).filter((t) => t > hour);
+      const user = await one<UserRow>("select * from users where email = $1", [email]);
+      if (user && !user.banned && sent.length < 3) {
+        sent.push(Date.now());
+        forgotByEmail.set(email, sent);
+        if (forgotByEmail.size > 20_000) forgotByEmail.clear();
+        const token = createSignedToken("reset", { sub: user.id, fp: pwFingerprint(user) }, 3600_000);
+        const lang = mailLang(req.body?.lang);
+        const m = MAIL.reset[lang];
+        const { html, text } = actionMail({ lang, title: m.t, body: m.b, button: m.btn, url: `${appOrigin(req)}/#/reset/${token}`, foot: m.f });
+        await sendEmail(user.email, m.s, text, html);
+      }
+      res.json({ ok: true });
+    })
+  );
+
+  r.post(
+    "/reset",
+    authLimiter,
+    ah(async (req, res) => {
+      const token = String(req.body?.token ?? "");
+      const password = String(req.body?.password ?? "");
+      if (password.length < 8 || password.length > 128) throw new HttpError(400, "Şifrə 8–128 simvol olmalıdır.");
+      const claims = readSignedToken<{ sub: string; fp: string }>("reset", token);
+      const user = claims ? await one<UserRow>("select * from users where id = $1", [claims.sub]) : null;
+      if (!claims || !user || claims.fp !== pwFingerprint(user)) throw new HttpError(400, "Link etibarsızdır və ya vaxtı keçib. Yenisini istəyin.");
+      if (user.banned) throw new HttpError(403, "Bu hesab dayandırılıb.");
+      // Reaching this link proves the inbox, so the e-mail is confirmed too.
+      const updated = await one<UserRow>(
+        "update users set password_hash = $1, session_version = session_version + 1, email_verified = true where id = $2 returning *",
+        [hashPassword(password), user.id]
+      );
+      res.json({ token: createSession(updated!), user: toPublicUser(updated!) });
+    })
+  );
+
+  r.get(
+    "/verify",
+    ah(async (req, res) => {
+      const claims = readSignedToken<{ sub: string; email: string }>("verify", String(req.query.token ?? ""));
+      if (claims) await q("update users set email_verified = true where id = $1 and email = $2", [claims.sub, claims.email]);
+      res.redirect(`/#/?verified=${claims ? 1 : 0}`);
+    })
+  );
+
+  r.post(
+    "/verify/resend",
+    requireUser,
+    authLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      if (!emailConfigured()) throw new HttpError(503, "E-poçt xidməti hələ qoşulmayıb.");
+      if (req.user!.email_verified) return void res.json({ ok: true });
+      const ok = await sendVerifyMail(req.user!, appOrigin(req), mailLang(req.body?.lang));
+      if (!ok) throw new HttpError(502, "Məktub göndərilmədi. Bir az sonra yenidən cəhd edin.");
+      res.json({ ok: true });
     })
   );
 
