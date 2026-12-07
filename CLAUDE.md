@@ -50,7 +50,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 4. Google OAuth: DONE 2026-12-07 — client "Flex" in Google Cloud project "My Project 51916", consent screen In production (no logo, basic scopes; logo later needs Search Console domain verification). Drive/Gmail/Calendar connector scopes are sensitive → need Google verification before public use.
 5. VÖEN activity code 62.01; USD bank account.
 6. Railway APP_URL=https://flexmind.app, GOOGLE_CLIENT_ID/SECRET: set 2026-12-07.
-7. Resend: flexmind.app added 2026-12-07 via Cloudflare auto-configure (send/rsend CNAME DNS-only, DKIM, DMARC; receiving OFF so Cloudflare Email Routing MX stays). RESEND_API_KEY added to Railway. Same Resend account as viviinn, separate key.
+7. Resend: flexmind.app added 2026-12-07 via Cloudflare auto-configure (send/rsend CNAME DNS-only, DKIM, DMARC; receiving OFF so Cloudflare Email Routing MX stays). RESEND_API_KEY NOT yet added to Railway. Same Resend account as viviinn, separate key.
 8. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, NOWPAYMENTS_API_KEY + NOWPAYMENTS_IPN_SECRET, Apple ($99) / Google Play ($25) then build `native/`.
 
 ## Ideas queued (code)
