@@ -1,5 +1,6 @@
 import { Component } from "react";
 import type { ErrorInfo, ReactNode } from "react";
+import { reportError } from "./lib-errors";
 
 /** Shows a friendly recovery screen instead of a blank/black page when a component crashes. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -11,6 +12,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[flex] UI crash:", error, info.componentStack);
+    reportError(`UI crash: ${error.message}`, `${error.stack ?? ""}\n${info.componentStack ?? ""}`);
   }
 
   render() {

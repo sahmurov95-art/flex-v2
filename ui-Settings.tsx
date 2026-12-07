@@ -5,6 +5,7 @@ import { api } from "./lib-api";
 import type { User } from "./lib-api";
 import type { TKey } from "./lib-i18n";
 import { SoundsSection } from "./ui-Sounds";
+import { ErrorsPanel } from "./ui-Errors";
 import { useApp } from "./state";
 import type { Theme } from "./state";
 import { AdminPanel } from "./ui-AdminPanel";
@@ -66,6 +67,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "costs", label: "stCosts", icon: IconWallet, admin: true, hidden: true },
   { id: "plans", label: "stPlansAdmin", icon: IconZap, admin: true, hidden: true },
   { id: "inbox", label: "adminTabInbox", icon: IconChat, admin: true, hidden: true },
+  { id: "errors", label: "adminTabErrors", icon: IconServer, admin: true, hidden: true },
 ];
 
 
@@ -91,7 +93,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
   // Desktop always shows a section; mobile shows the list until one is picked.
   const allowed = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
   const active: SettingsSection | null = section && allowed.some((s) => s.id === section) ? section : mobile ? null : "profile";
-  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox";
+  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors";
   const activeMeta = sections.find((s) => s.id === (adminTab ? "admin" : active));
 
   const nav = (
@@ -163,6 +165,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                       ["plans", t("adminTabPlans")],
                       ["costs", t("adminTabCosts")],
                       ["inbox", t("adminTabInbox")],
+                      ["errors", t("adminTabErrors")],
                       ["system", t("adminTabSystem")],
                     ] as const
                   ).map(([id, label]) => (
@@ -183,6 +186,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                 {active === "costs" && <CostsSection />}
                 {active === "plans" && <AdminPlans />}
                 {active === "inbox" && <SupportInbox />}
+                {active === "errors" && <ErrorsPanel />}
               </>
             )}
           </section>

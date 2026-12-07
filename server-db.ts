@@ -111,6 +111,22 @@ alter table users add column if not exists memory_enabled boolean not null defau
 alter table users add column if not exists email_verified boolean not null default false;
 alter table users add column if not exists session_version integer not null default 0;
 update users set email_verified = true where google_sub is not null and email_verified = false;
+create table if not exists error_reports (
+  id          uuid primary key default gen_random_uuid(),
+  fingerprint text unique not null,
+  source      text not null,
+  message     text not null,
+  stack       text not null default '',
+  url         text not null default '',
+  user_agent  text not null default '',
+  user_id     uuid,
+  count       integer not null default 1,
+  users       integer not null default 1,
+  resolved    boolean not null default false,
+  first_seen  timestamptz not null default now(),
+  last_seen   timestamptz not null default now()
+);
+create index if not exists error_reports_last_idx on error_reports (resolved, last_seen desc);
 create table if not exists memories (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references users(id) on delete cascade,

@@ -3,6 +3,7 @@ import { App } from "./App";
 import { AppProvider } from "./state";
 import { ErrorBoundary } from "./ui-ErrorBoundary";
 import "./styles.css";
+import { installErrorReporting } from "./lib-errors";
 
 // iPhone home-screen app: iOS reports a viewport that is shorter than the screen (status bar height),
 // which left an empty strip under the message box. Pin the app to the real screen and lift it above
@@ -63,6 +64,8 @@ if (standalone) {
 }
 
 // No StrictMode: its double-run of effects would open two voice sockets and replay one-time OAuth codes.
+installErrorReporting();
+
 // Wait (briefly) for the web fonts so text appears once in its final shape instead of swapping on screen.
 const fontsReady = Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 450))]);
 fontsReady.then(() =>

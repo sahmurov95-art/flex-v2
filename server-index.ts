@@ -17,6 +17,7 @@ import { attachLive } from "./server-live.ts";
 import { HttpError } from "./server-http.ts";
 import { v1Router } from "./server-v1.ts";
 import { recordError } from "./server-system.ts";
+import { errorsRouter } from "./server-errors.ts";
 import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter } from "./server-billing.ts";
 import { showcaseRouter } from "./server-showcase.ts";
@@ -98,6 +99,7 @@ async function main() {
   app.use("/api/projects", projectsRouter());
   app.use("/api/push", pushRouter());
   app.use("/api/tasks", tasksRouter());
+  app.use("/api/errors", errorsRouter());
   app.use("/api", shareRouter());
   app.use("/api/i18n", i18nRouter());
   app.use("/api", mediaRouter());
@@ -208,6 +210,15 @@ ${md.parse(doc.body[lang]) as string}
   }
 
   server.listen(config.port, "0.0.0.0", () => console.log(`Flex → http://localhost:${config.port}`));
+  process.on("unhandledRejection", (err) => {
+    console.error("[unhandledRejection]", err);
+    recordError("process", err);
+  });
+  process.on("uncaughtException", (err) => {
+    console.error("[uncaughtException]", err);
+    recordError("crash", err);
+    setTimeout(() => process.exit(1), 800); // let the report land; Railway restarts the service
+  });
 }
 
 main().catch((err) => {

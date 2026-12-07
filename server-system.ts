@@ -21,6 +21,9 @@ export function recordError(where: string, err: unknown): void {
     .slice(0, 240);
   recentErrors.unshift({ t: new Date().toISOString(), where, message });
   if (recentErrors.length > 20) recentErrors.length = 20;
+  void import("./server-errors.ts").then((m) =>
+    m.storeError({ source: "server", message: `${where}: ${message}`, stack: err instanceof Error ? err.stack ?? "" : "" })
+  );
 }
 
 export const liveStatus: { model: string | null; at: string | null; lastError: string | null } = {
