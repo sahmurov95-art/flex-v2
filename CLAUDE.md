@@ -44,7 +44,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 - Swipe-back gesture: add horizontally scrolling containers to `IGNORE` in `lib-swipe.ts`.
 
 ## Still to do (owner)
-1. Google Cloud billing (card + 2FA) — Gemini is on free-tier quota.
+1. Google Cloud billing — account created, needs a $30 prepayment to activate (owner postponed all payments on 2026-12-07). Gemini stays on free-tier quota until then.
 2. Railway: move from Trial to Hobby before ~31 Dec.
 3. Paddle: verify flexmind.app, create remaining price IDs, sandbox test.
 4. Google OAuth: add flexmind.app redirect/origin. GitHub OAuth already moved to flexmind.app. Check any base-URL variable in Railway.
