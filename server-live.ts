@@ -263,6 +263,10 @@ export function attachLive(server: http.Server): void {
         lastFrameAt = now;
         session.sendRealtimeInput({ video: { data: msg.data, mimeType: "image/jpeg" } });
       }
+      // A short typed line from the app (e.g. "I sent you a screenshot").
+      if (msg.type === "text" && session && userId && typeof msg.text === "string" && msg.text.length <= 500) {
+        session.sendClientContent({ turns: [{ role: "user", parts: [{ text: msg.text }] }], turnComplete: true });
+      }
     });
 
     client.on("close", () => {

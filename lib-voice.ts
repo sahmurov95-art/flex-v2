@@ -237,6 +237,29 @@ export class VoiceSession {
 
   onVideoEnded?: () => void;
 
+  /**
+   * Sends one still picture (e.g. a screenshot of the phone) as a frame, so Flex can look at it
+   * and point at things. Phones' browsers can't share their screen live; this is the closest thing.
+   */
+  async sendImage(file: Blob): Promise<{ url: string; aspect: number }> {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement("canvas");
+    const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL("image/jpeg", 0.8).split(",")[1];
+    if (data && this.ready && this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ type: "video", data }));
+      // Nudge Flex to describe it, as a typed message from the user.
+      this.ws.send(JSON.stringify({ type: "text", text: "(Ekranımın şəklini göndərdim — bax və kömək et.)" }));
+    }
+    return { url, aspect: img.naturalWidth / img.naturalHeight };
+  }
+
   private sendFrame() {
     const el = this.videoEl;
     const c = this.canvas;

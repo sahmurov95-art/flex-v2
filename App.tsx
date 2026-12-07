@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSwipeNavigation } from "./lib-swipe";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
@@ -103,6 +103,9 @@ export function App() {
     location.hash.startsWith("#/login") ? "login" : location.hash.startsWith("#/signup") ? "signup" : null
   );
   const [route, setRoute] = useState<Route>(parseRoute);
+  const fwdStack = useRef<string[]>([]);
+  const keepFwd = useRef(false);
+  const swipingBack = useRef(false);
   const readReset = () => location.hash.match(/^#\/reset\/([\w.-]+)$/)?.[1] ?? null;
   const [resetToken, setResetToken] = useState<string | null>(readReset);
   useEffect(() => {
@@ -228,6 +231,9 @@ export function App() {
   }, [setUser]);
 
   const navigate = useCallback((path: string) => {
+    // Any normal navigation forgets the "forward" trail; a swipe-forward keeps the rest of it.
+    if (!keepFwd.current && !swipingBack.current) fwdStack.current = [];
+    keepFwd.current = false;
     if (path) location.hash = path;
     else history.pushState(null, "", location.pathname);
     setRoute(parseRoute());
@@ -248,11 +254,30 @@ export function App() {
     setRoute({ name: "chat", id: null });
   };
 
+  // Swipe back / forward between screens (a chat keeps swipe-right for the menu).
+  const parentOf = (r: Route): string | null =>
+    r.name === "settings" ? (r.section ? "/settings" : "") : r.name === "project" ? "/projects" : r.name === "projects" ? "" : null;
+  const swipeBack = () => {
+    const parent = parentOf(route);
+    if (parent === null) return;
+    fwdStack.current.push(location.hash || "#/");
+    swipingBack.current = true;
+    navigate(parent);
+    swipingBack.current = false;
+  };
+  const swipeForward = () => {
+    const next = fwdStack.current.pop();
+    if (!next) return;
+    keepFwd.current = true;
+    navigate(next.replace(/^#/, "") || "");
+  };
   useSwipeNavigation({
     sidebarOpen: sidebarOpen && isMobile(),
     setSidebarOpen,
-    canGoBack: route.name === "settings" && route.section !== null,
-    onBack: () => navigate("/settings"),
+    canGoBack: parentOf(route) !== null,
+    onBack: swipeBack,
+    canGoForward: fwdStack.current.length > 0,
+    onForward: swipeForward,
   });
 
   if (sharedId) return <Suspense fallback={null}><SharedView shareId={sharedId} /></Suspense>;

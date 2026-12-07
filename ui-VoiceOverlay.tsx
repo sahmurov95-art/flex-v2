@@ -7,7 +7,7 @@ import type { OrbHandle } from "./ui-ElectricOrb";
 import type { VideoSource, VoiceState } from "./lib-voice";
 import { useApp } from "./state";
 import { playSound } from "./lib-sound";
-import { IconMic, IconMicOff, IconMonitor, IconRefresh, IconVideo, IconX } from "./ui-Icons";
+import { IconImage, IconMic, IconMicOff, IconMonitor, IconRefresh, IconVideo, IconX } from "./ui-Icons";
 
 export function VoiceOverlay({ onClose }: { onClose: () => void }) {
   const { t, lang } = useApp();
@@ -18,6 +18,22 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
   const orbRef = useRef<OrbHandle>(null);
   const [voice, setVoice] = useState(getVoiceName);
   const [voiceMenu, setVoiceMenu] = useState(false);
+  const [still, setStill] = useState<string | null>(null);
+  const shotInput = useRef<HTMLInputElement>(null);
+  const sendShot = async (file: File | undefined) => {
+    const s = sessionRef.current;
+    if (!file || !s) return;
+    if (video) {
+      s.stopVideo();
+      setVideo(null);
+    }
+    const r = await s.sendImage(file).catch(() => null);
+    if (!r) return setError(t("error"));
+    if (still) URL.revokeObjectURL(still);
+    setStill(r.url);
+    setAspect(r.aspect);
+    setMarker(null);
+  };
   const sessionRef = useRef<VoiceSession | null>(null);
   const lastWho = useRef<"user" | "flex" | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
@@ -90,7 +106,7 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
           : t("voiceListening");
 
   return (
-    <div className={`voice${video ? " with-video" : ""}`} role="dialog" aria-modal="true" aria-label={t("voice")}>
+    <div className={`voice${video || still ? " with-video" : ""}`} role="dialog" aria-modal="true" aria-label={t("voice")}>
       <div className="voice-top">
         <button className="voice-pick" onClick={() => setVoiceMenu((v) => !v)}>
           <span className="vp-dot" /> {voice} · {VOICES.find((v) => v.id === voice)?.[lang === "az" ? "az" : "en"]} ▾
@@ -120,15 +136,22 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
         )}
       </div>
       <div className="voice-stage">
-        <div className={`voice-frame${video ? " on" : ""}`} style={{ aspectRatio: String(aspect), ["--ar" as string]: aspect } as React.CSSProperties}>
+        <div className={`voice-frame${video || still ? " on" : ""}`} style={{ aspectRatio: String(aspect), ["--ar" as string]: aspect } as React.CSSProperties}>
           <video
             ref={previewRef}
             className={`voice-preview${video === "camera" && facing === "user" ? " mirror" : ""}`}
             muted
             playsInline
             autoPlay
+            style={video ? undefined : { display: "none" }}
           />
-          {video && marker && (
+          {!video && still && <img className="voice-preview" src={still} alt="" />}
+          {!video && still && (
+            <button className="voice-still-x" aria-label="×" onClick={() => (URL.revokeObjectURL(still), setStill(null), setMarker(null))}>
+              <IconX size={16} />
+            </button>
+          )}
+          {(video || still) && marker && (
             <div
               key={marker.id}
               className="voice-marker"
@@ -140,8 +163,8 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
             </div>
           )}
         </div>
-        <div className={`orb-wrap${video ? " small" : ""}`}>
-          <ElectricOrb ref={orbRef} size={video ? 56 : 190} speaking={state === "speaking"} idle={state === "connecting"} />
+        <div className={`orb-wrap${video || still ? " small" : ""}`}>
+          <ElectricOrb ref={orbRef} size={video || still ? 56 : 190} speaking={state === "speaking"} idle={state === "connecting"} />
         </div>
         <div className="voice-status">{status}</div>
       </div>
@@ -172,6 +195,17 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
             <IconRefresh size={22} />
           </button>
         )}
+        {/* Phones can't share their screen from a browser: send a screenshot instead (Flex points at it). */}
+        <button
+          className="big"
+          aria-label={t("voiceShot")}
+          title={t("voiceShot")}
+          disabled={state === "connecting"}
+          onClick={() => shotInput.current?.click()}
+        >
+          <IconImage size={24} />
+        </button>
+        <input ref={shotInput} type="file" accept="image/*" hidden onChange={(e) => (sendShot(e.target.files?.[0]), (e.target.value = ""))} />
         {canShareScreen() && (
           <button
             className={`big${video === "screen" ? " muted-on" : ""}`}

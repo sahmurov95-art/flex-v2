@@ -42,7 +42,8 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 - iOS 26 home-screen bug: keep `apple-mobile-web-app-status-bar-style` = `default` (opaque). Translucent leaves an unpaintable bottom strip. Changing it needs the icon re-added.
 - Never call React hooks after an early return (caused the Asistent black screen).
 - DOMPurify drops attribute values containing `-->` → URI-encode `data-*` payloads (mermaid, flexfile).
-- Swipe-back gesture: add horizontally scrolling containers to `IGNORE` in `lib-swipe.ts`.
+- Swipe nav (`lib-swipe.ts` + App `parentOf`/`fwdStack`): right = back on every non-chat screen (in a chat it opens the sidebar), left = forward. Add horizontally scrolling containers to `IGNORE`.
+- Phone browsers can't share their screen live (no getDisplayMedia on iOS/Android). Voice mode has a "send screenshot" button instead (`VoiceSession.sendImage`). Real live phone-screen sharing needs the native app (ReplayKit / MediaProjection).
 
 ## Still to do (owner)
 1. Google Cloud billing — account created, needs a $30 prepayment to activate (owner postponed all payments on 2026-12-07). Gemini stays on free-tier quota until then.
@@ -60,3 +61,4 @@ Native push (APNs/FCM); Paddle self-serve team checkout.
 ## Changelog
 - 2026-12-02: speed work, iOS launch/bottom-gap fixes, lively UI, chat header tools, partner models.
 - 2026-12-07: domain flexmind.app connected, support@/info@ mail forwarding working, CLAUDE.md added. Password reset/e-mail confirm, sidebar shortcuts + upgrade, sounds, Azerbaijani default, error tracking, team plan, crypto payments, native app shell.
+- 2026-12-07 (later): swipe back/forward on all screens; voice-mode screenshot button (Flex sees it and points at it).
