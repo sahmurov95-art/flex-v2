@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Flex</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #262624; color: #f4f3ee; font-family: -apple-system, system-ui, sans-serif; }
+  body { display: grid; place-items: center; text-align: center; padding: 24px; box-sizing: border-box; }
+  button { margin-top: 18px; padding: 12px 22px; border-radius: 999px; border: 0; background: #f4f3ee; color: #1f1e1d; font-size: 16px; font-weight: 600; }
+</style>
+</head>
+<body>
+  <!-- Shown only when the phone is offline (the app normally loads https://flexmind.app). -->
+  <div>
+    <div style="font-size: 26px; font-weight: 700">Flex</div>
+    <p style="opacity: .7">İnternet bağlantısı yoxdur.<br />Bağlantını yoxla və yenidən cəhd et.</p>
+    <button onclick="location.href='https://flexmind.app'">Yenidən cəhd et</button>
+  </div>
+</body>
+</html>

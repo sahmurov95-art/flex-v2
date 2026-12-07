@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, session } from "./lib-api";
 import type { Message } from "./lib-api";
 import { useApp } from "./state";
+import { isIosApp } from "./lib-native";
 import {
   IconArchive,
   IconChevronRight,
@@ -115,11 +116,11 @@ function UsageSheet({ u, onReload, onClose }: { u: Usage; onReload: () => void; 
       <Bar label={t("usageCredits")} p={creditsP} sub={`${u.credits.left} ${t("usageLeft")} · ${t("usageRefill")} ${fmt(u.credits.refillAt, true)}`} />
       {u.voice.limit > 0 && <Bar label={t("usageVoice")} p={voiceP} sub={`${u.voice.used} / ${u.voice.limit} ${t("usageMin")} · ${t("usageResets")} ${fmt(u.voice.resetAt, true)}`} />}
       <div className="usage-week">{t("usageWeek")}: {u.week.used}</div>
-      <button className="usage-upgrade" onClick={goUpgrade}>
+      {!isIosApp() && <button className="usage-upgrade" onClick={goUpgrade}>
         <IconPlus size={18} />
         <span>{u.plan.id === "free" ? t("upgrade") : t("usageBuy")}</span>
         <span className="usage-plan">{u.plan.name}</span>
-      </button>
+      </button>}
     </Sheet>
   );
 }

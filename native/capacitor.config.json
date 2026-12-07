@@ -1,0 +1,24 @@
+{
+  "appId": "app.flexmind.flex",
+  "appName": "Flex",
+  "webDir": "www",
+  "server": {
+    "url": "https://flexmind.app",
+    "cleartext": false,
+    "allowNavigation": ["flexmind.app", "*.flexmind.app", "accounts.google.com"]
+  },
+  "appendUserAgent": "FlexApp",
+  "backgroundColor": "#262624",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Flex",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 0, "backgroundColor": "#262624" },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

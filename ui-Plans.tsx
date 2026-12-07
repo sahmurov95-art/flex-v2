@@ -3,6 +3,7 @@ import { api } from "./lib-api";
 import { useApp } from "./state";
 import { IconCheck, IconZap } from "./ui-Icons";
 import { ShowcaseStrip } from "./ui-Showcase";
+import { isIosApp } from "./lib-native";
 
 export interface PublicPlan {
   id: "free" | "plus" | "pro";
@@ -101,7 +102,10 @@ export function PlansSection() {
         )}
       </div>
 
-      {!cat ? (
+      {isIosApp() ? (
+        // App Store 3.1.1: no outside purchase buttons or links inside the iPhone app.
+        <div className="tool-empty">Planlar və kreditlər flexmind.app saytında idarə olunur. Saytda aldığın plan tətbiqdə avtomatik işləyir.</div>
+      ) : !cat ? (
         <div className="spinner" style={{ margin: 24 }} />
       ) : (
         <>

@@ -3,6 +3,7 @@ import { api } from "./lib-api";
 import type { Conversation } from "./lib-api";
 import { useApp, useDismiss } from "./state";
 import { playSound } from "./lib-sound";
+import { isIosApp } from "./lib-native";
 import { FlexMark } from "./ui-Logo";
 import { IconArchive, IconChevronDown, IconFolder, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconZap } from "./ui-Icons";
 
@@ -283,7 +284,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           </span>
           <IconChevronDown size={16} className="faint" />
         </button>
-        {!user?.isAdmin && (
+        {!user?.isAdmin && !isIosApp() && (
           <button className="upgrade-btn" onClick={() => onNavigate("/settings/credits")}>
             <IconZap size={14} />
             {user?.plan === "free" ? t("upgrade") : t("usageBuy")}

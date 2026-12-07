@@ -26,6 +26,13 @@ Flex is a global AI assistant (like Claude/ChatGPT). It also powers "Vi" on vivi
 Chat with effort levels, model sheet, answer versions, KaTeX/Mermaid, Python analysis, Word/PDF/Excel/PowerPoint files, projects (files as context), share links, archive, data export, memory, scheduled tasks + web push, Google/Notion/GitHub connectors (GitHub Plus/Pro), onboarding, admin command center (Bu gün, payments hub "Ödənişlər", costs, inbox, plans, users), landing page + legal (terms, privacy, refund), signup abuse limits.
 Chat header: usage ring + usage sheet (`/api/billing/usage`), "Files in this chat" sheet with zip download, ⋯ menu (new, pin, find, outline, share, rename, project, archive, delete) — `ui-ChatTools.tsx`.
 Performance: streamed tokens batched per frame, memoised messages, lazy-loaded screens, cached profile for instant launch.
+Accounts: forgot password + e-mail confirmation (`server-email.ts`, Resend; RESEND_API_KEY). Reset bumps `users.session_version` (signs out other devices).
+Sidebar: Create image / Create video shortcuts (`#/?mode=image|video`), Upgrade button. Sounds: `lib-sound.ts` (Web Audio packs) + Settings → Görünüş.
+Language: devices on Asia/Baku time start in Azerbaijani (`detectLang`).
+Errors: `server-errors.ts` + `lib-errors.ts` → table error_reports, Admin → Xətalar, push to admin on new error kinds.
+Teams: `server-teams.ts` / `ui-Teams.tsx`. Admin creates team (invoice-paid), owner invites by link `#/join/<token>`, members get plan with plan_period='team'.
+Crypto: `server-crypto.ts` NOWPayments invoices + signed IPN (NOWPAYMENTS_API_KEY, NOWPAYMENTS_IPN_SECRET); card/crypto switch on plans page.
+Native apps: `native/` Capacitor shell loading flexmind.app (UA "FlexApp"); `lib-native.ts` hides purchases inside the iOS app (App Store 3.1.1).
 
 ## Pricing
 Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans: Free 40 msgs/day; paid 500 and 2000/day. Payments via Paddle (Merchant of Record).
@@ -42,11 +49,13 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 3. Paddle: verify flexmind.app, create remaining price IDs, sandbox test.
 4. Google OAuth: add flexmind.app redirect/origin. GitHub OAuth already moved to flexmind.app. Check any base-URL variable in Railway.
 5. VÖEN activity code 62.01; USD bank account.
-6. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, Apple ($99) / Google Play ($25).
+6. Railway: set APP_URL=https://flexmind.app (OAuth redirects, mail links, old-domain redirect).
+7. Resend: verify flexmind.app domain, set RESEND_API_KEY (password reset + confirmation mails).
+8. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, NOWPAYMENTS_API_KEY + NOWPAYMENTS_IPN_SECRET, Apple ($99) / Google Play ($25) then build `native/`.
 
 ## Ideas queued (code)
-Sound effects with selectable packs (Web Audio, no files); "Upgrade" button in sidebar; image/video entry in menu; Turkish UI text check (default language must be Azerbaijani); team plan; crypto payments; native apps.
+Sign in with Apple (if App Store asks); native push (APNs/FCM); Paddle self-serve team checkout.
 
 ## Changelog
 - 2026-12-02: speed work, iOS launch/bottom-gap fixes, lively UI, chat header tools, partner models.
-- 2026-12-07: domain flexmind.app connected, support@/info@ mail forwarding working, CLAUDE.md added.
+- 2026-12-07: domain flexmind.app connected, support@/info@ mail forwarding working, CLAUDE.md added. Password reset/e-mail confirm, sidebar shortcuts + upgrade, sounds, Azerbaijani default, error tracking, team plan, crypto payments, native app shell.
