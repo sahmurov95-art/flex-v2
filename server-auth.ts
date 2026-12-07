@@ -202,6 +202,52 @@ async function sendVerifyMail(u: UserRow, origin: string, lang: MailLang) {
   return sendEmail(u.email, m.s, text, html);
 }
 
+const MAIL_MAGIC = {
+  az: { s: "Flex-ə daxil ol", t: "Daxil olmaq üçün link", b: "Flex-ə daxil olmaq üçün düyməyə bas. Link 15 dəqiqə etibarlıdır. Hesabın yoxdursa, avtomatik yaradılacaq.", btn: "Flex-ə daxil ol", f: "Bunu sən istəməmisənsə, məktuba fikir vermə." },
+  en: { s: "Sign in to Flex", t: "Your sign-in link", b: "Tap the button to sign in to Flex. The link works for 15 minutes. If you don't have an account yet, one will be created.", btn: "Sign in to Flex", f: "If this wasn't you, ignore this email." },
+  tr: { s: "Flex'e giriş yap", t: "Giriş bağlantın", b: "Flex'e giriş yapmak için butona dokun. Bağlantı 15 dakika geçerli. Hesabın yoksa otomatik oluşturulur.", btn: "Flex'e giriş yap", f: "Bunu sen istemediysen bu e-postayı yok say." },
+  ru: { s: "Вход в Flex", t: "Ссылка для входа", b: "Нажмите кнопку, чтобы войти в Flex. Ссылка действует 15 минут. Если аккаунта нет, он будет создан.", btn: "Войти в Flex", f: "Если это были не вы, проигнорируйте письмо." },
+} as const;
+
+const env2 = (k: string) => process.env[k]?.trim() || "";
+export const appleConfigured = () => Boolean(env2("APPLE_SERVICES_ID") && env2("APPLE_TEAM_ID") && env2("APPLE_KEY_ID") && env2("APPLE_PRIVATE_KEY"));
+export const githubLoginConfigured = () => Boolean(env2("GITHUB_CLIENT_ID") && env2("GITHUB_CLIENT_SECRET"));
+
+/** Apple's client_secret is a short-lived ES256 JWT signed with the .p8 key. */
+function appleClientSecret(): string {
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const head = b64({ alg: "ES256", kid: env2("APPLE_KEY_ID") });
+  const body = b64({ iss: env2("APPLE_TEAM_ID"), iat: now, exp: now + 300, aud: "https://appleid.apple.com", sub: env2("APPLE_SERVICES_ID") });
+  const pem = env2("APPLE_PRIVATE_KEY").replace(/\\n/g, "\n");
+  const sig = crypto.sign("sha256", Buffer.from(`${head}.${body}`), { key: pem, dsaEncoding: "ieee-p1363" }).toString("base64url");
+  return `${head}.${body}.${sig}`;
+}
+
+/** Creates or finds the user for a verified e-mail and hands a session to the app via a one-time code. */
+async function finishOAuth(
+  res: Response,
+  p: { email: string; name?: string | null; avatar: string | null; googleSub?: string | null },
+  status = 302
+) {
+  const user = await one<UserRow>(
+    `insert into users (email, name, google_sub, avatar_url, credits, email_verified)
+     values ($1, $2, $3, $4, $5, true)
+     on conflict (email) do update
+       set google_sub = coalesce(excluded.google_sub, users.google_sub),
+           avatar_url = coalesce(excluded.avatar_url, users.avatar_url),
+           email_verified = true
+     returning *`,
+    [p.email, (p.name || p.email.split("@")[0]).slice(0, 80), p.googleSub ?? null, p.avatar, getSettings().pricing.starterFreeCredits]
+  );
+  if (!user || user.banned) return void res.redirect(status, `/#auth_error=${encodeURIComponent("Bu hesab dayandırılıb.")}`);
+  const now = Date.now();
+  for (const [k, v] of pendingExchanges) if (v.expiresAt <= now) pendingExchanges.delete(k);
+  const exchange = crypto.randomBytes(24).toString("hex");
+  pendingExchanges.set(exchange, { token: createSession(user), expiresAt: now + 60_000 });
+  res.redirect(status, `/#auth_code=${exchange}`);
+}
+
 export function authRouter(): Router {
   const r = express.Router();
   const authLimiter = rateLimit({ windowMs: 15 * 60_000, max: 20, key: (req) => `auth:${req.ip}` });
@@ -415,22 +461,147 @@ export function authRouter(): Router {
       if (!email || !p.email_verified) return fail("Təsdiqlənmiş Google e-poçtu tələb olunur.");
 
       const avatar = p.picture && /^https:\/\//.test(p.picture) ? p.picture : null;
-      const user = await one<UserRow>(
-        `insert into users (email, name, google_sub, avatar_url, credits)
-         values ($1, $2, $3, $4, $5)
-         on conflict (email) do update
-           set google_sub = excluded.google_sub,
-               avatar_url = coalesce(excluded.avatar_url, users.avatar_url)
-         returning *`,
-        [email, (p.name || email.split("@")[0]).slice(0, 80), p.sub ?? null, avatar, getSettings().pricing.starterFreeCredits]
-      );
-      if (!user || user.banned) return fail("Bu hesab dayandırılıb.");
+      await finishOAuth(res, { email, name: p.name, avatar, googleSub: p.sub ?? null });
+    })
+  );
 
-      const now = Date.now();
-      for (const [k, v] of pendingExchanges) if (v.expiresAt <= now) pendingExchanges.delete(k);
-      const exchange = crypto.randomBytes(24).toString("hex");
-      pendingExchanges.set(exchange, { token: createSession(user), expiresAt: now + 60_000 });
-      res.redirect(`/#auth_code=${exchange}`);
+  // ---- GitHub sign-in (same OAuth app as the GitHub connector) ----
+  const ghId = () => process.env.GITHUB_CLIENT_ID?.trim() || "";
+  const ghSecret = () => process.env.GITHUB_CLIENT_SECRET?.trim() || "";
+  r.get("/github/start", (req, res) => {
+    if (!ghId() || !ghSecret()) return void res.status(503).send("GitHub ilə giriş qurulmayıb.");
+    const state = createSignedToken("oauth", { n: crypto.randomBytes(12).toString("hex") }, 10 * 60_000);
+    const params = new URLSearchParams({
+      client_id: ghId(),
+      redirect_uri: `${appOrigin(req)}/api/auth/github/callback`,
+      scope: "read:user user:email",
+      state,
+      allow_signup: "true",
+    });
+    res.redirect(`https://github.com/login/oauth/authorize?${params}`);
+  });
+
+  r.get(
+    "/github/callback",
+    ah(async (req, res) => {
+      const fail = (reason: string) => res.redirect(`/#auth_error=${encodeURIComponent(reason)}`);
+      const code = typeof req.query.code === "string" ? req.query.code : "";
+      const state = typeof req.query.state === "string" ? req.query.state : "";
+      if (!code || !state || !readSignedToken("oauth", state)) return fail("Giriş təsdiqlənmədi.");
+      const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ client_id: ghId(), client_secret: ghSecret(), code, redirect_uri: `${appOrigin(req)}/api/auth/github/callback` }),
+      });
+      const { access_token } = (await tokenRes.json().catch(() => ({}))) as { access_token?: string };
+      if (!access_token) return fail("GitHub ilə giriş alınmadı.");
+      const gh = { Authorization: `Bearer ${access_token}`, Accept: "application/vnd.github+json", "User-Agent": "Flex" };
+      const [pr, er] = await Promise.all([fetch("https://api.github.com/user", { headers: gh }), fetch("https://api.github.com/user/emails", { headers: gh })]);
+      const prof = (await pr.json().catch(() => ({}))) as { name?: string; login?: string; avatar_url?: string };
+      const emails = (await er.json().catch(() => [])) as { email: string; primary: boolean; verified: boolean }[];
+      const primary = Array.isArray(emails) ? emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified) : null;
+      if (!primary) return fail("GitHub hesabında təsdiqlənmiş e-poçt tapılmadı.");
+      await finishOAuth(res, { email: primary.email.toLowerCase(), name: prof.name || prof.login, avatar: prof.avatar_url ?? null });
+    })
+  );
+
+  // ---- Sign in with Apple (web) ----
+  // Needs APPLE_SERVICES_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY (.p8 contents) from developer.apple.com.
+  r.get("/apple/start", (req, res) => {
+    if (!appleConfigured()) return void res.status(503).send("Apple ilə giriş qurulmayıb.");
+    const state = createSignedToken("oauth", { n: crypto.randomBytes(12).toString("hex") }, 10 * 60_000);
+    const params = new URLSearchParams({
+      client_id: env2("APPLE_SERVICES_ID"),
+      redirect_uri: `${appOrigin(req)}/api/auth/apple/callback`,
+      response_type: "code",
+      response_mode: "form_post",
+      scope: "name email",
+      state,
+    });
+    res.redirect(`https://appleid.apple.com/auth/authorize?${params}`);
+  });
+
+  r.post(
+    "/apple/callback",
+    express.urlencoded({ extended: false, limit: "64kb" }),
+    ah(async (req, res) => {
+      const fail = (reason: string) => res.redirect(303, `/#auth_error=${encodeURIComponent(reason)}`);
+      const code = String(req.body?.code ?? "");
+      const state = String(req.body?.state ?? "");
+      if (!code || !state || !readSignedToken("oauth", state)) return fail("Giriş təsdiqlənmədi.");
+      const tokenRes = await fetch("https://appleid.apple.com/auth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: env2("APPLE_SERVICES_ID"),
+          client_secret: appleClientSecret(),
+          code,
+          grant_type: "authorization_code",
+          redirect_uri: `${appOrigin(req)}/api/auth/apple/callback`,
+        }),
+      });
+      const { id_token } = (await tokenRes.json().catch(() => ({}))) as { id_token?: string };
+      if (!id_token) return fail("Apple ilə giriş alınmadı.");
+      // The id_token comes straight from Apple's token endpoint over TLS, authenticated with our secret.
+      let claims: { email?: string; email_verified?: boolean | string; aud?: string; iss?: string } = {};
+      try {
+        claims = JSON.parse(Buffer.from(id_token.split(".")[1], "base64url").toString("utf8"));
+      } catch {
+        return fail("Apple ilə giriş alınmadı.");
+      }
+      if (claims.iss !== "https://appleid.apple.com" || claims.aud !== env2("APPLE_SERVICES_ID")) return fail("Apple cavabı yoxlanılmadı.");
+      const email = String(claims.email ?? "").toLowerCase();
+      if (!email || !(claims.email_verified === true || claims.email_verified === "true")) return fail("Apple e-poçtu təsdiqlənməyib.");
+      // Apple sends the name only on the very first sign-in, as JSON in the form body.
+      let name = "";
+      try {
+        const u = JSON.parse(String(req.body?.user ?? "{}")) as { name?: { firstName?: string; lastName?: string } };
+        name = [u.name?.firstName, u.name?.lastName].filter(Boolean).join(" ");
+      } catch {
+        /* no name */
+      }
+      await finishOAuth(res, { email, name, avatar: null }, 303);
+    })
+  );
+
+  // ---- Magic link: sign in (or sign up) with just an e-mail ----
+  const magicUsed = new Set<string>();
+  r.post(
+    "/magic",
+    authLimiter,
+    ah(async (req, res) => {
+      if (!emailConfigured()) throw new HttpError(503, "E-poçt xidməti hələ qoşulmayıb.");
+      const email = String(req.body?.email ?? "").trim().toLowerCase();
+      if (!EMAIL_RE.test(email) || email.length > 160) throw new HttpError(400, "Düzgün e-poçt ünvanı daxil edin.");
+      if (DISPOSABLE_DOMAINS.has(email.split("@")[1] ?? "")) throw new HttpError(400, "Müvəqqəti e-poçt ünvanları qəbul edilmir.");
+      const hour = Date.now() - 3600_000;
+      const sent = (forgotByEmail.get(`m:${email}`) ?? []).filter((t) => t > hour);
+      if (sent.length < 4) {
+        sent.push(Date.now());
+        forgotByEmail.set(`m:${email}`, sent);
+        const lang = mailLang(req.body?.lang);
+        const token = createSignedToken("magic", { email, n: crypto.randomBytes(8).toString("hex"), ip: String(req.ip ?? "") }, 15 * 60_000);
+        const m = MAIL_MAGIC[lang];
+        const { html, text } = actionMail({ lang, title: m.t, body: m.b, button: m.btn, url: `${appOrigin(req)}/api/auth/magic?token=${token}`, foot: m.f });
+        await sendEmail(email, m.s, text, html);
+      }
+      res.json({ ok: true });
+    })
+  );
+
+  r.get(
+    "/magic",
+    ah(async (req, res) => {
+      const fail = (reason: string) => res.redirect(`/#auth_error=${encodeURIComponent(reason)}`);
+      const token = String(req.query.token ?? "");
+      const claims = readSignedToken<{ email: string; n: string; ip: string }>("magic", token);
+      if (!claims || magicUsed.has(claims.n)) return fail("Link etibarsızdır və ya vaxtı keçib. Yenisini istəyin.");
+      magicUsed.add(claims.n);
+      if (magicUsed.size > 50_000) magicUsed.clear();
+      const exists = await one("select 1 from users where email = $1", [claims.email]);
+      if (!exists && recentSignups(claims.ip).length >= SIGNUPS_PER_IP_DAY) return fail("Bu şəbəkədən bu gün çox hesab yaradılıb. Sabah yenidən cəhd edin.");
+      if (!exists) recentSignups(claims.ip).push(Date.now());
+      await finishOAuth(res, { email: claims.email, name: null, avatar: null });
     })
   );
 

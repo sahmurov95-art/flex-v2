@@ -78,3 +78,12 @@ PADDLE_ENV=sandbox
 # Payout wallet (e.g. USDT TRC-20) is set in the NOWPayments dashboard.
 # NOWPAYMENTS_API_KEY=
 # NOWPAYMENTS_IPN_SECRET=
+
+# --- Sign in with Apple (needs Apple Developer account) ---
+# developer.apple.com → Identifiers → Services ID (e.g. app.flexmind.web), Sign in with Apple → domain flexmind.app,
+# return URL https://flexmind.app/api/auth/apple/callback. Keys → new key with Sign in with Apple → download .p8.
+# APPLE_SERVICES_ID=
+# APPLE_TEAM_ID=
+# APPLE_KEY_ID=
+# APPLE_PRIVATE_KEY=            # contents of the .p8 file (newlines may be written as \n)
+# GitHub sign-in reuses GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET (callback /api/auth/github/callback).

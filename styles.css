@@ -1278,3 +1278,7 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
 .team-admin-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
 
 .pay-method { margin: 0 auto 12px; width: fit-content; }
+
+.auth-providers { display: grid; gap: 10px; width: 100%; }
+.auth-providers .btn { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.auth-magic { align-self: center; font-size: 14px; margin-top: 2px; }

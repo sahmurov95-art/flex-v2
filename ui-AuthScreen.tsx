@@ -20,7 +20,7 @@ export function AuthScreen({
 }) {
   const { t, config, setUser, lang, setLang } = useApp();
   const [legal, setLegal] = useState<LegalId | null>(null);
-  const [mode, setMode] = useState<"login" | "signup" | "forgot">(initialMode);
+  const [mode, setMode] = useState<"login" | "signup" | "forgot" | "magic">(initialMode);
   const [sent, setSent] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -33,8 +33,8 @@ export function AuthScreen({
     setBusy(true);
     setError("");
     try {
-      if (mode === "forgot") {
-        await api("/auth/forgot", { body: { email, lang } });
+      if (mode === "forgot" || mode === "magic") {
+        await api(mode === "forgot" ? "/auth/forgot" : "/auth/magic", { body: { email, lang } });
         setSent(true);
         return;
       }
@@ -62,11 +62,25 @@ export function AuthScreen({
         <h1>{t("welcome")}</h1>
         <p className="sub">{t("welcomeSub")}</p>
 
-        {config?.googleAuth && (
+        {(config?.googleAuth || config?.appleAuth || config?.githubAuth) && (
           <>
-            <a className="btn btn-secondary block" href="/api/auth/google/start" style={{ textDecoration: "none" }}>
-              <IconGoogle /> {t("continueGoogle")}
-            </a>
+            <div className="auth-providers">
+              {config?.googleAuth && (
+                <a className="btn btn-secondary block" href="/api/auth/google/start" style={{ textDecoration: "none" }}>
+                  <IconGoogle /> {t("continueGoogle")}
+                </a>
+              )}
+              {config?.appleAuth && (
+                <a className="btn btn-secondary block" href="/api/auth/apple/start" style={{ textDecoration: "none" }}>
+                  <AppleMark /> {t("continueApple")}
+                </a>
+              )}
+              {config?.githubAuth && (
+                <a className="btn btn-secondary block" href="/api/auth/github/start" style={{ textDecoration: "none" }}>
+                  <GithubMark /> {t("continueGithub")}
+                </a>
+              )}
+            </div>
             <div className="divider">{t("or")}</div>
           </>
         )}
@@ -84,7 +98,7 @@ export function AuthScreen({
             autoComplete="email"
             required
           />
-          {mode !== "forgot" && (
+          {mode !== "forgot" && mode !== "magic" && (
             <input
               className="input"
               type="password"
@@ -102,10 +116,16 @@ export function AuthScreen({
             </button>
           )}
           {mode === "forgot" && <p className="muted auth-hint">{sent ? t("forgotSent") : t("forgotHint")}</p>}
+          {mode === "magic" && <p className="muted auth-hint">{sent ? t("magicSent") : t("magicHint")}</p>}
           {error && <div className="form-error">{error}</div>}
-          {!(mode === "forgot" && sent) && (
+          {!((mode === "forgot" || mode === "magic") && sent) && (
             <button className="btn btn-primary block" disabled={busy}>
               {busy ? <span className="spinner" /> : mode === "login" ? t("login") : mode === "signup" ? t("signup") : t("forgotSend")}
+            </button>
+          )}
+          {(mode === "login" || mode === "signup") && config?.email && (
+            <button type="button" className="link-btn auth-magic" onClick={() => (setMode("magic"), setError(""), setSent(false))}>
+              {t("magicLink")}
             </button>
           )}
         </form>
@@ -197,3 +217,14 @@ export function ResetPassword({ token, onDone }: { token: string; onDone: () => 
     </div>
   );
 }
+
+const AppleMark = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.86-.76-1.47.02-2.83.86-3.59 2.17-1.53 2.65-.39 6.58 1.1 8.73.73 1.05 1.6 2.23 2.74 2.19 1.1-.04 1.51-.71 2.84-.71 1.32 0 1.7.71 2.86.69 1.18-.02 1.93-1.07 2.65-2.12.84-1.22 1.18-2.4 1.2-2.46-.03-.01-2.29-.88-2.31-3.49zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.65-1.05 1.69-.92 2.68.97.08 1.96-.49 2.56-1.23z" />
+  </svg>
+);
+const GithubMark = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z" />
+  </svg>
+);

@@ -47,6 +47,8 @@ export interface AppConfig {
   studioImages: boolean;
   runwayVideo?: boolean;
   /** Partner chat models the admin turned on (Claude, GPT). */
+  appleAuth?: boolean;
+  githubAuth?: boolean;
   /** Outgoing e-mail configured (password reset, confirmation). */
   email?: boolean;
   partnerModels?: Array<{ key: string; label: string; provider: "anthropic" | "openai"; desc: { az: string; en: string } }>;

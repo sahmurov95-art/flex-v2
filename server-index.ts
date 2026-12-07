@@ -8,6 +8,7 @@ import { assertConfig, config } from "./server-config.ts";
 import { migrate } from "./server-db.ts";
 import { enabledPartnerModels } from "./server-providers.ts";
 import { emailConfigured } from "./server-email.ts";
+import { appleConfigured, githubLoginConfigured } from "./server-auth.ts";
 import { getSettings, loadSettings } from "./server-settings.ts";
 import { authRouter } from "./server-auth.ts";
 import { chatRouter } from "./server-chat.ts";
@@ -83,6 +84,8 @@ async function main() {
       runwayVideo: Boolean(config.runwayKey) && s.engines.videoRunway,
       partnerModels: enabledPartnerModels(),
       email: emailConfigured(),
+      appleAuth: appleConfigured(),
+      githubAuth: githubLoginConfigured(),
       pricing: s.pricing,
       engines: s.engines,
       announcement: s.announcement.enabled && s.announcement.text ? s.announcement.text : null,

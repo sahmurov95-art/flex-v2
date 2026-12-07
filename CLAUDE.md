@@ -26,7 +26,7 @@ Flex is a global AI assistant (like Claude/ChatGPT). It also powers "Vi" on vivi
 Chat with effort levels, model sheet, answer versions, KaTeX/Mermaid, Python analysis, Word/PDF/Excel/PowerPoint files, projects (files as context), share links, archive, data export, memory, scheduled tasks + web push, Google/Notion/GitHub connectors (GitHub Plus/Pro), onboarding, admin command center (Bu gün, payments hub "Ödənişlər", costs, inbox, plans, users), landing page + legal (terms, privacy, refund), signup abuse limits.
 Chat header: usage ring + usage sheet (`/api/billing/usage`), "Files in this chat" sheet with zip download, ⋯ menu (new, pin, find, outline, share, rename, project, archive, delete) — `ui-ChatTools.tsx`.
 Performance: streamed tokens batched per frame, memoised messages, lazy-loaded screens, cached profile for instant launch.
-Accounts: forgot password + e-mail confirmation (`server-email.ts`, Resend; RESEND_API_KEY). Reset bumps `users.session_version` (signs out other devices).
+Accounts: sign in with Google, Apple (APPLE_* env), GitHub (GITHUB_CLIENT_*), magic e-mail link, or password; forgot password + e-mail confirmation (`server-email.ts`, Resend; RESEND_API_KEY). Reset bumps `users.session_version` (signs out other devices).
 Sidebar: Create image / Create video shortcuts (`#/?mode=image|video`), Upgrade button. Sounds: `lib-sound.ts` (Web Audio packs) + Settings → Görünüş.
 Language: devices on Asia/Baku time start in Azerbaijani (`detectLang`).
 Errors: `server-errors.ts` + `lib-errors.ts` → table error_reports, Admin → Xətalar, push to admin on new error kinds.
@@ -54,7 +54,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 8. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, NOWPAYMENTS_API_KEY + NOWPAYMENTS_IPN_SECRET, Apple ($99) / Google Play ($25) then build `native/`.
 
 ## Ideas queued (code)
-Sign in with Apple (if App Store asks); native push (APNs/FCM); Paddle self-serve team checkout.
+Native push (APNs/FCM); Paddle self-serve team checkout.
 
 ## Changelog
 - 2026-12-02: speed work, iOS launch/bottom-gap fixes, lively UI, chat header tools, partner models.
