@@ -29,8 +29,9 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
   const shown = (items ?? []).filter((i) => filter === "all" || i.kind === filter);
 
   return (
-    <div className="library">
-      <h1 className="lib-title">{t("library")}</h1>
+    <div className="settings scroll">
+    <div className="settings-inner library">
+      <h1 className="settings-title lib-title">{t("library")}</h1>
       <div className="segmented lib-tabs">
         {(["all", "image", "video"] as Filter[]).map((f) => (
           <button key={f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
@@ -47,13 +48,17 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
         </div>
       ) : shown.length === 0 ? (
         <div className="lib-empty">
+          <div className="lib-empty-art" aria-hidden>
+            <span><IconImage size={22} /></span>
+            <span><IconVideo size={22} /></span>
+          </div>
           <p>{t("libEmpty")}</p>
           <div className="lib-empty-actions">
-            <button className="btn" onClick={() => onNavigate("/?mode=image")}>
-              <IconImage size={16} /> {t("navCreateImage")}
+            <button className="btn btn-secondary" onClick={() => onNavigate("/?mode=image")}>
+              <IconImage size={17} /> {t("navCreateImage")}
             </button>
-            <button className="btn" onClick={() => onNavigate("/?mode=video")}>
-              <IconVideo size={16} /> {t("navCreateVideo")}
+            <button className="btn btn-secondary" onClick={() => onNavigate("/?mode=video")}>
+              <IconVideo size={17} /> {t("navCreateVideo")}
             </button>
           </div>
         </div>
@@ -101,6 +106,7 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 }

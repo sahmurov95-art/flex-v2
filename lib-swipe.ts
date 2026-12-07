@@ -122,10 +122,36 @@ export function useSwipeNavigation(opts: {
           target.style.transform = finalOpen ? "translateX(0)" : "translateX(-100%)";
           if (bd) bd.style.opacity = finalOpen ? "1" : "0";
           s.setSidebarOpen(finalOpen);
-        } else if (m === "back" && (dx > 90 || v > 0.45)) {
-          s.onBack();
-        } else if (m === "forward" && (-dx > 90 || v < -0.45)) {
-          s.onForward?.();
+        } else if ((m === "back" && (dx > 90 || v > 0.45)) || (m === "forward" && (-dx > 90 || v < -0.45))) {
+          // Finish the slide off-screen, switch screens, then glide the new one in from the other side.
+          const dir = m === "back" ? 1 : -1;
+          target.style.transition = "transform 0.16s ease-in, opacity 0.16s ease-in";
+          target.style.transform = `translateX(${dir * width * 0.6}px)`;
+          target.style.opacity = "0";
+          window.setTimeout(() => {
+            if (m === "back") s.onBack();
+            else s.onForward?.();
+            requestAnimationFrame(() => {
+              if (target.isConnected) {
+                target.style.transition = "";
+                target.style.transform = "";
+                target.style.opacity = "";
+              }
+              const next = document.querySelector<HTMLElement>(".settings-detail") ?? document.querySelector<HTMLElement>("main.main");
+              if (!next) return;
+              next.style.transition = "none";
+              next.style.transform = `translateX(${-dir * 40}px)`;
+              next.style.opacity = "0";
+              requestAnimationFrame(() => {
+                next.style.transition = "transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease-out";
+                next.style.transform = "";
+                next.style.opacity = "";
+                window.setTimeout(() => (next.style.transition = ""), 260);
+              });
+            });
+          }, 160);
+          reset();
+          return;
         } else {
           target.style.transition = "transform 0.2s, opacity 0.2s";
           target.style.transform = "";

@@ -1430,9 +1430,9 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .voice-still-x { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,0.55); color: #fff; z-index: 3; }
 
 /* ---- Library (Kitabxana) ---- */
-.library { max-width: 980px; margin: 0 auto; padding: 8px 16px 40px; }
-.lib-title { font-family: var(--font-serif, Georgia, serif); font-weight: 400; font-size: 28px; margin: 6px 2px 14px; }
-.lib-tabs { margin-bottom: 14px; }
+.lib-title { margin-bottom: 18px; }
+.lib-tabs { display: flex; width: 100%; margin-bottom: 18px; }
+.lib-tabs button { flex: 1; justify-content: center; }
 .lib-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 @media (min-width: 720px) { .lib-grid { grid-template-columns: repeat(5, 1fr); gap: 6px; } }
 .lib-cell { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--surface-2, #2f2f2c); cursor: pointer; }
@@ -1441,9 +1441,14 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .lib-cell.sk { animation: skel 1.2s ease-in-out infinite alternate; }
 @keyframes skel { from { opacity: 0.45; } to { opacity: 0.9; } }
 .lib-badge { position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,0.55); color: #fff; }
-.lib-empty { text-align: center; color: var(--text-2, #aaa); padding: 60px 10px; }
-.lib-empty-actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
-.lib-empty-actions .btn { display: inline-flex; align-items: center; gap: 8px; }
+.lib-empty { display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--text-2); padding: 56px 12px 40px; }
+.lib-empty p { max-width: 300px; margin: 0; font-size: 15px; line-height: 1.5; }
+.lib-empty-art { display: flex; margin-bottom: 18px; }
+.lib-empty-art span { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; color: var(--text); background: var(--ice-bg, var(--bg-elev)); border: 1px solid var(--ice-border, var(--border)); box-shadow: var(--ice-shadow, none); }
+.lib-empty-art span:first-child { transform: rotate(-8deg) translateX(6px); }
+.lib-empty-art span:last-child { transform: rotate(8deg) translate(-6px, 8px); }
+.lib-empty-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 300px; margin-top: 24px; }
+.lib-empty-actions .btn { display: flex; align-items: center; justify-content: center; gap: 9px; height: 46px; border-radius: 14px; font-size: 15px; }
 .lib-viewer { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.94); display: flex; flex-direction: column; animation: libIn 0.2s ease-out; }
 @keyframes libIn { from { opacity: 0; } to { opacity: 1; } }
 .lib-viewer-top { display: flex; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 10px) 12px 6px; }
