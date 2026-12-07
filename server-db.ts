@@ -155,6 +155,22 @@ create table if not exists team_invites (
 );
 alter table users add column if not exists team_id uuid references teams(id) on delete set null;
 
+alter table payments add column if not exists fee_cents integer;
+alter table payments add column if not exists tax_cents integer;
+alter table payments add column if not exists earnings_cents integer;
+
+create table if not exists finance_entries (
+  id         uuid primary key default gen_random_uuid(),
+  day        date not null,
+  kind       text not null check (kind in ('income', 'expense')),
+  category   text not null default '',
+  amount     numeric(12, 2) not null,
+  currency   text not null default 'USD',
+  note       text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists finance_entries_day_idx on finance_entries (day);
+
 create table if not exists crypto_orders (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references users(id) on delete cascade,

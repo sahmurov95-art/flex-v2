@@ -7,6 +7,7 @@ import type { TKey } from "./lib-i18n";
 import { SoundsSection } from "./ui-Sounds";
 import { ErrorsPanel } from "./ui-Errors";
 import { AdminTeams, TeamSection } from "./ui-Teams";
+import { FinancePanel } from "./ui-Finance";
 import { useApp } from "./state";
 import type { Theme } from "./state";
 import { AdminPanel } from "./ui-AdminPanel";
@@ -72,6 +73,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "inbox", label: "adminTabInbox", icon: IconChat, admin: true, hidden: true },
   { id: "errors", label: "adminTabErrors", icon: IconServer, admin: true, hidden: true },
   { id: "teams", label: "adminTabTeams", icon: IconUsers, admin: true, hidden: true },
+  { id: "finance", label: "adminTabFinance", icon: IconWallet, admin: true, hidden: true },
 ];
 
 
@@ -97,7 +99,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
   // Desktop always shows a section; mobile shows the list until one is picked.
   const allowed = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
   const active: SettingsSection | null = section && allowed.some((s) => s.id === section) ? section : mobile ? null : "profile";
-  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors" || active === "teams";
+  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors" || active === "teams" || active === "finance";
   const activeMeta = sections.find((s) => s.id === (adminTab ? "admin" : active));
 
   const nav = (
@@ -168,6 +170,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                     [
                       ["admin", t("adminTabManage")],
                       ["plans", t("adminTabPlans")],
+                      ["finance", t("adminTabFinance")],
                       ["costs", t("adminTabCosts")],
                       ["inbox", t("adminTabInbox")],
                       ["teams", t("adminTabTeams")],
@@ -194,6 +197,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                 {active === "inbox" && <SupportInbox />}
                 {active === "errors" && <ErrorsPanel />}
                 {active === "teams" && <AdminTeams />}
+                {active === "finance" && <FinancePanel />}
               </>
             )}
           </section>

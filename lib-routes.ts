@@ -18,8 +18,9 @@ export type SettingsSection =
   | "inbox"
   | "errors"
   | "team"
-  | "teams";
+  | "teams"
+  | "finance";
 
-const IDS: readonly string[] = ["profile", "appearance", "personalization", "account", "credits", "connectors", "privacy", "legal", "support", "tasks", "notifications", "about", "admin", "system", "costs", "plans", "inbox", "errors", "team", "teams"];
+const IDS: readonly string[] = ["profile", "appearance", "personalization", "account", "credits", "connectors", "privacy", "legal", "support", "tasks", "notifications", "about", "admin", "system", "costs", "plans", "inbox", "errors", "team", "teams", "finance"];
 
 export const isSettingsSection = (s: string): s is SettingsSection => IDS.includes(s);

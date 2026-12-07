@@ -246,11 +246,22 @@ export async function grantPlan(
   );
 }
 
-export async function recordPayment(p: { userId: string | null; provider: string; ref: string; kind: string; item: string; amountCents: number; currency: string }) {
+export async function recordPayment(p: {
+  userId: string | null;
+  provider: string;
+  ref: string;
+  kind: string;
+  item: string;
+  amountCents: number;
+  currency: string;
+  feeCents?: number | null;
+  taxCents?: number | null;
+  earningsCents?: number | null;
+}) {
   const row = await one(
-    `insert into payments (user_id, provider, provider_ref, kind, item, amount_cents, currency)
-     values ($1, $2, $3, $4, $5, $6, $7) on conflict (provider, provider_ref) do nothing returning id`,
-    [p.userId, p.provider, p.ref, p.kind, p.item, p.amountCents, p.currency]
+    `insert into payments (user_id, provider, provider_ref, kind, item, amount_cents, currency, fee_cents, tax_cents, earnings_cents)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (provider, provider_ref) do nothing returning id`,
+    [p.userId, p.provider, p.ref, p.kind, p.item, p.amountCents, p.currency, p.feeCents ?? null, p.taxCents ?? null, p.earningsCents ?? null]
   );
   return Boolean(row); // false = already processed (webhook retry)
 }
@@ -325,6 +336,10 @@ async function paddleWebhook(req: Request, res: Response) {
         item: custom.item ?? "",
         amountCents: Number(totals.grand_total ?? totals.total ?? 0),
         currency: String(d.currency_code ?? "USD"),
+        // What actually reaches us: Paddle keeps its fee and the customer's sales tax.
+        feeCents: totals.fee != null ? Number(totals.fee) : null,
+        taxCents: totals.tax != null ? Number(totals.tax) : null,
+        earningsCents: totals.earnings != null ? Number(totals.earnings) : null,
       });
       const pack = b.packs.find((p) => p.id === custom.item);
       if (isNew && userId && custom.kind === "pack" && pack && !d.subscription_id) {

@@ -354,3 +354,19 @@ export async function costReport() {
     settings,
   };
 }
+
+/** AI spend (USD) between two dates, priced with the current price list. */
+export async function aiCostBetween(from: Date, to: Date): Promise<{ total: number; byKind: { kind: UsageKind; label: string; cost: number }[] }> {
+  const p = (await getCostSettings()).prices;
+  const rows = await q<{ kind: UsageKind; input: string; output: string; units: string }>(
+    `select kind, sum(input_tokens)::text as input, sum(output_tokens)::text as output, sum(units)::text as units
+     from ai_usage where created_at >= $1 and created_at < $2 group by kind`,
+    [from.toISOString(), to.toISOString()]
+  );
+  const byKind = rows
+    .filter((r) => r.kind in LABELS)
+    .map((r) => ({ kind: r.kind, label: LABELS[r.kind], cost: costOf(r.kind, { input: Number(r.input), output: Number(r.output), units: Number(r.units) }, p) }))
+    .filter((r) => r.cost > 0)
+    .sort((a, b) => b.cost - a.cost);
+  return { total: byKind.reduce((n, r) => n + r.cost, 0), byKind };
+}

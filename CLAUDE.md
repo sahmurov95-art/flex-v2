@@ -32,6 +32,7 @@ Language: devices on Asia/Baku time start in Azerbaijani (`detectLang`).
 Errors: `server-errors.ts` + `lib-errors.ts` → table error_reports, Admin → Xətalar, push to admin on new error kinds.
 Teams: `server-teams.ts` / `ui-Teams.tsx`. Admin creates team (invoice-paid), owner invites by link `#/join/<token>`, members get plan with plan_period='team'.
 Crypto: `server-crypto.ts` NOWPayments invoices + signed IPN (NOWPAYMENTS_API_KEY, NOWPAYMENTS_IPN_SECRET); card/crypto switch on plans page.
+Finance: `server-finance.ts` / `ui-Finance.tsx` → Admin → Maliyyə: income (Paddle earnings/fee/tax captured from webhook, crypto), AI costs, paid subscriptions, manual entries (finance_entries), simplified tax estimate (rate/DSMF/USD-AZN editable in settings key 'finance', default 2%, 1.7), profit, CSV export.
 Native apps: `native/` Capacitor shell loading flexmind.app (UA "FlexApp"); `lib-native.ts` hides purchases inside the iOS app (App Store 3.1.1).
 
 ## Pricing
