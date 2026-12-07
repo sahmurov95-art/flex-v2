@@ -150,6 +150,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       theme,
       setTheme: (t) => {
         write("flex.theme", t);
+        // Cross-fade colours for a moment instead of an abrupt flip.
+        document.documentElement.classList.add("theme-anim");
+        setTimeout(() => document.documentElement.classList.remove("theme-anim"), 450);
         setThemeState(t);
       },
       instructions,

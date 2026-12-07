@@ -306,7 +306,7 @@ export function App() {
   const activeId = route.name === "chat" ? route.id : null;
 
   return (
-    <div className={`app ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}>
+    <div className={`app ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`} data-plan={user.plan}>
       <Sidebar
         activeId={activeId}
         onNavigate={navigate}

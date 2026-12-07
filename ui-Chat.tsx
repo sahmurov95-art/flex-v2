@@ -458,8 +458,14 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       >
         <div className="thread-inner">
           {loading && (
-            <div style={{ display: "grid", placeItems: "center", padding: 48 }}>
-              <div className="spinner" />
+            <div className="skeleton-thread" aria-busy="true">
+              <div className="sk sk-user" />
+              <div className="sk sk-line" />
+              <div className="sk sk-line w80" />
+              <div className="sk sk-line w60" />
+              <div className="sk sk-user short" />
+              <div className="sk sk-line" />
+              <div className="sk sk-line w70" />
             </div>
           )}
           {messages.map((m, i) => (

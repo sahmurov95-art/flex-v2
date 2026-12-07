@@ -79,7 +79,9 @@ function onMarkdownClick(e: MouseEvent<HTMLDivElement>) {
     const label = btn.querySelector("span");
     if (label) {
       const prev = label.textContent;
-      label.textContent = "✓";
+      label.textContent = "Kopyalandı ✓";
+      btn.classList.add("copied");
+      setTimeout(() => btn.classList.remove("copied"), 1500);
       setTimeout(() => (label.textContent = prev), 1500);
     }
   });
