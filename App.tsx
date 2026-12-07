@@ -287,6 +287,22 @@ export function App() {
     keepFwd.current = true;
     navigate(next.replace(/^#/, "") || "");
   };
+  // Preload the screens people open next (Settings, Library, Projects, chat tools, voice) once the app is idle,
+  // so the first tap shows the screen instantly instead of a blank frame while its code downloads.
+  useEffect(() => {
+    if (!user) return;
+    const warm = () => {
+      import("./ui-ChatTools");
+      import("./ui-Settings");
+      import("./ui-Library");
+      import("./ui-Projects");
+      import("./ui-VoiceOverlay");
+    };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const id = w.requestIdleCallback ? w.requestIdleCallback(warm, { timeout: 4000 }) : window.setTimeout(warm, 2500);
+    return () => (w.requestIdleCallback ? (window as unknown as { cancelIdleCallback: (n: number) => void }).cancelIdleCallback(id) : clearTimeout(id));
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useSwipeNavigation({
     sidebarOpen: sidebarOpen && isMobile(),
     setSidebarOpen,
@@ -357,7 +373,7 @@ export function App() {
       />
       <div className="backdrop" onClick={() => setSidebarOpen(false)} />
 
-      <main className="main">
+      <main className="main" data-screen={route.name === "settings" ? `s-${route.section ?? ""}` : route.name}>
         <header className="topbar">
           {!sidebarOpen || isMobile() ? (
             <button className="icon-btn" onClick={() => setSidebarOpen(true)} aria-label="Menyu">

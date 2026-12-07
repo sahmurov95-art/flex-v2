@@ -1475,3 +1475,24 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .lp-ws { margin-top: 18px; pointer-events: none; }
 .lp-ws span { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; color: var(--text-2); }
 .lp-ws span.on { background: var(--ice-bg, var(--bg-elev)); color: var(--text); box-shadow: var(--ice-shadow, var(--shadow)); }
+
+/* ---- Smoothness pass ---- */
+/* Screens fade in when opened (opacity only, so it never fights the swipe animation). */
+.main > .settings { animation: screen-in 0.2s ease-out both; }
+@keyframes screen-in { from { opacity: 0; } }
+/* Aurora: rasterise the blur once and only move the layer (no per-frame re-blur on the GPU). */
+.welcome-hero::before { will-change: transform, opacity; }
+/* Glass over scrolling content re-blurs every frame on iPhone: use an opaque frosted fill there instead. */
+.topbar-pill, .round-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--ice-bg), var(--bg-elev) !important; }
+/* Sidebar and sheets slide on their own compositor layer. */
+.sidebar, .sheet, .cm-sheet { will-change: transform; }
+/* No grey flash on tap, no double-tap zoom delay. */
+button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+/* Hover effects only where there is a real mouse (no "stuck" hover after a tap on iPhone). */
+@media (hover: none) { .nav-item:hover:not(.active) { background: transparent; } }
+/* Long lists: skip layout/paint for off-screen rows. */
+.history-group { content-visibility: auto; contain-intrinsic-size: auto 220px; }
+.lib-cell { contain-intrinsic-size: auto 130px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
