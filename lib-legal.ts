@@ -16,7 +16,7 @@ export const LEGAL = {
   email: "sahmurov95@gmail.com", // ← dəstək / məxfilik üçün e-poçt
   whatsapp: "+994 55 222 16 86", // ← Flex-in WhatsApp nömrəsi. Boş qoysanız, heç yerdə göstərilmir.
   site: "https://flexmind.app",
-  updated: { az: "1 dekabr 2026", en: "1 December 2026" },
+  updated: { az: "8 dekabr 2026", en: "8 December 2026" },
 };
 
 export type LegalLang = "az" | "en";
@@ -276,6 +276,10 @@ Məlumatlarınızı **satmırıq**. Yalnız xidmətin işləməsi üçün aşağ
 - **NOWPayments** (yalnız kripto ilə ödəyəndə): sifariş nömrəsi, məbləğ və ödəniş statusu. Pul kisəsi ünvanınız NOWPayments-də emal olunur.
 - **Resend**: hesab məktubları (şifrə yeniləmə, e-poçt təsdiqi) üçün e-poçt ünvanınız.
 - **fal.ai** və **Runway AI, Inc.** Bu video mühərriklərindən birini seçəndə sorğunuz onlara göndərilir.
+- **Anthropic PBC** (Claude) və **OpenAI** (GPT): yalnız bu tərəfdaş modellərdən birini özünüz seçəndə həmin söhbətin mesajları onlara göndərilir.
+- **Epoint** və **Payriff** (yalnız manatla kartla ödəyəndə): sifariş nömrəsi və məbləğ. Kart məlumatları birbaşa onların səhifəsində daxil edilir və bizdə saxlanmır.
+- **Cloudflare, Inc.**: domen (DNS), sayt trafikinin qorunması və support@ / info@ poçtunun yönləndirilməsi.
+- **Apple** və **GitHub**: yalnız onlarla daxil olanda (ad, e-poçt). **GitHub** və **Notion**: yalnız onları özünüz qoşanda, icazə verdiyiniz məlumatlar oxunur.
 - **Dövlət orqanları.** Yalnız qanunla nəzərdə tutulmuş hallarda və qaydada.
 
 Provayderlər məlumatları öz şərtləri və məxfilik siyasətləri çərçivəsində, xidməti göstərmək üçün emal edir.
@@ -369,6 +373,10 @@ We **do not sell** your data. We pass it only to providers that run the service:
 - **NOWPayments** (only when paying with crypto): order number, amount and payment status. Your wallet address is processed by NOWPayments.
 - **Resend**: your email address, for account emails (password reset, email confirmation).
 - **fal.ai** and **Runway AI, Inc.** They receive your request when you choose one of their video engines.
+- **Anthropic PBC** (Claude) and **OpenAI** (GPT): only when you pick one of these partner models yourself, the messages of that chat are sent to them.
+- **Epoint** and **Payriff** (only when paying by card in AZN): order number and amount. Card details are entered on their page and never stored by us.
+- **Cloudflare, Inc.**: domain (DNS), protection of site traffic and forwarding of support@ / info@ mail.
+- **Apple** and **GitHub**: only when you sign in with them (name, email). **GitHub** and **Notion**: only when you connect them yourself; only the data you authorise is read.
 - **Authorities.** Only where and as the law requires.
 
 Providers process data under their own terms and privacy policies, only to provide the service.
