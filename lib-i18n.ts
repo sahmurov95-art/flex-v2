@@ -49,6 +49,14 @@ export const isRtl = (l: string) => Boolean(LANGUAGES.find((x) => x.code === l)?
 
 /** Best UI language for this browser on first visit (falls back to English). */
 export function detectLang(): string {
+  // Phones in Azerbaijan are often set to Turkish or Russian: if the device clock is on Baku time
+  // (or any listed language is Azerbaijani), start in Azerbaijani. Users can still switch in Settings.
+  try {
+    if (Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Baku") return "az";
+  } catch {
+    /* old browser */
+  }
+  if ((navigator.languages ?? [navigator.language]).some((l) => String(l).toLowerCase().startsWith("az"))) return "az";
   for (const raw of navigator.languages ?? [navigator.language]) {
     const l = String(raw);
     if (/^zh-(TW|HK|MO|Hant)/i.test(l)) return "zh-TW";
