@@ -19,7 +19,7 @@ Flex is a global AI assistant (like Claude/ChatGPT). It also powers "Vi" on vivi
 - Chat: Google Gemini via `@google/genai` (`server-ai.ts`). Flex Flash = `gemini-4-hydrogen`, Flex Pro = `gemini-4-neon` (env FLEX_MODEL_FLASH / FLEX_MODEL_PRO override), fallbacks gemini-3.8-flash → gemini-3.5-flash.
 - Partner chat (`server-providers.ts`): Claude Sonnet / Claude Opus (ANTHROPIC_API_KEY) and GPT (OPENAI_API_KEY). OFF until key is set AND Admin → Engines switch is on. Paid plans only, no tools, falls back to Gemini.
 - Images: Gemini + fal.ai (Flux). Video: Gemini Veo, Runway gen4.5 (RUNWAY_API_KEY, default engine when set), fal.ai Seedance.
-- Voice (Gemini Live, camera/screen share with `point_at` markers), TTS (`/v1/tts` for viviinn).
+- Voice (Gemini Live, camera/screen share with `point_at` markers; 8 selectable voices `LIVE_VOICES`/`VOICES`, plasma-ball orb `ui-ElectricOrb.tsx` reacting to loudness), TTS (`/v1/tts` for viviinn).
 - Flex does not train models. "Memory" = up to 40 facts per user in DB, injected into the prompt.
 
 ## Product features (done)
@@ -27,7 +27,7 @@ Chat with effort levels, model sheet, answer versions, KaTeX/Mermaid, Python ana
 Chat header: usage ring + usage sheet (`/api/billing/usage`), "Files in this chat" sheet with zip download, ⋯ menu (new, pin, find, outline, share, rename, project, archive, delete) — `ui-ChatTools.tsx`.
 Performance: streamed tokens batched per frame, memoised messages, lazy-loaded screens, cached profile for instant launch.
 Accounts: sign in with Google, Apple (APPLE_* env), GitHub (GITHUB_CLIENT_*), magic e-mail link, or password; forgot password + e-mail confirmation (`server-email.ts`, Resend; RESEND_API_KEY). Reset bumps `users.session_version` (signs out other devices).
-Sidebar: Create image / Create video shortcuts (`#/?mode=image|video`), Upgrade button. Sounds: `lib-sound.ts` (Web Audio packs) + Settings → Görünüş.
+Sidebar: Create image / Create video shortcuts (`#/?mode=image|video`), Upgrade button. UI: ice-glass buttons (CSS vars --ice-*). Sounds: `lib-sound.ts` (Web Audio packs) + Settings → Görünüş.
 Language: devices on Asia/Baku time start in Azerbaijani (`detectLang`).
 Errors: `server-errors.ts` + `lib-errors.ts` → table error_reports, Admin → Xətalar, push to admin on new error kinds.
 Teams: `server-teams.ts` / `ui-Teams.tsx`. Admin creates team (invoice-paid), owner invites by link `#/join/<token>`, members get plan with plan_period='team'.

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import { session } from "./lib-api";
-import { canShareScreen, VoiceSession } from "./lib-voice";
+import { canShareScreen, getVoiceName, setVoiceName, VoiceSession, VOICES } from "./lib-voice";
+import { ElectricOrb } from "./ui-ElectricOrb";
+import type { OrbHandle } from "./ui-ElectricOrb";
 import type { VideoSource, VoiceState } from "./lib-voice";
 import { useApp } from "./state";
 import { playSound } from "./lib-sound";
@@ -13,7 +15,9 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   const [line, setLine] = useState("");
   const [muted, setMuted] = useState(false);
-  const orbRef = useRef<HTMLDivElement>(null);
+  const orbRef = useRef<OrbHandle>(null);
+  const [voice, setVoice] = useState(getVoiceName);
+  const [voiceMenu, setVoiceMenu] = useState(false);
   const sessionRef = useRef<VoiceSession | null>(null);
   const lastWho = useRef<"user" | "flex" | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
@@ -66,14 +70,14 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
       },
       onPoint: (x, y, label) => setMarker({ x, y, label, id: Date.now() }),
       onLevel: (level) => {
-        if (orbRef.current) orbRef.current.style.transform = `scale(${1 + Math.min(level, 0.6) * 0.35})`;
+        orbRef.current?.setLevel(level);
       },
     });
     sessionRef.current = s;
     s.onVideoEnded = () => setVideo(null);
     s.start(session.token || "", lang);
     return () => s.stop();
-  }, [lang]);
+  }, [lang, voice]); // a new voice needs a new session
 
   const status = error
     ? error
@@ -87,7 +91,34 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
 
   return (
     <div className={`voice${video ? " with-video" : ""}`} role="dialog" aria-modal="true" aria-label={t("voice")}>
-      <div />
+      <div className="voice-top">
+        <button className="voice-pick" onClick={() => setVoiceMenu((v) => !v)}>
+          <span className="vp-dot" /> {voice} · {VOICES.find((v) => v.id === voice)?.[lang === "az" ? "az" : "en"]} ▾
+        </button>
+        {voiceMenu && (
+          <div className="voice-menu">
+            {VOICES.map((v) => (
+              <button
+                key={v.id}
+                className={v.id === voice ? "on" : ""}
+                onClick={() => {
+                  setVoiceMenu(false);
+                  if (v.id === voice) return;
+                  setVoiceName(v.id);
+                  setState("connecting");
+                  setLine("");
+                  setVoice(v.id);
+                }}
+              >
+                <b>{v.id}</b>
+                <span>
+                  {v.gender === "f" ? "♀" : "♂"} {lang === "az" ? v.az : v.en}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="voice-stage">
         <div className={`voice-frame${video ? " on" : ""}`} style={{ aspectRatio: String(aspect), ["--ar" as string]: aspect } as React.CSSProperties}>
           <video
@@ -109,7 +140,9 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
             </div>
           )}
         </div>
-        <div ref={orbRef} className={`orb${state === "connecting" ? " idle" : ""}${video ? " small" : ""}`} />
+        <div className={`orb-wrap${video ? " small" : ""}`}>
+          <ElectricOrb ref={orbRef} size={video ? 56 : 190} speaking={state === "speaking"} idle={state === "connecting"} />
+        </div>
         <div className="voice-status">{status}</div>
       </div>
       <div className="voice-transcript">{line}</div>

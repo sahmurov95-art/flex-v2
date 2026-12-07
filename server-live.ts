@@ -11,6 +11,9 @@ import { readVoiceToken, voicePrompt } from "./server-v1.ts";
 import { voiceMinutesLeft } from "./server-billing.ts";
 import { liveStatus, recordError } from "./server-system.ts";
 
+/** Gemini's prebuilt voices offered in the app (Settings / voice screen). */
+export const LIVE_VOICES = ["Zephyr", "Kore", "Aoede", "Leda", "Puck", "Charon", "Fenrir", "Orus"];
+
 const MAX_SESSION_MS = 15 * 60_000;
 
 /** Lets Flex point at something on the camera/screen frame; the app draws a marker on its preview. */
@@ -88,7 +91,7 @@ export function attachLive(server: http.Server): void {
     }, MAX_SESSION_MS);
 
     /** Opens a Gemini Live session (tries every model × API version). Null = failed (client already told). */
-    const connectLive = async (systemInstruction: string, withVision = false): Promise<typeof session> => {
+    const connectLive = async (systemInstruction: string, withVision = false, voiceName = "Zephyr"): Promise<typeof session> => {
         // Try each model on the default API version, then v1alpha, until one connects.
         const attempts = LIVE_MODELS.flatMap((model) => [
           { model, apiVersion: undefined as string | undefined },
@@ -103,7 +106,7 @@ export function attachLive(server: http.Server): void {
               model: attempt.model,
               config: {
                 responseModalities: [Modality.AUDIO],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Zephyr" } } },
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
                 inputAudioTranscription: {},
                 outputAudioTranscription: {},
                 // Camera/screen frames fill the context fast (audio+video sessions are otherwise cut at ~2 min).
@@ -240,7 +243,8 @@ export function attachLive(server: http.Server): void {
           `When the user asks where to tap/click, which thing you mean, or to mark/show something, call point_at with its ` +
           `position on the latest frame and explain it in words too (e.g. "the blue button at the top right"). ` +
           `Guide step by step: one action at a time, then wait for the next frame to confirm.\n${IDENTITY_RULES}`;
-        session = await connectLive(systemInstruction, true);
+        const voice = LIVE_VOICES.includes(msg.voice) ? msg.voice : "Zephyr";
+        session = await connectLive(systemInstruction, true, voice);
         if (!session) return;
         clearTimeout(setupTimer);
         await logUsage(user.id, "voice");

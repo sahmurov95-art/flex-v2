@@ -100,7 +100,7 @@ export class VoiceSession {
 
     const proto = location.protocol === "https:" ? "wss" : "ws";
     this.ws = new WebSocket(`${proto}://${location.host}/api/live`);
-    this.ws.onopen = () => this.ws?.send(JSON.stringify({ type: "setup", token, language }));
+    this.ws.onopen = () => this.ws?.send(JSON.stringify({ type: "setup", token, language, voice: getVoiceName() }));
     this.ws.onmessage = (e) => this.onMessage(JSON.parse(e.data));
     this.ws.onclose = () => {
       if (this.ws) this.h.onState("closed");
@@ -268,5 +268,32 @@ export class VoiceSession {
     this.stream?.getTracks().forEach((t) => t.stop());
     this.ctx?.close().catch(() => {});
     this.h.onState("closed");
+  }
+}
+
+/** Flex's voice in voice mode (Gemini prebuilt voices). */
+export const VOICES = [
+  { id: "Zephyr", gender: "f", az: "Parlaq, şən", en: "Bright" },
+  { id: "Kore", gender: "f", az: "Sakit, inamlı", en: "Calm, firm" },
+  { id: "Aoede", gender: "f", az: "Yüngül, axıcı", en: "Breezy" },
+  { id: "Leda", gender: "f", az: "Gənc, canlı", en: "Youthful" },
+  { id: "Puck", gender: "m", az: "Enerjili", en: "Upbeat" },
+  { id: "Charon", gender: "m", az: "Dərin, ciddi", en: "Deep, informative" },
+  { id: "Fenrir", gender: "m", az: "Həyəcanlı", en: "Excitable" },
+  { id: "Orus", gender: "m", az: "Möhkəm, sakit", en: "Firm" },
+] as const;
+export function getVoiceName(): string {
+  try {
+    const v = localStorage.getItem("flex.voice");
+    return VOICES.some((x) => x.id === v) ? (v as string) : "Zephyr";
+  } catch {
+    return "Zephyr";
+  }
+}
+export function setVoiceName(v: string) {
+  try {
+    localStorage.setItem("flex.voice", v);
+  } catch {
+    /* ignore */
   }
 }
