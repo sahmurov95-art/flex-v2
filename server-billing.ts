@@ -154,8 +154,8 @@ export async function saveBilling(input: Partial<BillingSettings>): Promise<Bill
       proModel: Boolean(i.proModel),
       voiceMinutes: Math.round(n(i.voiceMinutes, 1_000_000)),
       features: Array.isArray(i.features) ? i.features.map((f) => s(f, 80)).filter(Boolean).slice(0, 10) : p.features,
-      priceIdMonth: s(i.priceIdMonth, 20).replace(/[^a-z0-9_]/gi, ""),
-      priceIdYear: s(i.priceIdYear, 20).replace(/[^a-z0-9_]/gi, ""),
+      priceIdMonth: productRef(i.priceIdMonth),
+      priceIdYear: productRef(i.priceIdYear),
       enabled: p.id === "free" ? true : Boolean(i.enabled),
     };
   });
@@ -165,7 +165,7 @@ export async function saveBilling(input: Partial<BillingSettings>): Promise<Bill
         credits: Math.round(n(p.credits, 1_000_000)),
         priceUsd: n(p.priceUsd, 10_000),
         priceAzn: n(p.priceAzn, 20_000),
-        priceId: s(p.priceId, 20).replace(/[^a-z0-9_]/gi, ""),
+        priceId: productRef(p.priceId),
         enabled: Boolean(p.enabled),
       }))
     : cur.packs;
@@ -293,6 +293,13 @@ function origin(req: Request) {
 }
 
 /** Creates a Paddle transaction; its checkout URL opens our /pay page with Paddle.js. */
+/** Accepts a Creem product id, a Creem payment link (…/payment/prod_…) or a Paddle price id. */
+export function productRef(v: unknown): string {
+  const t = typeof v === "string" ? v.trim() : "";
+  const m = t.match(/(?:prod|pri)_[A-Za-z0-9]+/);
+  return (m ? m[0] : t.replace(/[^a-z0-9_]/gi, "")).slice(0, 64);
+}
+
 async function paddleCheckout(priceId: string, custom: Record<string, string>): Promise<string> {
   const res = await fetch(`${paddleApi()}/transactions`, {
     method: "POST",
