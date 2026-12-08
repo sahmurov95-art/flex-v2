@@ -57,7 +57,6 @@ const SERVICES: ServiceDef[] = [
   // ---- Money in ----
   { id: "paddle", name: "Paddle", group: "money", purpose: "Kartla ödəniş (bütün dünya), vergini də onlar ödəyir. Hər satışdan komissiya tutulur.", configured: () => paddleConfigured(), autopay: "none", costHint: "Hər satışdan 5% + $0.50", costId: "paddle", url: "https://vendors.paddle.com/" },
   { id: "epoint", name: "Epoint / Payriff", group: "money", purpose: "Azərbaycan kartları ilə manatla ödəniş (Visa, Mastercard, Apple/Google Pay).", configured: () => localGateways().length > 0, optional: true, autopay: "none", costHint: "Hər ödənişdən müqavilədəki %", url: "https://epoint.az/" },
-  { id: "nowpayments", name: "NOWPayments", group: "money", purpose: "Kripto ilə ödəniş (USDT və s.).", configured: () => cryptoConfigured(), optional: true, autopay: "none", costHint: "Hər ödənişdən ~0.5–1%", costId: "nowpayments", url: "https://account.nowpayments.io" },
 
   // ---- Sign-in & connectors ----
   { id: "google-oauth", name: "Google ilə giriş", group: "login", purpose: "\"Google ilə daxil ol\" düyməsi (Google Cloud → OAuth).", configured: () => Boolean(config.googleClientId && config.googleClientSecret), autopay: "none", costHint: "Pulsuz", url: "https://console.cloud.google.com/auth/overview" },

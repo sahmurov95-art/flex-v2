@@ -79,7 +79,6 @@ ${P} səhv, natamam və ya köhnəlmiş məlumat verə bilər. Nəticələr tibb
 - **Ləğv etmə.** Abunəliyi istənilən vaxt **Ayarlar → Kreditlər və planlar → Abunəliyi idarə et** bölməsindən ləğv edə bilərsiniz. Ləğvdən sonra plan ödənilmiş dövrün sonunadək işləyir, sonra pulsuz plana keçir.
 - **Kredit paketləri** birdəfəlik alışdır və müddəti bitmir (hesab silinməyənə qədər).
 - **Ödəniş tərəfdaşı.** Onlayn sifarişlər **Paddle.com** tərəfindən emal olunur. Paddle sifarişlərimiz üzrə satıcı (Merchant of Record) kimi çıxış edir, ödənişi qəbul edir, vergini (ƏDV/satış vergisi) hesablayır və qəbz göndərir. Kart məlumatlarınız bizə gəlmir.
-- **Kriptovalyuta ilə ödəniş** (əgər aktivdirsə) **NOWPayments** vasitəsilə qəbul edilir. Belə ödənişdə satıcı bilavasitə Flex-dir, avtomatik yenilənmə yoxdur: plan seçilmiş müddət (1 ay və ya 1 il) üçün aktiv olur. Blokçeyn ödənişləri geri çağırıla bilmədiyi üçün geri qaytarma yalnız qanunla tələb olunan hallarda və dəstək xidmətinə müraciət əsasında, USDT ilə edilir.
 - Qiymətlər yerli valyutada təxmini göstərilə bilər; yekun məbləğ və vergi ödəniş səhifəsində göstərilir.
 - Qiymət dəyişikliyi barədə ən azı 14 gün əvvəl xəbər veririk. Yeni qiymət növbəti yenilənmədən qüvvəyə minir.
 - Geri qaytarma qaydaları [Geri qaytarma siyasətində](/refund-policy) göstərilib.
@@ -164,7 +163,6 @@ ${P} can be wrong, incomplete or out of date. Output is not medical, legal, fina
 - **Cancellation.** You can cancel at any time in **Settings → Credits & plans → Manage subscription**. After cancelling, the plan stays active until the end of the paid period and then moves to the free plan.
 - **Credit packs** are one-time purchases and do not expire while your account exists.
 - **Payment partner.** Our order process is conducted by our online reseller **Paddle.com**. Paddle.com is the Merchant of Record for all our orders. Paddle provides all customer service inquiries and handles returns. Your card details never reach us.
-- **Crypto payments** (when enabled) are accepted via **NOWPayments**. For these, Flex is the seller directly and there is no auto-renewal: the plan is active for the chosen period (1 month or 1 year). Because blockchain payments cannot be reversed, refunds are made only where required by law, on request to support, in USDT.
 - Prices may be shown as an estimate in your local currency; the final amount and tax are shown at checkout.
 - We give at least 14 days' notice of price changes. A new price applies from your next renewal.
 - Refunds are covered by our [Refund Policy](/refund-policy).
@@ -276,7 +274,6 @@ Məlumatlarınızı **satmırıq**. Yalnız xidmətin işləməsi üçün aşağ
 - **Google LLC.** Gemini API (mətn, şəkil, video, səs cavabları), Google ilə giriş və şriftlər (Google Fonts).
 - **Railway Corp.** Server və verilənlər bazası (hosting).
 - **Paddle.com Market Ltd.** Ödənişlər (satıcı/Merchant of Record): ad, e-poçt, ölkə, ödəniş məlumatları. Kart məlumatları birbaşa Paddle-a daxil edilir və bizdə saxlanmır.
-- **NOWPayments** (yalnız kripto ilə ödəyəndə): sifariş nömrəsi, məbləğ və ödəniş statusu. Pul kisəsi ünvanınız NOWPayments-də emal olunur.
 - **Resend**: hesab məktubları (şifrə yeniləmə, e-poçt təsdiqi) üçün e-poçt ünvanınız.
 - **fal.ai** və **Runway AI, Inc.** Bu video mühərriklərindən birini seçəndə sorğunuz onlara göndərilir.
 - **Anthropic PBC** (Claude) və **OpenAI** (GPT): yalnız bu tərəfdaş modellərdən birini özünüz seçəndə həmin söhbətin mesajları onlara göndərilir.
@@ -387,7 +384,6 @@ We **do not sell** your data. We pass it only to providers that run the service:
 - **Google LLC.** The Gemini API (text, image, video and voice), Google sign-in, and fonts (Google Fonts).
 - **Railway Corp.** Servers and database (hosting).
 - **Paddle.com Market Ltd.** Payments (Merchant of Record): name, email, country and payment details. Card details are entered directly with Paddle and are never stored by us.
-- **NOWPayments** (only when paying with crypto): order number, amount and payment status. Your wallet address is processed by NOWPayments.
 - **Resend**: your email address, for account emails (password reset, email confirmation).
 - **fal.ai** and **Runway AI, Inc.** They receive your request when you choose one of their video engines.
 - **Anthropic PBC** (Claude) and **OpenAI** (GPT): only when you pick one of these partner models yourself, the messages of that chat are sent to them.

@@ -39,7 +39,7 @@ Admin → Xidmətlər (`server-services.ts` SERVICES registry + `ui-Services.tsx
 Errors: `server-errors.ts` + `lib-errors.ts` → table error_reports, Admin → Xətalar, push to admin on new error kinds.
 Teams: `server-teams.ts` / `ui-Teams.tsx`. Admin creates team (invoice-paid), owner invites by link `#/join/<token>`, members get plan with plan_period='team'.
 Local cards (AZN): `server-gateways.ts` — Epoint (EPOINT_PUBLIC_KEY/PRIVATE_KEY, signed sha1 callbacks) and Payriff (PAYRIFF_SECRET_KEY, callback re-checked via GET order). One flow: POST /api/billing/pay → hosted page (Visa/Mastercard, Apple/Google Pay if enabled on the merchant) → callback → `fulfilPurchase` (shared with crypto). Table gateway_orders. Plans page shows "🇦🇿 Kart (₼)" when a key is set.
-Crypto: `server-crypto.ts` NOWPayments invoices + signed IPN (NOWPAYMENTS_API_KEY, NOWPAYMENTS_IPN_SECRET); card/crypto switch on plans page.
+Crypto (DORMANT — owner decided 2026-12-08: no crypto; NOWPayments doesn't onboard Azerbaijan; removed from legal docs and Xidmətlər; don't re-enable without updating them): `server-crypto.ts` NOWPayments invoices + signed IPN (NOWPAYMENTS_API_KEY, NOWPAYMENTS_IPN_SECRET); card/crypto switch on plans page.
 Finance: `server-finance.ts` / `ui-Finance.tsx` → Admin → Maliyyə: income (Paddle earnings/fee/tax captured from webhook, crypto), AI costs, paid subscriptions, manual entries (finance_entries), simplified tax estimate (rate/DSMF/USD-AZN editable in settings key 'finance', default 2%, 1.7), profit, CSV export.
 Native apps: `native/` Capacitor shell loading flexmind.app (UA "FlexApp"); `lib-native.ts` hides purchases inside the iOS app (App Store 3.1.1).
 
@@ -64,7 +64,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 6. Railway APP_URL=https://flexmind.app, GOOGLE_CLIENT_ID/SECRET: set 2026-12-07.
 7. Resend: flexmind.app added 2026-12-07 via Cloudflare auto-configure (send/rsend CNAME DNS-only, DKIM, DMARC; receiving OFF so Cloudflare Email Routing MX stays). RESEND_API_KEY added to Railway 2026-12-07 (key name "Flex", sending only). Test magic link once domain shows Verified. Same Resend account as viviinn, separate key.
 8. Epoint or Payriff merchant contract → put keys in Railway (see env-example) and set the result URL in the Epoint cabinet; enter the contract fee % in Maliyyə settings.
-9. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, NOWPAYMENTS_API_KEY + NOWPAYMENTS_IPN_SECRET, Apple ($99) / Google Play ($25) then build `native/`.
+9. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, Apple ($99) / Google Play ($25) then build `native/`.
 
 ## Ideas queued (code)
 Native push (APNs/FCM); Paddle self-serve team checkout.
