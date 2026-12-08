@@ -24,6 +24,7 @@ import { cryptoRouter } from "./server-crypto.ts";
 import { gatewaysRouter } from "./server-gateways.ts";
 import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
 import { growthRouter, recordVisit, startGrowthJobs } from "./server-growth.ts";
+import { servicesRouter } from "./server-services.ts";
 import { financeRouter } from "./server-finance.ts";
 import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter, getBilling } from "./server-billing.ts";
@@ -130,6 +131,7 @@ async function main() {
   app.use("/api/billing/crypto", cryptoRouter());
   app.use("/api/billing", gatewaysRouter());
   app.use("/api", growthRouter());
+  app.use("/api", servicesRouter());
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());
   app.use("/api/support", supportRouter());
