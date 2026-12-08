@@ -222,6 +222,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
         )}
         {waiting && !(Array.isArray(m.meta?.tools) && m.meta.tools.length) && (
           <div className="thinking">
+            <FlexMark size={18} className="think-mark" />
             <span className="shimmer">{t("thinking")}…</span>
           </div>
         )}

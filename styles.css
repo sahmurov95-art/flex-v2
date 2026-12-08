@@ -1584,3 +1584,12 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
 /* Core cards: never leave one card alone on a row (2×2 on tablets, 4 in a row on wide screens). */
 @media (min-width: 640px) { .lp-core { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1180px) { .lp-core { grid-template-columns: repeat(4, 1fr); max-width: 1240px; margin-left: auto; margin-right: auto; } }
+
+/* ---- Calm answer reveal: thinking mark spins, then the answer fades in (no sudden boxes) ---- */
+.thinking { animation: soft-in 0.3s var(--ease) both; }
+.think-mark { flex: none; display: none; animation: think-spin 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+@media (max-width: 820px) { .think-mark { display: block; } }
+@keyframes think-spin { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(0.86); opacity: 0.7; } 100% { transform: rotate(360deg) scale(1); } }
+.msg-body > .md:first-of-type, .msg-body > .error-card, .msg-body > .media-pending, .msg-body > .media-card, .msg-body > .tool-trail { animation: soft-in 0.32s var(--ease) both; }
+@keyframes soft-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .think-mark, .thinking, .msg-body > * { animation: none !important; } }
