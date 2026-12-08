@@ -19,7 +19,7 @@ export const SEO = {
   description:
     "Flex is an all-in-one AI workspace for everyone: cinematic AI video (up to 1080p), text-to-image and photo editing, code with live preview, deep research, documents, translation and live voice — in 42 languages.",
   mission:
-    "Founded in 2026 in Baku by Sharif Shahmurov so that anyone can create video and images, write code and get clear answers in one fast, simple app.",
+    "Created in 2026 in Baku by Sharif Shahmurov to bring technology closer to people: you describe your idea in your own words, and Flex turns it into text, images, video and code — fast, simple and for everyone.",
 };
 
 export function structuredData(prices: SeoPrices) {
