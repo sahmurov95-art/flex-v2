@@ -36,7 +36,7 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
   ];
   const faq = [
     [t("lpQ1"), t("lpA1")],
-    [t("lpQ2"), t("lpA2")],
+    [t("lpQ2"), t("lpA2c")],
     [t("lpQ3"), t("lpA3")],
     [t("lpQ4"), t("lpA4")],
   ];

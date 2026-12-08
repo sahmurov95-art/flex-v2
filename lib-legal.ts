@@ -62,7 +62,7 @@ ${P} mətn yazışması, kod yazma, şəkil və video yaratma, səsli söhbət k
 - Göndərdiyiniz mətn, fayl və şəkillər ("giriş") və ${P}-in sizə qaytardığı cavab, şəkil və videolar ("nəticə") birlikdə "məzmun" adlanır.
 - Qanunun icazə verdiyi həddə **məzmun sizə məxsusdur**. Biz nəticələr üzərində heç bir hüquq iddia etmirik.
 - Xidməti göstərmək üçün (cavab yaratmaq, söhbətlərinizi saxlamaq və sizə göstərmək, təhlükəsizliyi təmin etmək) məzmununuzu emal etməyimizə icazə verirsiniz.
-- **Söhbətlərinizi model öyrətmək üçün istifadə etmirik.**
+- **Söhbətlərinizi model öyrətmək üçün istifadə etmirik**, siz özünüz "Flex-i yaxşılaşdırmağa kömək et" seçimini açmasanız. Açsanız belə, yalnız 👍 bəyəndiyiniz cavablar adsız saxlanılır.
 - Girişin qanuni olmasına və başqalarının hüquqlarını (müəllif hüququ, şəxsi həyat, ticarət nişanı) pozmamasına siz cavabdehsiniz.
 - Süni intellekt oxşar sorğulara oxşar nəticələr verə bilər. Başqa istifadəçilərin aldığı oxşar nəticələr sizin məzmununuz sayılmır.
 
@@ -146,7 +146,7 @@ ${P} offers chat, coding help, image and video generation and voice conversation
 - "Content" means what you send (text, files and images, the "input") and what ${P} returns (answers, images and videos, the "output").
 - **As between you and us, you own your content** to the extent the law allows. We claim no rights in outputs.
 - You allow us to process your content to provide the service: generating answers, storing and showing your chats, and keeping the service secure.
-- **We do not use your chats to train models.**
+- **We do not use your chats to train models** unless you turn on "Help improve Flex" yourself. Even then, only answers you rate 👍 are kept, anonymously.
 - You are responsible for making sure your input is lawful and doesn't infringe anyone's rights, such as copyright, privacy or trademarks.
 - AI may produce similar outputs for similar requests. Similar outputs that other users receive are not your content.
 
@@ -223,7 +223,7 @@ const privacy: LegalDoc = {
     az: `Bu siyasət ${P}-in fərdi məlumatlarınızı necə topladığını, istifadə etdiyini və qoruduğunu izah edir. Məlumatlar **"Fərdi məlumatlar haqqında" Azərbaycan Respublikasının Qanununa** (11 may 2010, №998-IIIQ) uyğun emal olunur. Məlumatların sahibi və operatoru: **${O}**.
 
 ## Qısaca
-- Söhbətlərinizi **satmırıq** və **model öyrətmək üçün istifadə etmirik**.
+- Söhbətlərinizi **satmırıq** və razılığınız olmadan **model öyrətmək üçün istifadə etmirik** ("Flex-i yaxşılaşdırmağa kömək et" standart olaraq söndürülüb).
 - Reklam və izləmə kukiləri istifadə etmirik.
 - Söhbətlərinizi və hesabınızı istənilən vaxt özünüz silə bilərsiniz.
 
@@ -251,9 +251,11 @@ const privacy: LegalDoc = {
 - Ziyarətçi sayı kukisiz sayılır: IP və brauzer məlumatından hər gün dəyişən açarla anonim heş yaradılır (IP özü saxlanılmır), 60 gündən sonra silinir.
 - Hesabların, planların və ödənişlərin gündəlik ehtiyat nüsxəsi (söhbətlər və parollar olmadan) operatorun e-poçtuna göndərilir.
 - Xəta qeydlərində e-poçt, telefon və açarlar gizlədilir.
+- **Flex-i yaxşılaşdırmaq (yalnız razılıqla, standart olaraq söndürülüb).** Ayarlar → Məxfilik bölməsində bunu açsanız, 👍 bəyəndiyiniz sual və cavablar hesabınızla əlaqəsi olmadan, e-poçt, telefon, kart və açarlar silinərək saxlanılır. Onlardan Flex-in keyfiyyətini artırmaq və gələcəkdə Flex-in öz modelini öyrətmək üçün istifadə oluna bilər. Belə cavablardan ümumi, şəxsi olmayan faktlar çıxarıla bilər; onlar yalnız Flex komandası yoxlayıb təsdiqləyəndən sonra istifadə olunur.
 
 **Cihazınızda saxlananlar**
 - Giriş tokeni, dil və mövzu seçimi brauzerin yerli yaddaşında (localStorage) saxlanılır.
+- Son açdığınız bir neçə söhbət və kitabxana siyahısı da cihazınızda saxlanılır ki, dərhal açılsın. Hesabdan çıxanda silinir.
 - Bir texniki kuki var: **flex_theme** (açıq/qaranlıq mövzu), yalnız telefonda açılış ekranının rəngi düz olsun deyə.
 - Reklam və analitika kukiləri yoxdur.
 
@@ -314,7 +316,7 @@ Sorğu üçün **${E}** ünvanına yazın. 30 gün ərzində cavab veririk.
 Məlumatlarınızı bu hüquqi əsaslarla emal edirik:
 - **Müqavilənin icrası:** hesab, söhbətlər, fayllar, yaradılan media və plan — xidməti göstərmək üçün.
 - **Qanuni maraq:** təhlükəsizlik, sui-istifadənin qarşısının alınması, limitlər və xəta qeydləri.
-- **Razılıq:** yaddaş (Flex-in sizin haqqınızda yadda saxladığı faktlar), bildirişlər və qoşduğunuz xidmətlər (Google, GitHub, Notion). Razılığı istənilən vaxt Ayarlarda geri götürə bilərsiniz.
+- **Razılıq:** yaddaş (Flex-in sizin haqqınızda yadda saxladığı faktlar), Flex-i yaxşılaşdırmaq üçün adsız nümunələr, bildirişlər və qoşduğunuz xidmətlər (Google, GitHub, Notion). Razılığı istənilən vaxt Ayarlarda geri götürə bilərsiniz.
 - **Qanuni öhdəlik:** ödəniş və vergi qeydləri qanunun tələb etdiyi müddətdə saxlanılır.
 
 Yuxarıdakı hüquqlardan əlavə, məlumatlarınızı maşın oxuya bilən formatda almaq (**Ayarlar → Məxfilik → Məlumatlarımı yüklə**) və emalın məhdudlaşdırılmasını tələb etmək hüququnuz var. Yaşadığınız ölkənin məlumatların qorunması üzrə nəzarət orqanına şikayət edə bilərsiniz.
@@ -333,7 +335,7 @@ Məxfilik sualları üçün: **${E}**`,
     en: `This policy explains how ${P} collects, uses and protects your personal data. We process data in line with the **Law of the Republic of Azerbaijan "On Personal Data"** (11 May 2010, No. 998-IIIQ). The owner and operator of the data is **${OEN}**.
 
 ## In short
-- We **don't sell** your chats and **don't use them to train models**.
+- We **don't sell** your chats and **don't use them to train models** without your consent ("Help improve Flex" is off by default).
 - We use no advertising or tracking cookies.
 - You can delete your chats and your account yourself at any time.
 
@@ -361,9 +363,11 @@ Məxfilik sualları üçün: **${E}**`,
 - Visitors are counted without cookies: an anonymous hash of IP and browser with a key that changes daily (the IP itself is not stored), deleted after 60 days.
 - A daily backup of accounts, plans and payments (without chats or passwords) is e-mailed to the operator.
 - Error records, with emails, phone numbers and keys redacted.
+- **Improving Flex (only with your consent, off by default).** If you turn this on in Settings → Privacy, questions and answers you rate 👍 are kept without any link to your account, with e-mails, phone numbers, card details and keys removed. They may be used to improve Flex and, in the future, to train Flex's own model. General, non-personal facts may be drawn from them; these are used only after the Flex team has reviewed and approved them.
 
 **On your device**
 - Your sign-in token, language and theme, kept in local storage.
+- Your last few chats and your library list, so they open instantly. Removed when you sign out.
 - One technical cookie: **flex_theme** (light/dark), only so the phone's launch screen has the right colour.
 - No advertising or analytics cookies.
 
@@ -424,7 +428,7 @@ Send requests to **${E}**. We reply within 30 days.
 We process your data on these legal bases:
 - **Performance of a contract:** account, chats, files, generated media and your plan — to provide the service.
 - **Legitimate interests:** security, abuse prevention, rate limits and error logs.
-- **Consent:** memory (facts Flex remembers about you), notifications and the services you connect (Google, GitHub, Notion). You can withdraw consent at any time in Settings.
+- **Consent:** memory (facts Flex remembers about you), anonymous examples to improve Flex, notifications and the services you connect (Google, GitHub, Notion). You can withdraw consent at any time in Settings.
 - **Legal obligation:** payment and tax records are kept for as long as the law requires.
 
 In addition to the rights above, you can receive your data in a machine-readable format (**Settings → Privacy → Download my data**) and ask us to restrict processing. You can complain to the data protection authority of the country where you live.

@@ -80,6 +80,25 @@ alter table usage_events add column if not exists moderation_id text;
 alter table users add column if not exists creem_customer_id text;
 alter table users add column if not exists creem_wallet_id text;
 alter table users add column if not exists creem_credits integer not null default 0;
+-- Knowledge base: opt-in training set (no user ids) + admin/learned knowledge (learned = pending until approved).
+alter table users add column if not exists improve_opt_in boolean not null default false;
+create table if not exists training_examples (
+  id         bigserial primary key,
+  prompt     text not null,
+  answer     text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists knowledge (
+  id         uuid primary key default gen_random_uuid(),
+  title      text not null,
+  content    text not null,
+  status     text not null default 'active',
+  source     text not null default 'admin',
+  uses       integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists knowledge_fts on knowledge using gin (to_tsvector('simple', title || ' ' || content));
 
 -- Server-to-server API keys (only SHA-256 hashes are stored).
 create table if not exists api_keys (

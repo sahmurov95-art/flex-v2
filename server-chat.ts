@@ -14,6 +14,7 @@ import { connectorHint, connectorTools } from "./server-connectors.ts";
 import { addTokens, recordAiUsage } from "./server-costs.ts";
 import { partnerModel, streamPartner } from "./server-providers.ts";
 import { memoryPrompt, updateMemory } from "./server-memory.ts";
+import { knowledgePrompt, learnFromFeedback } from "./server-knowledge.ts";
 import { projectPrompt, userProjectId } from "./server-projects.ts";
 import { assertDailyMessages, planOf } from "./server-billing.ts";
 import type { Proposal } from "./server-connectors.ts";
@@ -284,6 +285,7 @@ export function chatRouter(): Router {
         [v, req.params.id, req.user!.id]
       );
       if (!row) throw new HttpError(404, "Mesaj tapılmadı.");
+      void learnFromFeedback(req.user!.id, req.params.id, v); // only with the person's consent; see server-knowledge
       res.json({ ok: true });
     })
   );
@@ -452,6 +454,7 @@ export function chatRouter(): Router {
             analyze,
           }) +
           (await memoryPrompt(user.id).catch(() => "")) +
+          (await knowledgePrompt(content).catch(() => "")) +
           (await projectPrompt(conv.id).catch(() => "")) +
           (toolkit ? `\n\n${toolkit.prompt}` : research || partner || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`) +
           (partner

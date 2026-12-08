@@ -32,6 +32,7 @@ import { billingRouter, billingWebhookRouter, getBilling } from "./server-billin
 import { showcaseRouter } from "./server-showcase.ts";
 import { supportRouter } from "./server-support.ts";
 import { memoryRouter } from "./server-memory.ts";
+import { knowledgeRouter } from "./server-knowledge.ts";
 import { filesRouter } from "./server-files.ts";
 import { shareRouter } from "./server-share.ts";
 import { projectsRouter } from "./server-projects.ts";
@@ -138,6 +139,7 @@ async function main() {
   app.use("/api/showcase", showcaseRouter());
   app.use("/api/support", supportRouter());
   app.use("/api/memory", memoryRouter());
+  app.use("/api/knowledge", knowledgeRouter());
   app.use("/api/files", filesRouter());
   app.use("/api/projects", projectsRouter());
   app.use("/api/push", pushRouter());

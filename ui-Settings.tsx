@@ -9,6 +9,7 @@ import { ErrorsPanel } from "./ui-Errors";
 import { AdminTeams, TeamSection } from "./ui-Teams";
 import { FinancePanel } from "./ui-Finance";
 import { ServicesPanel } from "./ui-Services";
+import { KnowledgePanel } from "./ui-Knowledge";
 import { useApp } from "./state";
 import type { Theme } from "./state";
 import { AdminPanel } from "./ui-AdminPanel";
@@ -76,6 +77,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "teams", label: "adminTabTeams", icon: IconUsers, admin: true, hidden: true },
   { id: "finance", label: "adminTabFinance", icon: IconWallet, admin: true, hidden: true },
   { id: "services", label: "adminTabServices", icon: IconServer, admin: true, hidden: true },
+  { id: "knowledge", label: "adminTabKnowledge", icon: IconServer, admin: true, hidden: true },
 ];
 
 
@@ -101,7 +103,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
   // Desktop always shows a section; mobile shows the list until one is picked.
   const allowed = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
   const active: SettingsSection | null = section && allowed.some((s) => s.id === section) ? section : mobile ? null : "profile";
-  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors" || active === "teams" || active === "finance" || active === "services";
+  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors" || active === "teams" || active === "finance" || active === "services" || active === "knowledge";
   const activeMeta = sections.find((s) => s.id === (adminTab ? "admin" : active));
 
   const nav = (
@@ -173,6 +175,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                       ["admin", t("adminTabManage")],
                       ["plans", t("adminTabPlans")],
                       ["services", t("adminTabServices")],
+                      ["knowledge", t("adminTabKnowledge")],
                       ["finance", t("adminTabFinance")],
                       ["costs", t("adminTabCosts")],
                       ["inbox", t("adminTabInbox")],
@@ -202,6 +205,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                 {active === "teams" && <AdminTeams />}
                 {active === "finance" && <FinancePanel />}
                 {active === "services" && <ServicesPanel onNavigate={onNavigate} />}
+                {active === "knowledge" && <KnowledgePanel />}
               </>
             )}
           </section>
@@ -491,15 +495,48 @@ function AccountSection({ onLogout }: { onLogout: () => void }) {
   );
 }
 
+/** "Help improve Flex": OFF by default; when on, 👍-rated answers are kept anonymously (see server-knowledge). */
+function ImproveSwitch() {
+  const { t, toast } = useApp();
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    api<{ improve: boolean }>("/knowledge/consent")
+      .then((r) => setOn(r.improve))
+      .catch(() => setOn(false));
+  }, []);
+  if (on === null) return null;
+  return (
+    <div className="settings-card" style={{ marginTop: 14 }}>
+      <Row label={t("improveTitle")} hint={t("improveHint")}>
+        <button
+          className={`switch${on ? " on" : ""}`}
+          role="switch"
+          aria-checked={on}
+          aria-label={t("improveTitle")}
+          onClick={() => {
+            const next = !on;
+            setOn(next);
+            api("/knowledge/consent", { method: "PATCH", body: { improve: next } }).catch((e) => {
+              setOn(!next);
+              toast((e as Error).message);
+            });
+          }}
+        />
+      </Row>
+    </div>
+  );
+}
+
 function PrivacySection({ onNavigate }: { onNavigate: (h: string) => void }) {
   const { t, toast, refreshConversations } = useApp();
   const [busy, setBusy] = useState(false);
   return (
     <>
       <div className="settings-card" style={{ display: "grid", gap: 10 }}>
-        <p style={{ margin: 0 }}>{t("stPrivacyText1")}</p>
+        <p style={{ margin: 0 }}>{t("stPrivacyText1c")}</p>
         <p className="muted" style={{ margin: 0 }}>{t("stPrivacyText2")}</p>
       </div>
+      <ImproveSwitch />
       <div className="settings-card" style={{ marginTop: 14 }}>
         <Row label={t("exportData")} hint={t("exportDataHint")}>
           <button
