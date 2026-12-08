@@ -313,16 +313,16 @@ export class VoiceSession {
   }
 }
 
-/** Flex's voice in voice mode (Gemini prebuilt voices). */
+/** Flex's voice in voice mode. `id` is the provider voice (sent to the server); `name` is what people see. */
 export const VOICES = [
-  { id: "Zephyr", gender: "f", az: "Parlaq, şən", en: "Bright" },
-  { id: "Kore", gender: "f", az: "Sakit, inamlı", en: "Calm, firm" },
-  { id: "Aoede", gender: "f", az: "Yüngül, axıcı", en: "Breezy" },
-  { id: "Leda", gender: "f", az: "Gənc, canlı", en: "Youthful" },
-  { id: "Puck", gender: "m", az: "Enerjili", en: "Upbeat" },
-  { id: "Charon", gender: "m", az: "Dərin, ciddi", en: "Deep, informative" },
-  { id: "Fenrir", gender: "m", az: "Həyəcanlı", en: "Excitable" },
-  { id: "Orus", gender: "m", az: "Möhkəm, sakit", en: "Firm" },
+  { id: "Zephyr", name: "Mia", gender: "f", az: "Parlaq, şən", en: "Bright" },
+  { id: "Kore", name: "Nora", gender: "f", az: "Sakit, inamlı", en: "Calm, firm" },
+  { id: "Aoede", name: "Lily", gender: "f", az: "Yüngül, axıcı", en: "Breezy" },
+  { id: "Leda", name: "Ella", gender: "f", az: "Gənc, canlı", en: "Youthful" },
+  { id: "Puck", name: "Leo", gender: "m", az: "Enerjili", en: "Upbeat" },
+  { id: "Charon", name: "Adam", gender: "m", az: "Dərin, ciddi", en: "Deep, informative" },
+  { id: "Fenrir", name: "Max", gender: "m", az: "Həyəcanlı", en: "Excitable" },
+  { id: "Orus", name: "Noah", gender: "m", az: "Möhkəm, sakit", en: "Firm" },
 ] as const;
 export function getVoiceName(): string {
   try {

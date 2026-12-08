@@ -109,7 +109,7 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
     <div className={`voice${video || still ? " with-video" : ""}`} role="dialog" aria-modal="true" aria-label={t("voice")}>
       <div className="voice-top">
         <button className="voice-pick" onClick={() => setVoiceMenu((v) => !v)}>
-          <span className="vp-dot" /> {voice} · {VOICES.find((v) => v.id === voice)?.[lang === "az" ? "az" : "en"]} ▾
+          <span className="vp-dot" /> {VOICES.find((v) => v.id === voice)?.name ?? voice} · {VOICES.find((v) => v.id === voice)?.[lang === "az" ? "az" : "en"]} ▾
         </button>
         {voiceMenu && (
           <div className="voice-menu">
@@ -126,7 +126,7 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
                   setVoice(v.id);
                 }}
               >
-                <b>{v.id}</b>
+                <b>{v.name}</b>
                 <span>
                   {v.gender === "f" ? "♀" : "♂"} {lang === "az" ? v.az : v.en}
                 </span>
