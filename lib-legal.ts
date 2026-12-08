@@ -667,7 +667,7 @@ const about: LegalDoc = {
     en: "Who is behind Flex, what it does and why",
   },
   body: {
-    az: `${P} (flexmind.app) 2026-cı ildə Bakıda **Şərif Şahmurov** tərəfindən yaradılıb. Siz fikri deyirsiniz — ${P} onu mətnə, şəklə, videoya və koda çevirir.
+    az: `${P} (flexmind.app) 2026-cı ildə Bakıda **Şərif Şahmurov** tərəfindən qurulub. Məqsəd video, şəkil, kod və təhlil üçün ən güclü süni intellekt alətlərini hər kəs üçün bir sürətli və sadə platformada birləşdirməkdir.
 
 ## ${P} nə edir
 - **AI video** — mətndən və ya şəkildən kinematoqrafik video, 1080p-yə qədər.
@@ -686,7 +686,7 @@ ${P} öz modellərini öyrətmir. Cavabları yaratmaq üçün tərəfdaşların 
 - Sayt: ${LEGAL.site}
 - E-poçt: support@flexmind.app${W ? `
 - WhatsApp: ${W}` : ""}`,
-    en: `${P} (flexmind.app) was created in 2026 in Baku by **Sharif Shahmurov**. You share an idea — ${P} turns it into text, images, video and code.
+    en: `${P} (flexmind.app) was founded in 2026 in Baku, Azerbaijan, by **Sharif Shahmurov** — to bring the world's most powerful AI tools for video, images, code and analysis together in one fast, simple platform for everyone.
 
 ## What ${P} does
 - **AI video** — cinematic video from text or a photo, up to 1080p.
