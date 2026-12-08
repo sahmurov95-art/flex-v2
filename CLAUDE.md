@@ -45,6 +45,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 
 ## Known gotchas
 - iOS 26 home-screen bug: keep `apple-mobile-web-app-status-bar-style` = `default` (opaque). Translucent leaves an unpaintable bottom strip. Changing it needs the icon re-added.
+- iPhone picks the launch image by the PHONE's light/dark mode; index.html inline script + `applyTheme` rewrite all apple-touch-startup-image hrefs to Flex's chosen theme (dark Flex on a light phone used to flash white). May need the home-screen icon re-added once.
 - Never call React hooks after an early return (caused the Asistent black screen).
 - DOMPurify drops attribute values containing `-->` → URI-encode `data-*` payloads (mermaid, flexfile).
 - Swipe nav (`lib-swipe.ts` + App `parentOf`/`fwdStack`): right = back on every non-chat screen (in a chat it opens the sidebar), left = forward. Add horizontally scrolling containers to `IGNORE`.

@@ -57,6 +57,10 @@ function applyTheme(theme: Theme) {
     m.removeAttribute("media");
     m.content = resolved === "light" ? "#FAF9F5" : "#262624";
   });
+  // Launch screen (iPhone home-screen app) follows Flex's theme too — see index.html.
+  document.querySelectorAll<HTMLLinkElement>('link[rel="apple-touch-startup-image"]').forEach((l) => {
+    l.href = (l.getAttribute("href") ?? "").replace(/-(dark|light)\.png$/, `-${resolved}.png`);
+  });
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
