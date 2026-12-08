@@ -62,6 +62,23 @@ export function chatRouter(): Router {
   const r = express.Router();
   r.use(requireUser);
 
+  // ---- All files: documents, code and uploads across every chat --------------
+  r.get(
+    "/files",
+    ah(async (req: AuthedRequest, res) => {
+      const rows = await q(
+        `select m.id, m.conversation_id, coalesce(nullif(c.title, ''), '') as conversation_title,
+                m.role, m.kind, m.content, m.media_url, m.meta, m.created_at
+           from messages m join conversations c on c.id = m.conversation_id
+          where c.user_id = $1
+            and ((m.meta ? 'attachmentUrl') or (m.role = 'assistant' and m.content like '%' || chr(96) || chr(96) || chr(96) || '%'))
+          order by m.created_at desc limit 400`,
+        [req.user!.id]
+      );
+      res.json({ messages: rows });
+    })
+  );
+
   // ---- Library: every image / video Flex made for this user -----------------
   r.get(
     "/library",

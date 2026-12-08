@@ -5,7 +5,8 @@ import { useApp, useDismiss } from "./state";
 import { playSound } from "./lib-sound";
 import { isIosApp } from "./lib-native";
 import { FlexMark } from "./ui-Logo";
-import { IconArchive, IconChevronDown, IconFolder, IconGrid, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconZap } from "./ui-Icons";
+import { IconArchive, IconCheck, IconChevronDown, IconClock, IconDownload, IconFile, IconFolder, IconGlobe, IconGrid, IconHelp, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconX, IconZap } from "./ui-Icons";
+import { SORTED_LANGUAGES } from "./lib-i18n";
 
 interface Props {
   activeId: string | null;
@@ -36,7 +37,7 @@ function groupByDate(list: Conversation[], t: ReturnType<typeof useApp>["t"]) {
 }
 
 export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogout }: Props) {
-  const { t, user, conversations, upsertConversation, removeConversation, toast } = useApp();
+  const { t, user, conversations, upsertConversation, removeConversation, toast, lang, langAuto, setLang } = useApp();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -63,6 +64,55 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
   }, [onNavigate]);
 
   const [showArchived, setShowArchived] = useState(false);
+
+  // Project names for the small badge next to a chat title.
+  const [projects, setProjects] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!user) return;
+    api<{ projects: { id: string; name: string }[] }>("/projects")
+      .then((r) => setProjects(Object.fromEntries((r.projects ?? []).map((p) => [p.id, p.name]))))
+      .catch(() => {});
+  }, [user?.id, conversations.length]);
+
+  // Select several chats → archive or delete them together.
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const togglePick = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+  };
+  const bulkArchive = async () => {
+    const list = conversations.filter((c) => picked.has(c.id));
+    for (const c of list) upsertConversation({ ...c, archived: true, pinned: false });
+    stopSelecting();
+    const res = await Promise.allSettled(list.map((c) => api(`/conversations/${c.id}`, { method: "PATCH", body: { archived: true } })));
+    if (res.some((r) => r.status === "rejected")) toast(t("error"));
+    else toast(t("archivedToast"));
+  };
+  const bulkDelete = async () => {
+    if (!picked.size || !confirm(`${t("deleteConfirm")} (${picked.size})`)) return;
+    const ids = [...picked];
+    for (const id of ids) removeConversation(id);
+    if (activeId && picked.has(activeId)) onNavigate("");
+    stopSelecting();
+    const res = await Promise.allSettled(ids.map((id) => api(`/conversations/${id}`, { method: "DELETE" })));
+    if (res.some((r) => r.status === "rejected")) toast(t("error"));
+  };
+
+  // Account menu: language picker and "install the app" help.
+  const [langOpen, setLangOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const standalone = typeof window !== "undefined" && (matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const planName = user?.plan && user.plan !== "free" ? user.plan.charAt(0).toUpperCase() + user.plan.slice(1) : "Free";
+  const openPage = (path: string) => window.open(`${path}?lang=${lang === "az" ? "az" : "en"}`, "_blank", "noopener");
   const toggleArchive = async (c: Conversation) => {
     upsertConversation({ ...c, archived: !c.archived, pinned: c.archived ? c.pinned : false });
     try {
@@ -157,12 +207,40 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           </span>
           {t("library")}
         </button>
+        <button className="nav-item" onClick={() => onNavigate("/files")}>
+          <span className="new-dot ghost">
+            <IconFile size={15} />
+          </span>
+          {t("allFiles")}
+        </button>
+        <button className="nav-item" onClick={() => onNavigate("/settings/tasks")}>
+          <span className="new-dot ghost">
+            <IconClock size={15} />
+          </span>
+          {t("stTasks")}
+        </button>
       </div>
 
       <div className="search-box">
         <IconSearch size={15} />
         <input ref={searchRef} className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} />
+        {conversations.length > 1 && (
+          <button className={`select-toggle${selecting ? " on" : ""}`} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+            {selecting ? t("cancel") : t("selectChats")}
+          </button>
+        )}
       </div>
+      {selecting && (
+        <div className="bulk-bar">
+          <span>{t("selectedN").replace("{n}", String(picked.size))}</span>
+          <button className="icon-btn sm" disabled={!picked.size} onClick={bulkArchive} aria-label={t("archive")} title={t("archive")}>
+            <IconArchive size={16} />
+          </button>
+          <button className="icon-btn sm danger" disabled={!picked.size} onClick={bulkDelete} aria-label={t("delete")} title={t("delete")}>
+            <IconTrash size={16} />
+          </button>
+        </div>
+      )}
 
       <nav className="history scroll">
         {groups.length === 0 && <div className="history-empty">{t("noChats")}</div>}
@@ -172,9 +250,14 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             {g.items.map((c) => (
               <div
                 key={c.id}
-                className={`history-item${c.id === activeId ? " active" : ""}`}
-                onClick={() => editing !== c.id && onNavigate(`/c/${c.id}`)}
+                className={`history-item${c.id === activeId ? " active" : ""}${selecting ? " selecting" : ""}${picked.has(c.id) ? " picked" : ""}`}
+                onClick={() => (selecting ? togglePick(c.id) : editing !== c.id && onNavigate(`/c/${c.id}`))}
               >
+                {selecting && (
+                  <span className={`pick-box${picked.has(c.id) ? " on" : ""}`} aria-hidden>
+                    {picked.has(c.id) && <IconCheck size={13} />}
+                  </span>
+                )}
                 {editing === c.id ? (
                   <input
                     className="input"
@@ -191,7 +274,13 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
                 ) : (
                   <>
                     <span className="title">{c.title || t("newChat")}</span>
-                    <span className="actions">
+                    {c.project_id && projects[c.project_id] && (
+                      <span className="proj-badge" title={projects[c.project_id]}>
+                        <IconFolder size={11} />
+                        {projects[c.project_id]}
+                      </span>
+                    )}
+                    {!selecting && <span className="actions">
                       <button
                         className={`icon-btn sm${c.pinned ? " on" : ""}`}
                         aria-label={c.pinned ? t("unpin") : t("pin")}
@@ -235,7 +324,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
                       >
                         <IconTrash size={15} />
                       </button>
-                    </span>
+                    </span>}
                   </>
                 )}
               </div>
@@ -253,7 +342,10 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
       <div className="sidebar-foot pop-anchor" ref={menuRef}>
         {menuOpen && (
           <div className="popover up left" style={{ width: "calc(100% - 0px)" }}>
-            <div className="menu-label">{user?.email}</div>
+            <div className="menu-label">
+              {user?.email}
+              <span className={`plan-chip p-${user?.plan ?? "free"}`}>{planName}</span>
+            </div>
             <button
               className="menu-item"
               onClick={() => {
@@ -274,6 +366,42 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
                 <IconShield size={17} /> {t("admin")}
               </button>
             )}
+            <button className="menu-item" onClick={() => setLangOpen((v) => !v)}>
+              <IconGlobe size={17} /> {t("sLanguage")}
+              <span className="menu-value">{langAuto ? t("langAutoShort") : SORTED_LANGUAGES.find((l) => l.code === lang)?.name ?? lang}</span>
+            </button>
+            {langOpen && (
+              <div className="menu-langs scroll">
+                <button className={`menu-lang${langAuto ? " on" : ""}`} onClick={() => (setLang("auto"), setLangOpen(false), setMenuOpen(false))}>
+                  {t("langAuto")}
+                </button>
+                {SORTED_LANGUAGES.map((l) => (
+                  <button key={l.code} className={`menu-lang${!langAuto && l.code === lang ? " on" : ""}`} onClick={() => (setLang(l.code), setLangOpen(false), setMenuOpen(false))}>
+                    {l.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              className="menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                onNavigate("/settings/support");
+              }}
+            >
+              <IconHelp size={17} /> {t("helpSupport")}
+            </button>
+            {!standalone && !isIosApp() && (
+              <button className="menu-item" onClick={() => (setMenuOpen(false), setInstallOpen(true))}>
+                <IconDownload size={17} /> {t("installApp")}
+              </button>
+            )}
+            <div className="menu-sep" />
+            <div className="menu-links">
+              <button onClick={() => openPage("/about")}>{t("lpAbout")}</button>
+              <button onClick={() => openPage("/terms")}>{t("authTerms")}</button>
+              <button onClick={() => openPage("/privacy")}>{t("authPrivacy")}</button>
+            </div>
             <div className="menu-sep" />
             <button className="menu-item" onClick={onLogout}>
               <IconLogout size={17} /> {t("logout")}
@@ -285,7 +413,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           <span className="user-meta">
             <span className="name">{user?.name}</span>
             <span className="sub">
-              <IconZap size={12} /> {user?.credits ?? 0} {t("credits")}
+              {planName} · <IconZap size={12} /> {user?.credits ?? 0} {t("credits")}
             </span>
           </span>
           <IconChevronDown size={16} className="faint" />
@@ -297,6 +425,23 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           </button>
         )}
       </div>
+      {installOpen && (
+        <div className="install-backdrop" onClick={() => setInstallOpen(false)}>
+          <div className="install-card" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <button className="icon-btn install-x" aria-label="×" onClick={() => setInstallOpen(false)}>
+              <IconX size={18} />
+            </button>
+            <FlexMark size={40} />
+            <h3>{t("installTitle")}</h3>
+            <ol>
+              {(ios ? [t("installIos1"), t("installIos2"), t("installIos3")] : [t("installAnd1"), t("installAnd2"), t("installAnd3")]).map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ol>
+            <p className="faint">{t("installNote")}</p>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

@@ -20,6 +20,7 @@ export interface Conversation {
   updated_at: string;
   pinned?: boolean;
   archived?: boolean;
+  project_id?: string | null;
 }
 
 export interface Message {

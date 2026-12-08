@@ -361,6 +361,93 @@ export function FilesSheet({ conversationId, onClose }: { conversationId: string
   );
 }
 
+/* ───────── All files (every chat) ───────── */
+
+type ListedFile = FileItem & { conversationId: string; conversationTitle: string; at: string };
+
+/** Every document, code file and upload from all chats, newest first. Images and videos live in the Library. */
+export function AllFilesPage({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const { t, toast } = useApp();
+  const [files, setFiles] = useState<ListedFile[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    api<{ messages: (Message & { conversation_id: string; conversation_title: string })[] }>("/files")
+      .then((r) => {
+        const out: ListedFile[] = [];
+        for (const m of r.messages)
+          for (const f of collectFiles([m]))
+            if (f.kind !== "media") out.push({ ...f, conversationId: m.conversation_id, conversationTitle: m.conversation_title, at: m.created_at });
+        setFiles(out);
+      })
+      .catch(() => setFiles([]));
+  }, []);
+
+  const shown = (files ?? []).filter((f) => !query.trim() || `${f.name} ${f.conversationTitle}`.toLowerCase().includes(query.trim().toLowerCase()));
+
+  const open = async (f: ListedFile, i: number) => {
+    if (f.kind === "upload" && /^(png|jpe?g|webp|gif|mp4|webm|pdf)$/.test(f.ext)) {
+      window.open(f.url, "_blank", "noopener");
+      return;
+    }
+    setBusy(String(i));
+    try {
+      saveBlob(await fileBlob(f), fileName(f));
+    } catch {
+      toast(t("error"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="settings scroll">
+      <div className="settings-inner allfiles">
+        <h1 className="settings-title">{t("allFiles")}</h1>
+        {files && files.length > 6 && (
+          <input className="input allfiles-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} />
+        )}
+        {files === null ? (
+          <div className="tool-empty">…</div>
+        ) : shown.length === 0 ? (
+          <div className="lib-empty">
+            <p>{files.length ? t("noResults") : t("allFilesEmpty")}</p>
+          </div>
+        ) : (
+          <div className="files-list">
+            {shown.map((f, i) => (
+              <div key={i} className="allfiles-row">
+                <button className={`file-row k-${f.kind}`} onClick={() => open(f, i)} disabled={busy === String(i)}>
+                  <span className="file-thumb">
+                    {f.kind === "code" ? (
+                      <IconCode size={22} />
+                    ) : f.kind === "upload" && /^(png|jpe?g|webp|gif)$/.test(f.ext) ? (
+                      <img src={f.url} alt="" loading="lazy" />
+                    ) : (
+                      <IconImageOrDoc />
+                    )}
+                  </span>
+                  <span className="file-text">
+                    <b>{f.name}</b>
+                    <span>
+                      {(f.kind === "code" ? t("fkCode") : f.kind === "doc" ? t("fkDoc") : t("fkUpload")) + ` · ${f.ext.toUpperCase()}`}
+                      {f.conversationTitle ? ` · ${f.conversationTitle}` : ""}
+                    </span>
+                  </span>
+                  {busy === String(i) ? <span className="file-busy">…</span> : <IconDownload size={17} />}
+                </button>
+                <button className="icon-btn allfiles-chat" aria-label={t("libOpenChat")} title={t("libOpenChat")} onClick={() => onNavigate(`/c/${f.conversationId}`)}>
+                  <IconChevronRight size={18} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const IconImageOrDoc = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
     <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5" />
