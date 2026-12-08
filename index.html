@@ -73,7 +73,7 @@
         // Point every launch image at the theme chosen in Flex, so a dark Flex on a light phone opens dark (no white flash).
         var sp = document.querySelectorAll('link[rel="apple-touch-startup-image"]');
         for (var j = 0; j < sp.length; j++) sp[j].href = sp[j].getAttribute("href").replace(/-(dark|light)\.png$/, "-" + t + ".png");
-        try { localStorage.setItem("flex.splash", t); } catch (e2) {}
+        try { document.cookie = "flex_theme=" + t + "; path=/; max-age=31536000; SameSite=Lax; Secure"; } catch (e2) {}
       } catch (e) {}
     </script>
   </head>

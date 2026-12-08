@@ -256,6 +256,7 @@ const privacy: LegalDoc = {
 
 **Cihazınızda saxlananlar**
 - Giriş tokeni, dil və mövzu seçimi brauzerin yerli yaddaşında (localStorage) saxlanılır.
+- Bir texniki kuki var: **flex_theme** (açıq/qaranlıq mövzu), yalnız telefonda açılış ekranının rəngi düz olsun deyə.
 - Reklam və analitika kukiləri yoxdur.
 
 ## 2. Niyə emal edirik
@@ -366,6 +367,7 @@ Məxfilik sualları üçün: **${E}**`,
 
 **On your device**
 - Your sign-in token, language and theme, kept in local storage.
+- One technical cookie: **flex_theme** (light/dark), only so the phone's launch screen has the right colour.
 - No advertising or analytics cookies.
 
 ## 2. Why we process it

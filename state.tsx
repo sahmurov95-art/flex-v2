@@ -57,7 +57,12 @@ function applyTheme(theme: Theme) {
     m.removeAttribute("media");
     m.content = resolved === "light" ? "#FAF9F5" : "#262624";
   });
-  // Launch screen (iPhone home-screen app) follows Flex's theme too — see index.html.
+  // Launch screen (iPhone home-screen app) follows Flex's theme too — see index.html and server-index.ts.
+  try {
+    document.cookie = `flex_theme=${resolved}; path=/; max-age=31536000; SameSite=Lax; Secure`;
+  } catch {
+    /* cookies blocked */
+  }
   document.querySelectorAll<HTMLLinkElement>('link[rel="apple-touch-startup-image"]').forEach((l) => {
     l.href = (l.getAttribute("href") ?? "").replace(/-(dark|light)\.png$/, `-${resolved}.png`);
   });

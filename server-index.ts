@@ -288,7 +288,12 @@ ${md.parse(doc.body[lang]) as string}
         noCache(res);
         if (!SPA_PATH.test(req.path)) return void res.status(404).type("html").send(NOT_FOUND_HTML);
         if (req.path === "/" || req.path === "/index.html") recordVisit(req);
-        res.type("html").send(indexHtml.replace("<!--SEO-->", await seoTag()));
+        // iPhone takes the home-screen launch image from this HTML and picks it by the PHONE's light/dark mode.
+        // The app stores its own theme in a tiny "flex_theme" cookie, so we hand iOS only that theme's images.
+        const theme = /(?:^|;\s*)flex_theme=(dark|light)\b/.exec(String(req.headers.cookie ?? ""))?.[1];
+        let html = indexHtml.replace("<!--SEO-->", await seoTag());
+        if (theme) html = html.replace(/(splash-[^"]+)-(?:dark|light)\.png/g, `$1-${theme}.png`);
+        res.type("html").send(html);
       });
     }
   }
