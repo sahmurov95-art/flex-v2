@@ -79,6 +79,7 @@ export const session = {
   clear() {
     try {
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem("flex.chats.v1"); // cached chats belong to the signed-in person
     } catch {
       /* ignore */
     }

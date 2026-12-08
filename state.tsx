@@ -1,3 +1,4 @@
+import { forgetChat } from "./lib-chatcache";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./lib-api";
@@ -188,7 +189,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshConversations,
       upsertConversation: (c) =>
         setConversations((list) => [c, ...list.filter((x) => x.id !== c.id)]),
-      removeConversation: (id) => setConversations((list) => list.filter((x) => x.id !== id)),
+      removeConversation: (id) => {
+        forgetChat(id);
+        setConversations((list) => list.filter((x) => x.id !== id));
+      },
       toast: (msg) => {
         setToastMsg(msg);
         window.clearTimeout(toastTimer.current);

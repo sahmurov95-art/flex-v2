@@ -131,7 +131,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const [showSkel, setShowSkel] = useState(false);
   useEffect(() => {
     if (!loading) return setShowSkel(false);
-    const t = window.setTimeout(() => setShowSkel(true), 280);
+    const t = window.setTimeout(() => setShowSkel(true), 1200);
     return () => window.clearTimeout(t);
   }, [loading]);
 

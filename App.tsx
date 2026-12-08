@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSwipeNavigation } from "./lib-swipe";
+import { cachedChat, loadChat } from "./lib-chatcache";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
 import { useApp } from "./state";
@@ -95,7 +96,7 @@ const IconMoreInline = () => (
 const isMobile = () => matchMedia("(max-width: 820px)").matches;
 
 export function App() {
-  const { user, setUser, config, t, toast, lang } = useApp();
+  const { user, setUser, config, t, toast, lang, conversations } = useApp();
   const [booting, setBooting] = useState(true);
   const [tool, setTool] = useState<null | "files" | "menu" | "outline" | "find">(null);
   const [usageTick, setUsageTick] = useState(0);
@@ -306,6 +307,23 @@ export function App() {
     const id = w.requestIdleCallback ? w.requestIdleCallback(warm, { timeout: 4000 }) : window.setTimeout(warm, 2500);
     return () => (w.requestIdleCallback ? (window as unknown as { cancelIdleCallback: (n: number) => void }).cancelIdleCallback(id) : clearTimeout(id));
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Warm the most recent chats in the background, so opening one shows it at once (no grey placeholders).
+  const recentKey = conversations.slice(0, 6).map((c) => c.id).join(",");
+  useEffect(() => {
+    if (!user || !recentKey) return;
+    const ids = recentKey.split(",");
+    let i = 0;
+    let timer = 0;
+    const next = () => {
+      if (i >= ids.length) return;
+      const id = ids[i++];
+      if (!cachedChat(id)) loadChat(id).catch(() => {});
+      timer = window.setTimeout(next, 400); // gently, one at a time
+    };
+    timer = window.setTimeout(next, 1800);
+    return () => window.clearTimeout(timer);
+  }, [user?.id, recentKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useSwipeNavigation({
     sidebarOpen: sidebarOpen && isMobile(),

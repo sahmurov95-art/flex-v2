@@ -10,6 +10,31 @@ const cache = new Map<string, Entry>();
 const inflight = new Map<string, Promise<Entry>>();
 const MAX = 30;
 
+// The last few chats are also kept on this device, so even right after opening the app they appear at once.
+// Cleared on sign-out (session.clear). Small: at most 5 chats and ~300 KB.
+const STORE = "flex.chats.v1";
+const KEEP = 5;
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || "[]") as Array<[string, Entry]>;
+  for (const [id, e] of saved) if (id && e && Array.isArray(e.messages)) cache.set(id, e);
+} catch {
+  /* ignore */
+}
+let saveTimer = 0;
+function persist() {
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    try {
+      if (!localStorage.getItem("flex.token")) return;
+      const recent = [...cache.entries()].slice(-KEEP).map(([id, e]) => [id, { title: e.title, messages: e.messages.filter((m) => !m.pending).slice(-40) }] as const);
+      const json = JSON.stringify(recent);
+      if (json.length < 300_000) localStorage.setItem(STORE, json);
+    } catch {
+      /* storage full or private mode */
+    }
+  }, 800);
+}
+
 export function cachedChat(id: string): Entry | undefined {
   return cache.get(id);
 }
@@ -18,10 +43,12 @@ export function rememberChat(id: string, entry: Entry) {
   cache.delete(id);
   cache.set(id, entry);
   while (cache.size > MAX) cache.delete(cache.keys().next().value as string);
+  persist();
 }
 
 export function forgetChat(id: string) {
   cache.delete(id);
+  persist();
 }
 
 /** Fetches a conversation once (shared by prefetch and the chat screen). */
