@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
-import { api } from "./lib-api";
 import { useApp } from "./state";
+import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { IconChevronLeft, IconChevronRight, IconDownload, IconImage, IconVideo, IconX } from "./ui-Icons";
 
 interface Item {
@@ -17,14 +17,20 @@ type Filter = "all" | "image" | "video";
 /** "Kitabxana": everything Flex has drawn or filmed for you, newest first. */
 export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { t } = useApp();
-  const [items, setItems] = useState<Item[] | null>(null);
+  const [items, setItems] = useState<Item[] | null>(() => cachedLibrary());
   const [filter, setFilter] = useState<Filter>("all");
   const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   useEffect(() => {
-    api<{ items: Item[] }>("/library")
-      .then((r) => setItems(r.items))
-      .catch(() => setItems([]));
+    loadLibrary()
+      .then((r) => setItems((cur) => (cur && cur.length === r.length && cur.every((x, i) => x.id === r[i].id) ? cur : r)))
+      .catch(() => setItems((cur) => cur ?? []));
+  }, []);
+  // Placeholders only when loading is really slow (first visit on a weak connection).
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSlow(true), 1200);
+    return () => window.clearTimeout(t);
   }, []);
 
   const shown = (items ?? []).filter((i) => filter === "all" || i.kind === filter);
@@ -44,7 +50,7 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
       </div>
 
       {items === null ? (
-        <div className="lib-grid">
+        !slow ? null : <div className="lib-grid">
           {Array.from({ length: 9 }, (_, i) => (
             <div key={i} className="lib-cell lib-sk" />
           ))}

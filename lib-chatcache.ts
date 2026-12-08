@@ -70,3 +70,33 @@ export function loadChat(id: string): Promise<Entry> {
 export function prefetchChat(id: string) {
   if (!cache.has(id)) loadChat(id).catch(() => {});
 }
+
+// ---- Library (images/videos list): same idea — remembered, so the grid shows at once. ----
+export type LibItem = { id: string; kind: "image" | "video"; media_url: string; prompt: string; conversation_id: string; created_at: string };
+const LIB = "flex.lib.v1";
+let lib: LibItem[] | null = null;
+try {
+  const saved = JSON.parse(localStorage.getItem(LIB) || "null");
+  if (Array.isArray(saved)) lib = saved;
+} catch {
+  /* ignore */
+}
+let libLoading: Promise<LibItem[]> | null = null;
+
+export const cachedLibrary = () => lib;
+
+export function loadLibrary(): Promise<LibItem[]> {
+  if (libLoading) return libLoading;
+  libLoading = api<{ items: LibItem[] }>("/library")
+    .then((r) => {
+      lib = r.items;
+      try {
+        if (localStorage.getItem("flex.token")) localStorage.setItem(LIB, JSON.stringify(r.items.slice(0, 120)));
+      } catch {
+        /* ignore */
+      }
+      return r.items;
+    })
+    .finally(() => (libLoading = null));
+  return libLoading;
+}

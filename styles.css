@@ -1593,3 +1593,6 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
 .msg-body > .md:first-of-type, .msg-body > .error-card, .msg-body > .media-pending, .msg-body > .media-card, .msg-body > .tool-trail { animation: soft-in 0.32s var(--ease) both; }
 @keyframes soft-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .think-mark, .thinking, .msg-body > * { animation: none !important; } }
+
+/* Library: thumbnails fade in once decoded instead of popping over a grey tile */
+.lib-cell img { animation: soft-in 0.35s var(--ease) both; }

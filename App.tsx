@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSwipeNavigation } from "./lib-swipe";
-import { cachedChat, loadChat } from "./lib-chatcache";
+import { cachedChat, loadChat, loadLibrary } from "./lib-chatcache";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
 import { useApp } from "./state";
@@ -322,6 +322,7 @@ export function App() {
       timer = window.setTimeout(next, 400); // gently, one at a time
     };
     timer = window.setTimeout(next, 1800);
+    window.setTimeout(() => loadLibrary().catch(() => {}), 1200);
     return () => window.clearTimeout(timer);
   }, [user?.id, recentKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
