@@ -8,7 +8,8 @@ import { assertConfig, config } from "./server-config.ts";
 import { migrate, q } from "./server-db.ts";
 import { enabledPartnerModels } from "./server-providers.ts";
 import { emailConfigured } from "./server-email.ts";
-import { appleConfigured, githubLoginConfigured } from "./server-auth.ts";
+import { appleConfigured, githubLoginConfigured, requireUser } from "./server-auth.ts";
+import { creemPortalRouter } from "./server-creem.ts";
 import { getSettings, loadSettings } from "./server-settings.ts";
 import { authRouter } from "./server-auth.ts";
 import { chatRouter } from "./server-chat.ts";
@@ -94,6 +95,7 @@ async function main() {
   // Public server-to-server API (/health, /v1/chat) — own parser, limits and error format.
   app.use(v1Router());
 
+  app.use(creemPortalRouter(requireUser));
   app.use(billingWebhookRouter()); // raw body for the signature check — must come before the JSON parser
   app.use("/api", express.json({ limit: "12mb" }));
 

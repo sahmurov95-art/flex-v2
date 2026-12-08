@@ -278,7 +278,9 @@ export function creemWebhookRouter(h: {
           if (fresh) {
             const subId = o.subscription?.id ? String(o.subscription.id) : undefined;
             const customerId = String(o.customer?.id ?? o.order?.customer ?? "");
-            const portal = subId && customerId ? (await portalLink(customerId)) ?? undefined : undefined;
+            // Stable in-app link; a fresh Creem portal link is generated on every click.
+            const portal = subId ? "/api/billing/creem/portal" : undefined;
+            void customerId;
             await h.fulfil(order, "creem", { subId, portal });
           }
           // Creem puts the credits into the wallet; make sure we know the wallet and its balance.
@@ -319,6 +321,19 @@ export function creemWebhookRouter(h: {
       console.warn("[creem] webhook:", (e as Error).message);
       res.status(500).json({ error: "retry" }); // Creem retries
     }
+  });
+  return r;
+}
+
+/** GET /api/billing/creem/portal → { url } — a fresh link to the Creem customer portal (cancel, change card, invoices). */
+export function creemPortalRouter(requireUser: express.RequestHandler): Router {
+  const r = express.Router();
+  r.get("/api/billing/creem/portal", requireUser, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const userId = (req as unknown as { user?: { id: string } }).user?.id;
+    const u = userId ? await one<{ creem_customer_id: string | null }>("select creem_customer_id from users where id = $1", [userId]) : null;
+    const link = u?.creem_customer_id ? await portalLink(u.creem_customer_id) : null;
+    res.json({ url: link || "https://www.creem.io/portal/login" });
   });
   return r;
 }

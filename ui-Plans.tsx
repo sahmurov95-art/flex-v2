@@ -108,7 +108,22 @@ export function PlansSection() {
           {current ? ` · hər ay ${current.monthlyCredits} kredit` : ""}
         </div>
         {user?.planPortal && (
-          <a className="btn btn-secondary" href={user.planPortal} target="_blank" rel="noreferrer" style={{ marginTop: 10 }}>
+          <a
+            className="btn btn-secondary"
+            href={user.planPortal}
+            target="_blank"
+            rel="noreferrer"
+            style={{ marginTop: 10 }}
+            onClick={(e) => {
+              // Creem: the portal link is short-lived, so ask the server for a fresh one.
+              if (!user.planPortal?.startsWith("/api/")) return;
+              e.preventDefault();
+              const win = window.open("", "_blank");
+              api<{ url: string }>(user.planPortal.replace(/^\/api/, ""))
+                .then((r) => (win ? (win.location.href = r.url) : (window.location.href = r.url)))
+                .catch(() => win?.close());
+            }}
+          >
             Abunəliyi idarə et (kart, ləğv)
           </a>
         )}
