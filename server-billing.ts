@@ -22,7 +22,7 @@ import type { AuthedRequest, UserRow } from "./server-auth.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { cryptoConfigured } from "./server-crypto.ts";
 import { fulfilPurchase, localGateways, priceOf } from "./server-gateways.ts";
-import { createCreemOrder, creemCheckout, creemConfigured, creemTestMode, creemWebhookRouter } from "./server-creem.ts";
+import { createCreemOrder, creemCheckout, ensureCreemWallet, creemConfigured, creemTestMode, creemWebhookRouter } from "./server-creem.ts";
 
 export type PlanId = "free" | "plus" | "pro";
 
@@ -199,6 +199,8 @@ export async function refillCredits(u: UserRow & Partial<BillingUser>): Promise<
   const last = u.credits_refill_at ? new Date(u.credits_refill_at).getTime() : 0;
   if (Date.now() - last < 30 * 86_400_000) return u;
   const plan = await planOf(u);
+  // Creem plans get their monthly credits in the Creem wallet on every renewal.
+  if (plan.id !== "free" && (u as { plan_provider?: string }).plan_provider === "creem") return u;
   const updated = await one<UserRow>(
     plan.id === "free"
       ? `update users set credits = greatest(credits, $1), credits_refill_at = now()
@@ -457,7 +459,7 @@ export function billingWebhookRouter(): Router {
         if (!u || u.plan === "free") return false;
         // Already covered (first period, or a repeated event) → nothing to do.
         if (u.plan_until && new Date(u.plan_until).getTime() >= until.getTime() - 86_400_000) return false;
-        await grantPlan(userId, u.plan as PlanId, until, { provider: "creem", period: u.plan_period ?? "month", subId, addCredits: true });
+        await grantPlan(userId, u.plan as PlanId, until, { provider: "creem", period: u.plan_period ?? "month", subId, addCredits: false });
         return true;
       },
     })
@@ -498,7 +500,7 @@ export function billingRouter(): Router {
         unlimited,
         daily: { used: d?.n ?? 0, limit: plan.dailyMessages, resetAt: dayReset.toISOString() },
         week: { used: w?.n ?? 0 },
-        credits: { left: u.credits, monthly: plan.monthlyCredits, refillAt: new Date(refilled + 30 * 86_400_000).toISOString() },
+        credits: { left: u.credits + Number((u as { creem_credits?: number }).creem_credits ?? 0), monthly: plan.monthlyCredits, refillAt: new Date(refilled + 30 * 86_400_000).toISOString() },
         voice: { used: Math.round(Number(v?.m ?? 0) * 10) / 10, limit: plan.voiceMinutes, resetAt: monthReset.toISOString() },
       });
     })
@@ -552,11 +554,14 @@ export function billingRouter(): Router {
         // Creem: variant = Creem product id (prod_…). Our order id travels as request_id.
         const price = await priceOf(kind, item, period);
         const orderId = await createCreemOrder(req.user!.id, kind, item, period, price.usd);
+        // Customer + "generation" wallet first, so Creem delivers the credits into the right wallet.
+        const { customerId } = await ensureCreemWallet(req.user!.id);
         const base = config.appUrl || `${req.protocol}://${req.get("host")}`;
         const url = await creemCheckout({
           productId: variant,
           orderId,
           email: req.user!.email,
+          customerId,
           successUrl: `${base}/#/settings/credits?paid=1`,
           meta: { orderId, userId: req.user!.id, kind, item, period },
         });

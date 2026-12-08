@@ -54,7 +54,7 @@ export const toPublicUser = (u: UserRow): PublicUser => ({
   email: u.email,
   name: u.name,
   avatarUrl: u.avatar_url,
-  credits: u.credits,
+  credits: u.credits + Number((u as { creem_credits?: number }).creem_credits ?? 0),
   isAdmin: isAdminEmail(u.email),
   plan: isAdminEmail(u.email)
     ? "pro"

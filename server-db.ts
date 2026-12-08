@@ -77,6 +77,9 @@ create table if not exists usage_events (
 );
 create index if not exists usage_kind_idx on usage_events (kind, created_at);
 alter table usage_events add column if not exists moderation_id text;
+alter table users add column if not exists creem_customer_id text;
+alter table users add column if not exists creem_wallet_id text;
+alter table users add column if not exists creem_credits integer not null default 0;
 
 -- Server-to-server API keys (only SHA-256 hashes are stored).
 create table if not exists api_keys (

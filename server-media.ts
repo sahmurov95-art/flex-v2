@@ -10,7 +10,7 @@ import { one } from "./server-db.ts";
 import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE, isImageAttachment } from "./server-http.ts";
 import type { AttachmentPayload } from "./server-http.ts";
 import { getSettings } from "./server-settings.ts";
-import { moderatePrompt } from "./server-creem.ts";
+import { spendGeneration } from "./server-creem.ts";
 import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia } from "./server-store.ts";
 import { recordError } from "./server-system.ts";
 import { notify } from "./server-push.ts";
@@ -268,10 +268,14 @@ export function mediaRouter(): Router {
       const attachment = isValidAttachment(req.body?.attachment) && isImageAttachment(req.body.attachment) ? req.body.attachment : null;
 
       // Screen the prompt before anything is saved, charged or sent to a model (Creem requirement; fails closed).
-      const modId = await moderatePrompt(prompt, `${user.id}:image:${Date.now()}`);
-      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
       const cost = s.pricing.imageCreditCost;
-      const credits = await chargeCredits(user.id, cost, "image", modId);
+      // Moderation (Creem, fails closed) + credit spend: Creem wallet first, then local credits.
+      const spend = await spendGeneration(user.id, cost, "image", prompt, {
+        charge: (modId) => chargeCredits(user.id, cost, "image", modId),
+        refund: () => refundCredits(user.id, cost, "image"),
+      });
+      const credits = spend.credits;
+      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
 
       try {
         const img = studio ? await generateStudioImage(prompt, aspectRatio) : await generatePrimaryImage(prompt, aspectRatio, attachment);
@@ -288,7 +292,7 @@ export function mediaRouter(): Router {
         res.json({ conversationId: conv.id, title: conv.title, message: msg, credits });
       } catch (err) {
         recordError("şəkil", err);
-        await refundCredits(user.id, cost, "image");
+        await spend.refund();
         const e = toUserError(err);
         throw new HttpError(e.status, err instanceof Error && !e.code ? err.message : e.message, e.code);
       }
@@ -331,11 +335,14 @@ export function mediaRouter(): Router {
         userId: user.id,
       };
 
-      const modId = await moderatePrompt(prompt, `${user.id}:video:${Date.now()}`);
-      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
       // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second).
       const cost = (engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost) * (opts.duration === "10s" ? 2 : 1);
-      const credits = await chargeCredits(user.id, cost, "video", modId);
+      const spend = await spendGeneration(user.id, cost, "video", prompt, {
+        charge: (modId) => chargeCredits(user.id, cost, "video", modId),
+        refund: () => refundCredits(user.id, cost, "video"),
+      });
+      const credits = spend.credits;
+      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
       await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "video", engine } });
 
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
@@ -356,7 +363,7 @@ export function mediaRouter(): Router {
         })
         .catch(async (err) => {
           recordError("video", err);
-          await refundCredits(user.id, cost, "video").catch(() => {});
+          await spend.refund().catch(() => {});
           job.status = "failed";
           job.error = toUserError(err).message;
         });

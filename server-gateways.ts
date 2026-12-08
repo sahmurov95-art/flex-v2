@@ -153,7 +153,11 @@ export interface PurchaseOrder {
 /** Grants the plan time or the credits for a paid order. Call only after recordPayment() returned true. */
 export async function fulfilPurchase(order: PurchaseOrder, provider: string, extra?: { subId?: string; portal?: string }) {
   const b = await getBilling();
+  // Creem delivers credits into the buyer's Creem "generation" wallet itself (product delivery),
+  // so adding them here too would double-credit.
+  const creditsByProvider = provider !== "creem";
   if (order.kind === "pack") {
+    if (!creditsByProvider) return;
     const pack = b.packs.find((p) => p.id === order.item);
     if (pack) {
       await q("update users set credits = credits + $1 where id = $2", [pack.credits, order.user_id]);
@@ -167,7 +171,7 @@ export async function fulfilPurchase(order: PurchaseOrder, provider: string, ext
   const until = new Date(startMs);
   if (order.period === "year") until.setFullYear(until.getFullYear() + 1);
   else until.setMonth(until.getMonth() + 1);
-  await grantPlan(order.user_id, order.item as PlanId, until, { provider, period: order.period, addCredits: true, subId: extra?.subId, portal: extra?.portal });
+  await grantPlan(order.user_id, order.item as PlanId, until, { provider, period: order.period, addCredits: creditsByProvider, subId: extra?.subId, portal: extra?.portal });
 }
 
 /** What is being bought and its AZN price (server-side prices only — never trust the client). */

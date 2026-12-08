@@ -44,13 +44,14 @@ export async function creemCheckout(p: {
   productId: string;
   orderId: string;
   email: string;
+  customerId?: string | null;
   successUrl: string;
   meta: Record<string, string>;
 }): Promise<string> {
   const r = await creem<{ checkout_url?: string }>("/v1/checkouts", {
     product_id: p.productId,
     request_id: p.orderId,
-    customer: { email: p.email },
+    customer: p.customerId ? { id: p.customerId } : { email: p.email },
     success_url: p.successUrl,
     metadata: p.meta,
   });
@@ -84,6 +85,130 @@ export async function moderatePrompt(prompt: string, externalId: string): Promis
     throw new HttpError(422, "Bu sorğu məzmun qaydalarımıza uyğun gəlmir. Zəhmət olmasa təsviri dəyişin.", "MODERATION_BLOCKED");
   }
   return r.id ? String(r.id) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Customer Credits — Creem's "generation" wallet (required by Creem for AI image/video products).
+// Credits bought through Creem live in the wallet; every spend is a wallet debit carrying a moderation id.
+// Local credits (free plan, admin grants, Epoint) stay in users.credits and are spent after the wallet.
+// users.creem_credits is a cached copy of the wallet balance (refreshed on credits.granted and after spends).
+// ---------------------------------------------------------------------------
+
+async function creemGet<T>(path: string): Promise<T> {
+  const res = await fetch(`${apiBase()}${path}`, { headers: { "x-api-key": env("CREEM_API_KEY") }, signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`${path} ${res.status}`);
+  return (await res.json()) as T;
+}
+
+async function creemPost(path: string, body: unknown): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  const res = await fetch(`${apiBase()}${path}`, {
+    method: "POST",
+    headers: { "x-api-key": env("CREEM_API_KEY"), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { ok: res.ok, status: res.status, data };
+}
+
+type WalletUser = { id: string; email: string; name?: string | null; creem_customer_id: string | null; creem_wallet_id: string | null };
+
+/** Makes sure the user has a Creem customer and a "generation" wallet. Returns the customer id (or null if Creem refused). */
+export async function ensureCreemWallet(userId: string): Promise<{ customerId: string | null; walletId: string | null }> {
+  const u = await one<WalletUser>("select id, email, name, creem_customer_id, creem_wallet_id from users where id = $1", [userId]);
+  if (!u || !creemConfigured()) return { customerId: null, walletId: null };
+  let customerId = u.creem_customer_id;
+  let walletId = u.creem_wallet_id;
+  try {
+    if (!customerId) {
+      const r = await creemPost("/v1/customers", { email: u.email, name: u.name || u.email.split("@")[0], external_id: u.id });
+      if (r.ok && typeof r.data.id === "string") {
+        customerId = r.data.id;
+        await q("update users set creem_customer_id = $1 where id = $2", [customerId, u.id]);
+      } else console.warn(`[creem] create customer ${r.status}`);
+    }
+    if (customerId && !walletId) {
+      const r = await creemPost("/v1/customer-credits/accounts", { customer_id: customerId, name: "generation", unit_label: "credits" });
+      if (r.ok && typeof r.data.id === "string") {
+        walletId = r.data.id;
+        await q("update users set creem_wallet_id = $1 where id = $2", [walletId, u.id]);
+      } else console.warn(`[creem] create wallet ${r.status}`);
+    }
+  } catch (e) {
+    console.warn("[creem] wallet setup:", (e as Error).message);
+  }
+  return { customerId, walletId };
+}
+
+/** Reads the wallet balance from Creem into users.creem_credits. */
+export async function refreshCreemBalance(userId: string): Promise<number | null> {
+  const u = await one<{ creem_wallet_id: string | null }>("select creem_wallet_id from users where id = $1", [userId]);
+  if (!u?.creem_wallet_id || !env("CREEM_API_KEY")) return null;
+  try {
+    const r = await creemGet<{ balance?: string | number }>(`/v1/customer-credits/accounts/${encodeURIComponent(u.creem_wallet_id)}/balance`);
+    const bal = Math.max(0, Math.floor(Number(r.balance ?? 0)));
+    await q("update users set creem_credits = $1 where id = $2", [bal, userId]);
+    return bal;
+  } catch (e) {
+    console.warn("[creem] balance:", (e as Error).message);
+    return null;
+  }
+}
+
+/**
+ * Screens the prompt, then spends credits: Creem wallet first (debit with the moderation id), then local credits.
+ * Returns the remaining total and a refund function for when the generation fails.
+ */
+export async function spendGeneration(
+  userId: string,
+  cost: number,
+  kind: "image" | "video",
+  prompt: string,
+  local: { charge: (modId: string | null) => Promise<number>; refund: () => Promise<void> }
+): Promise<{ credits: number; refund: () => Promise<void> }> {
+  const genId = crypto.randomUUID();
+  const modId = await moderatePrompt(prompt, `${userId}:${kind}:${genId}`);
+  const u = await one<{ credits: number; creem_credits: number; creem_wallet_id: string | null }>(
+    "select credits, creem_credits, creem_wallet_id from users where id = $1",
+    [userId]
+  );
+  if (cost > 0 && modId && u?.creem_wallet_id && u.creem_credits >= cost) {
+    const wallet = encodeURIComponent(u.creem_wallet_id);
+    let r: Awaited<ReturnType<typeof creemPost>> | null = null;
+    try {
+      r = await creemPost(`/v1/customer-credits/accounts/${wallet}/debit`, {
+        amount: String(cost),
+        reference: `gen:${genId}`,
+        idempotency_key: `debit:${genId}`,
+        moderation_id: modId,
+      });
+    } catch (e) {
+      console.warn("[creem] debit:", (e as Error).message);
+      throw new HttpError(503, "Kredit xidməti hazırda cavab vermir. Bir az sonra yenidən cəhd edin.", "CREDITS_UNAVAILABLE");
+    }
+    if (r.ok) {
+      const left = await one<{ credits: number; creem_credits: number }>(
+        "update users set creem_credits = greatest(creem_credits - $1, 0) where id = $2 returning credits, creem_credits",
+        [cost, userId]
+      );
+      await q("insert into usage_events (user_id, kind, credits, moderation_id) values ($1, $2, $3, $4)", [userId, kind, cost, modId]);
+      return {
+        credits: (left?.credits ?? 0) + (left?.creem_credits ?? 0),
+        refund: async () => {
+          // Give the credits back to the wallet (idempotent per generation).
+          await creemPost(`/v1/customer-credits/accounts/${wallet}/credit`, { amount: String(cost), reference: `refund:${genId}`, idempotency_key: `refund:${genId}` }).catch(() => null);
+          await q("update users set creem_credits = creem_credits + $1 where id = $2", [cost, userId]);
+          await q("insert into usage_events (user_id, kind, credits) values ($1, $2, $3)", [userId, `${kind}_refund`, -cost]);
+        },
+      };
+    }
+    // Wallet said no (e.g. insufficient_balance): resync the cache and fall back to local credits.
+    console.warn(`[creem] debit refused ${r.status} ${String(r.data.code ?? r.data.message ?? "").slice(0, 80)}`);
+    void refreshCreemBalance(userId);
+  }
+  const localLeft = await local.charge(modId);
+  const cached = await one<{ creem_credits: number }>("select creem_credits from users where id = $1", [userId]);
+  return { credits: localLeft + (cached?.creem_credits ?? 0), refund: local.refund };
 }
 
 /** Self-service portal (cancel, change card, invoices) for a Creem customer. */
@@ -148,12 +273,17 @@ export function creemWebhookRouter(h: {
             amountCents: Number(o.order?.amount ?? Math.round(Number(order.amount) * 100)),
             currency: String(o.order?.currency ?? order.currency).toUpperCase(),
           });
+          const custId = String(o.customer?.id ?? o.order?.customer ?? "");
+          if (custId) await q("update users set creem_customer_id = coalesce(creem_customer_id, $1) where id = $2", [custId, order.user_id]);
           if (fresh) {
             const subId = o.subscription?.id ? String(o.subscription.id) : undefined;
             const customerId = String(o.customer?.id ?? o.order?.customer ?? "");
             const portal = subId && customerId ? (await portalLink(customerId)) ?? undefined : undefined;
             await h.fulfil(order, "creem", { subId, portal });
           }
+          // Creem puts the credits into the wallet; make sure we know the wallet and its balance.
+          await ensureCreemWallet(order.user_id);
+          await refreshCreemBalance(order.user_id);
         }
       } else if (ev.eventType === "subscription.paid") {
         // Renewal: extend to the period end Creem reports. The first period was already granted by checkout.completed.
@@ -174,6 +304,14 @@ export function creemWebhookRouter(h: {
             });
           }
         }
+      } else if (ev.eventType === "credits.granted") {
+        const cust = String(o.customer_id ?? o.customer?.id ?? o.account?.customer_id ?? "");
+        const acct = String(o.account_id ?? o.account?.id ?? (String(o.id ?? "").startsWith("cca_") ? o.id : ""));
+        const user = await one<{ id: string }>(
+          "select id from users where (creem_customer_id = $1 and $1 <> '') or (creem_wallet_id = $2 and $2 <> '') limit 1",
+          [cust, acct]
+        );
+        if (user) await refreshCreemBalance(user.id);
       }
       // subscription.canceled / expired: nothing to do now — the plan simply runs until plan_until.
       res.json({ ok: true });
