@@ -30,6 +30,8 @@ interface Pack {
 interface State {
   settings: { plans: Plan[]; packs: Pack[] };
   paddle: boolean;
+  creem?: boolean;
+  creemTest?: boolean;
   sandbox: boolean;
   subscribers: { plus: number; pro: number };
   revenueMonth: number;
@@ -103,15 +105,15 @@ export function AdminPlans() {
         </div>
         <div className="stat">
           <div className="label">Kartla ödəniş</div>
-          <div className="value" style={{ fontSize: 18 }}>{s.paddle ? (s.sandbox ? "Test rejimi" : "Aktiv ✓") : "Qoşulmayıb"}</div>
-          <div className="delta">Paddle (qlobal) · Epoint (AZN) — tezliklə</div>
+          <div className="value" style={{ fontSize: 18 }}>{s.creem ? (s.creemTest ? "Test rejimi" : "Aktiv ✓") : "Qoşulmayıb"}</div>
+          <div className="delta">Creem (bütün dünya, kart) · Epoint (AZN)</div>
         </div>
       </div>
 
-      {!s.paddle && (
+      {!s.creem && (
         <div className="cost-alert soft">
-          Kartla satış üçün Railway → Variables-a <code>PADDLE_API_KEY</code>, <code>PADDLE_CLIENT_TOKEN</code>, <code>PADDLE_WEBHOOK_SECRET</code> (və test üçün <code>PADDLE_ENV=sandbox</code>)
-          əlavə edin və aşağıda hər plan üçün “Price ID” (pri_…) yazın. O vaxta qədər istifadəçilər planları görür, düymə “Tezliklə” göstərir; planı əllə verə bilərsiniz.
+          Kartla satış üçün Railway → Variables-a <code>CREEM_API_KEY</code> və <code>CREEM_WEBHOOK_SECRET</code> əlavə edin
+          (Creem-də webhook ünvanı: <code>https://flexmind.app/api/billing/webhook/creem</code>) və aşağıda hər plan üçün Creem “Product ID” (prod_…) yazın. O vaxta qədər istifadəçilər planları görür, düymə “Tezliklə” göstərir; planı əllə verə bilərsiniz.
         </div>
       )}
 
@@ -147,11 +149,11 @@ export function AdminPlans() {
                 {p.id !== "free" && (
                   <>
                     <label>
-                      <span>Price ID (aylıq)</span>
+                      <span>Product ID — aylıq (prod_…)</span>
                       <input className="input" value={p.priceIdMonth} onChange={(e) => patch(i, { priceIdMonth: e.target.value })} />
                     </label>
                     <label>
-                      <span>Price ID (illik)</span>
+                      <span>Product ID — illik (prod_…)</span>
                       <input className="input" value={p.priceIdYear} onChange={(e) => patch(i, { priceIdYear: e.target.value })} />
                     </label>
                   </>
@@ -179,7 +181,7 @@ export function AdminPlans() {
             <input className="input" type="number" value={pk.credits} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, credits: Number(e.target.value) } : x)))} placeholder="Kredit" />
             <input className="input" type="number" step="0.01" value={pk.priceUsd} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, priceUsd: Number(e.target.value) } : x)))} placeholder="$" />
             <input className="input" type="number" step="0.01" value={pk.priceAzn} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, priceAzn: Number(e.target.value) } : x)))} placeholder="₼" />
-            <input className="input" value={pk.priceId} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, priceId: e.target.value } : x)))} placeholder="Price ID (pri_…)" />
+            <input className="input" value={pk.priceId} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, priceId: e.target.value } : x)))} placeholder="Product ID (prod_…)" />
             <label className="faint" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
               <input type="checkbox" checked={pk.enabled} onChange={(e) => setPacks((l) => l.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))} /> satışda
             </label>

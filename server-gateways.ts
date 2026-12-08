@@ -151,7 +151,7 @@ export interface PurchaseOrder {
 }
 
 /** Grants the plan time or the credits for a paid order. Call only after recordPayment() returned true. */
-export async function fulfilPurchase(order: PurchaseOrder, provider: string) {
+export async function fulfilPurchase(order: PurchaseOrder, provider: string, extra?: { subId?: string; portal?: string }) {
   const b = await getBilling();
   if (order.kind === "pack") {
     const pack = b.packs.find((p) => p.id === order.item);
@@ -167,7 +167,7 @@ export async function fulfilPurchase(order: PurchaseOrder, provider: string) {
   const until = new Date(startMs);
   if (order.period === "year") until.setFullYear(until.getFullYear() + 1);
   else until.setMonth(until.getMonth() + 1);
-  await grantPlan(order.user_id, order.item as PlanId, until, { provider, period: order.period, addCredits: true });
+  await grantPlan(order.user_id, order.item as PlanId, until, { provider, period: order.period, addCredits: true, subId: extra?.subId, portal: extra?.portal });
 }
 
 /** What is being bought and its AZN price (server-side prices only — never trust the client). */

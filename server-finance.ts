@@ -25,6 +25,8 @@ export interface FinanceSettings {
   localFeePct: number; // Epoint / Payriff contract rate // NOWPayments fee estimate
   paddleFeePct: number; // used only when Paddle didn't report the fee
   paddleFeeFixedUsd: number;
+  creemFeePct: number; // Creem: 3.9% + $0.40 per sale (webhook doesn't report the fee)
+  creemFeeFixedUsd: number;
 }
 
 const DEFAULTS: FinanceSettings = {
@@ -37,6 +39,8 @@ const DEFAULTS: FinanceSettings = {
   localFeePct: 2,
   paddleFeePct: 5,
   paddleFeeFixedUsd: 0.5,
+  creemFeePct: 3.9,
+  creemFeeFixedUsd: 0.4,
 };
 
 export async function getFinanceSettings(): Promise<FinanceSettings> {
@@ -89,6 +93,7 @@ export async function financeReport(kind: "month" | "quarter" | "year", year: nu
       fee =
         p.provider === "crypto" ? (g * s.cryptoFeePct) / 100
         : p.provider === "epoint" || p.provider === "payriff" ? (g * s.localFeePct) / 100
+        : p.provider === "creem" ? (g * s.creemFeePct) / 100 + s.creemFeeFixedUsd
         : (g * s.paddleFeePct) / 100 + s.paddleFeeFixedUsd;
     }
     const net = p.earnings_cents != null ? toUsd(p.earnings_cents / 100, p.currency) : Math.max(0, g - tax - fee);
@@ -122,8 +127,8 @@ export async function financeReport(kind: "month" | "quarter" | "year", year: nu
   const subsTotal = subsPaid.reduce((n, x) => n + x.amount, 0);
 
   // ---- Taxes (estimate) ----
-  // Paddle is the reseller (Merchant of Record): what we receive from it is our revenue; sales tax it
-  // collected from customers is Paddle's, not ours. Crypto: we are the seller, so gross counts.
+  // Creem/Paddle are resellers (Merchant of Record): what we receive from it is our revenue; sales tax it
+  // collected from customers is theirs, not ours. Crypto: we are the seller, so gross counts.
   const taxBaseUsd = earnings + otherIncome;
   const taxBaseAzn = taxBaseUsd * s.usdAzn;
   const simplifiedTaxAzn = (taxBaseAzn * s.taxRatePct) / 100;
@@ -185,7 +190,7 @@ export function financeRouter(): Router {
     ah(async (req, res) => {
       const cur = await getFinanceSettings();
       const next = { ...cur };
-      for (const k of ["taxRatePct", "dsmfMonthlyAzn", "otherMonthlyAzn", "usdAzn", "cryptoFeePct", "localFeePct", "paddleFeePct", "paddleFeeFixedUsd"] as const) {
+      for (const k of ["taxRatePct", "dsmfMonthlyAzn", "otherMonthlyAzn", "usdAzn", "cryptoFeePct", "localFeePct", "creemFeePct", "creemFeeFixedUsd", "paddleFeePct", "paddleFeeFixedUsd"] as const) {
         const v = Number(req.body?.[k]);
         if (req.body?.[k] !== undefined && Number.isFinite(v) && v >= 0 && v <= 100_000) next[k] = v;
       }

@@ -44,7 +44,7 @@ Finance: `server-finance.ts` / `ui-Finance.tsx` → Admin → Maliyyə: income (
 Native apps: `native/` Capacitor shell loading flexmind.app (UA "FlexApp"); `lib-native.ts` hides purchases inside the iOS app (App Store 3.1.1).
 
 ## Pricing
-Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans: Free 40 msgs/day; paid 500 and 2000/day. Payments via Paddle (Merchant of Record).
+Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans: Free 40 msgs/day; paid 500 and 2000/day. Card payments worldwide via **Creem** (Merchant of Record, `server-creem.ts`; CREEM_API_KEY + CREEM_WEBHOOK_SECRET; webhook /api/billing/webhook/creem; Creem product IDs prod_… go in Admin → Planlar). Paddle REJECTED Flex on 2026-12-08 (no AI/chatbot products) — its code stays dormant. Local AZN: Epoint/Payriff.
 
 ## Known gotchas
 - iOS 26 home-screen bug: keep `apple-mobile-web-app-status-bar-style` = `default` (opaque). Translucent leaves an unpaintable bottom strip. Changing it needs the icon re-added.
@@ -58,7 +58,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 ## Still to do (owner)
 1. Google Cloud billing — account created, needs a $30 prepayment to activate (owner postponed all payments on 2026-12-07). Gemini stays on free-tier quota until then.
 2. Railway: move from Trial to Hobby before ~31 Dec.
-3. Paddle: verify flexmind.app, create remaining price IDs, sandbox test.
+3. Creem (Paddle rejected AI): sign up at creem.io, KYC, create products (Plus/Pro month+year, packs), put prod_ IDs in Admin → Planlar, keys + webhook in Railway, test mode first.
 4. Google OAuth: DONE 2026-12-07 — client "Flex" in Google Cloud project "My Project 51916", consent screen In production (no logo, basic scopes; logo later needs Search Console domain verification). Drive/Gmail/Calendar connector scopes are sensitive → need Google verification before public use.
 5. VÖEN activity code 62.01; USD bank account.
 6. Railway APP_URL=https://flexmind.app, GOOGLE_CLIENT_ID/SECRET: set 2026-12-07.
@@ -80,3 +80,4 @@ Native push (APNs/FCM); Paddle self-serve team checkout.
 - 2026-12-08: owner preferred the earlier app look → removed the composer mode row, restored glass blur on top buttons, removed screen fade.
 - 2026-12-08 (afternoon): Library viewer swipes; sidebar: all files, tasks, multi-select, project badges, plan chip, language, help, install, legal links.
 - 2026-12-08 (evening): launch prep — Google connector gate, support auto-reply, translation rules + reset, /api/status, splash cookie, library skeleton fix.
+- 2026-12-08 (late): Paddle rejected Flex → Creem integration (checkout, signed webhook, renewals via subscription.paid, customer portal link), legal/pricing/services/finance switched to Creem.

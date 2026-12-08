@@ -21,7 +21,8 @@ import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest, UserRow } from "./server-auth.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { cryptoConfigured } from "./server-crypto.ts";
-import { localGateways } from "./server-gateways.ts";
+import { fulfilPurchase, localGateways, priceOf } from "./server-gateways.ts";
+import { createCreemOrder, creemCheckout, creemConfigured, creemTestMode, creemWebhookRouter } from "./server-creem.ts";
 
 export type PlanId = "free" | "plus" | "pro";
 
@@ -439,6 +440,21 @@ export function billingWebhookRouter(): Router {
     paddleWebhook(req, res).catch(() => res.status(500).end());
   });
   r.get("/pay", payPage);
+  // Creem (card payments worldwide). Signature-checked; grants plans/credits once per order.
+  r.use(
+    creemWebhookRouter({
+      recordPayment,
+      fulfil: (order, provider, extra) => fulfilPurchase(order, provider, extra),
+      extendTo: async (userId, until, subId) => {
+        const u = await one<{ plan: string; plan_until: string | null; plan_period: string | null }>("select plan, plan_until, plan_period from users where id = $1", [userId]);
+        if (!u || u.plan === "free") return false;
+        // Already covered (first period, or a repeated event) → nothing to do.
+        if (u.plan_until && new Date(u.plan_until).getTime() >= until.getTime() - 86_400_000) return false;
+        await grantPlan(userId, u.plan as PlanId, until, { provider: "creem", period: u.plan_period ?? "month", subId, addCredits: true });
+        return true;
+      },
+    })
+  );
   return r;
 }
 
@@ -493,7 +509,7 @@ export function billingRouter(): Router {
       const fmt = (id: string) => (id && local?.prices[id]) || null;
       res.setHeader("Cache-Control", "private, no-store");
       res.json({
-        providers: { card: paddleConfigured(), local: localGateways().length > 0, crypto: cryptoConfigured() },
+        providers: { card: creemConfigured() || paddleConfigured(), local: localGateways().length > 0, crypto: cryptoConfigured() },
         gateways: localGateways(),
         currency: local?.currency || null,
         plans: plans.map(({ priceIdMonth, priceIdYear, ...p }) => ({
@@ -512,7 +528,7 @@ export function billingRouter(): Router {
     "/checkout",
     requireUser,
     ah(async (req: AuthedRequest, res) => {
-      if (!paddleConfigured()) throw new HttpError(503, "Kartla ödəniş hələ aktiv deyil.");
+      if (!creemConfigured() && !paddleConfigured()) throw new HttpError(503, "Kartla ödəniş hələ aktiv deyil.");
       const b = await getBilling();
       const kind = req.body?.kind === "pack" ? "pack" : "plan";
       const period = req.body?.period === "year" ? "year" : "month";
@@ -525,6 +541,20 @@ export function billingRouter(): Router {
         variant = b.packs.find((x) => x.id === item && x.enabled)?.priceId ?? "";
       }
       if (!variant) throw new HttpError(400, "Bu seçim hələ satışda deyil.");
+      if (creemConfigured()) {
+        // Creem: variant = Creem product id (prod_…). Our order id travels as request_id.
+        const price = await priceOf(kind, item, period);
+        const orderId = await createCreemOrder(req.user!.id, kind, item, period, price.usd);
+        const base = config.appUrl || `${req.protocol}://${req.get("host")}`;
+        const url = await creemCheckout({
+          productId: variant,
+          orderId,
+          email: req.user!.email,
+          successUrl: `${base}/#/settings/credits?paid=1`,
+          meta: { orderId, userId: req.user!.id, kind, item, period },
+        });
+        return void res.json({ url });
+      }
       void origin;
       const url = await paddleCheckout(variant, { user_id: req.user!.id, kind, item, period });
       res.json({ url });
@@ -541,7 +571,7 @@ export function billingRouter(): Router {
         `select count(*) filter (where plan = 'plus' and plan_until > now())::int as plus,
                 count(*) filter (where plan = 'pro' and plan_until > now())::int as pro from users`
       );
-      res.json({ settings: await getBilling(), paddle: paddleConfigured(), sandbox: sandbox(), subscribers: stats, revenueMonth: await revenueThisMonth() });
+      res.json({ settings: await getBilling(), paddle: paddleConfigured(), creem: creemConfigured(), creemTest: creemTestMode(), sandbox: sandbox(), subscribers: stats, revenueMonth: await revenueThisMonth() });
     })
   );
 

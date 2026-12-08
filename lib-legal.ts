@@ -8,7 +8,7 @@
 
 export const LEGAL = {
   product: "Flex",
-  // Seller / data controller as registered with the tax authority (must match the Paddle account).
+  // Seller / data controller as registered with the tax authority (must match the payment provider account).
   operator: {
     az: "Fərdi sahibkar Şərif Şahmurov (VÖEN 1606189902)",
     en: "Sharif Shahmurov, sole proprietor (Azerbaijan TIN/VÖEN 1606189902)",
@@ -78,7 +78,7 @@ ${P} səhv, natamam və ya köhnəlmiş məlumat verə bilər. Nəticələr tibb
 - **Avtomatik yenilənmə.** Abunəlik ləğv edilənə qədər hər dövrün sonunda eyni qiymətə avtomatik yenilənir və seçdiyiniz ödəniş üsulundan haqq tutulur.
 - **Ləğv etmə.** Abunəliyi istənilən vaxt **Ayarlar → Kreditlər və planlar → Abunəliyi idarə et** bölməsindən ləğv edə bilərsiniz. Ləğvdən sonra plan ödənilmiş dövrün sonunadək işləyir, sonra pulsuz plana keçir.
 - **Kredit paketləri** birdəfəlik alışdır və müddəti bitmir (hesab silinməyənə qədər).
-- **Ödəniş tərəfdaşı.** Onlayn sifarişlər **Paddle.com** tərəfindən emal olunur. Paddle sifarişlərimiz üzrə satıcı (Merchant of Record) kimi çıxış edir, ödənişi qəbul edir, vergini (ƏDV/satış vergisi) hesablayır və qəbz göndərir. Kart məlumatlarınız bizə gəlmir.
+- **Ödəniş tərəfdaşı.** Beynəlxalq kart ödənişləri **Creem** (creem.io) tərəfindən emal olunur. Creem sifarişlərimiz üzrə satıcı (Merchant of Record) kimi çıxış edir, ödənişi qəbul edir, vergini (ƏDV/satış vergisi) hesablayır və qəbz göndərir. Azərbaycan kartları ilə manat ödənişi lisenziyalı yerli ödəniş təşkilatı vasitəsilə aparıla bilər. Kart məlumatlarınız bizə gəlmir.
 - Qiymətlər yerli valyutada təxmini göstərilə bilər; yekun məbləğ və vergi ödəniş səhifəsində göstərilir.
 - Qiymət dəyişikliyi barədə ən azı 14 gün əvvəl xəbər veririk. Yeni qiymət növbəti yenilənmədən qüvvəyə minir.
 - Geri qaytarma qaydaları [Geri qaytarma siyasətində](/refund-policy) göstərilib.
@@ -162,7 +162,7 @@ ${P} can be wrong, incomplete or out of date. Output is not medical, legal, fina
 - **Auto-renewal.** Subscriptions renew automatically at the end of each period at the same price, and your chosen payment method is charged, until you cancel.
 - **Cancellation.** You can cancel at any time in **Settings → Credits & plans → Manage subscription**. After cancelling, the plan stays active until the end of the paid period and then moves to the free plan.
 - **Credit packs** are one-time purchases and do not expire while your account exists.
-- **Payment partner.** Our order process is conducted by our online reseller **Paddle.com**. Paddle.com is the Merchant of Record for all our orders. Paddle provides all customer service inquiries and handles returns. Your card details never reach us.
+- **Payment partner.** International card payments are processed by **Creem** (creem.io), our online reseller and Merchant of Record: it takes the payment, calculates VAT/sales tax and sends the receipt. Payments in AZN with Azerbaijani cards may be handled by a licensed local payment provider. Your card details never reach us.
 - Prices may be shown as an estimate in your local currency; the final amount and tax are shown at checkout.
 - We give at least 14 days' notice of price changes. A new price applies from your next renewal.
 - Refunds are covered by our [Refund Policy](/refund-policy).
@@ -273,7 +273,7 @@ Hesab yaradanda bu siyasətə əsasən məlumatlarınızın emalına razılıq v
 Məlumatlarınızı **satmırıq**. Yalnız xidmətin işləməsi üçün aşağıdakı provayderlərə ötürürük:
 - **Google LLC.** Gemini API (mətn, şəkil, video, səs cavabları), Google ilə giriş və şriftlər (Google Fonts).
 - **Railway Corp.** Server və verilənlər bazası (hosting).
-- **Paddle.com Market Ltd.** Ödənişlər (satıcı/Merchant of Record): ad, e-poçt, ölkə, ödəniş məlumatları. Kart məlumatları birbaşa Paddle-a daxil edilir və bizdə saxlanmır.
+- **Creem** (creem.io). Ödənişlər (satıcı/Merchant of Record): ad, e-poçt, ölkə, ödəniş məlumatları. Kart məlumatları birbaşa Creem-ə daxil edilir və bizdə saxlanmır.
 - **Resend**: hesab məktubları (şifrə yeniləmə, e-poçt təsdiqi) üçün e-poçt ünvanınız.
 - **fal.ai** və **Runway AI, Inc.** Bu video mühərriklərindən birini seçəndə sorğunuz onlara göndərilir.
 - **Anthropic PBC** (Claude) və **OpenAI** (GPT): yalnız bu tərəfdaş modellərdən birini özünüz seçəndə həmin söhbətin mesajları onlara göndərilir.
@@ -383,7 +383,7 @@ By creating an account you consent to processing as described here. You can with
 We **do not sell** your data. We pass it only to providers that run the service:
 - **Google LLC.** The Gemini API (text, image, video and voice), Google sign-in, and fonts (Google Fonts).
 - **Railway Corp.** Servers and database (hosting).
-- **Paddle.com Market Ltd.** Payments (Merchant of Record): name, email, country and payment details. Card details are entered directly with Paddle and are never stored by us.
+- **Creem** (creem.io). Payments (Merchant of Record): name, email, country and payment details. Card details are entered directly with Creem and are never stored by us.
 - **Resend**: your email address, for account emails (password reset, email confirmation).
 - **fal.ai** and **Runway AI, Inc.** They receive your request when you choose one of their video engines.
 - **Anthropic PBC** (Claude) and **OpenAI** (GPT): only when you pick one of these partner models yourself, the messages of that chat are sent to them.
@@ -594,7 +594,7 @@ const refund: LegalDoc = {
     en: "Refunds for subscriptions and credit packs",
   },
   body: {
-    az: `Bu siyasət ${P}-də edilən ödənişlərə aiddir. Ödənişlər **Paddle.com** tərəfindən emal olunur. Paddle sifarişlərimiz üzrə satıcıdır (Merchant of Record) və geri qaytarmanı da o həyata keçirir.
+    az: `Bu siyasət ${P}-də edilən ödənişlərə aiddir. Beynəlxalq kart ödənişləri **Creem** (creem.io) tərəfindən emal olunur. Creem sifarişlərimiz üzrə satıcıdır (Merchant of Record) və geri qaytarmanı da o həyata keçirir.
 
 ## 1. 14 günlük zəmanət
 - İlk dəfə pullu plan və ya kredit paketi alırsınızsa, ödənişdən sonrakı **14 gün ərzində** səbəb göstərmədən pulunuzu geri tələb edə bilərsiniz.
@@ -619,11 +619,11 @@ const refund: LegalDoc = {
 - İstehlakçı hüquqları haqqında yerli qanun daha çox hüquq verirsə, qanun üstünlük təşkil edir.
 
 ## 6. Necə müraciət etmək olar
-- Paddle-ın göndərdiyi qəbzdəki keçid vasitəsilə birbaşa **paddle.net** saytından, və ya
+- Creem-in göndərdiyi qəbzdəki keçid vasitəsilə, və ya
 - ${E} ünvanına${WA ? ` və ya WhatsApp-a (${WA})` : ""} hesabınızın e-poçtu və sifariş nömrəsi ilə yazın.
 
 Geri qaytarma ödəniş etdiyiniz üsula edilir. Bankınızdan asılı olaraq 5–10 iş günü çəkə bilər.`,
-    en: `This policy covers payments made on ${P}. Payments are processed by **Paddle.com**, which is the Merchant of Record for our orders and issues refunds.
+    en: `This policy covers payments made on ${P}. International card payments are processed by **Creem** (creem.io), which is the Merchant of Record for our orders and issues refunds.
 
 ## 1. 14-day guarantee
 - If you buy a paid plan or a credit pack for the first time, you can request a full refund **within 14 days** of payment, no questions asked.
@@ -648,7 +648,7 @@ Geri qaytarma ödəniş etdiyiniz üsula edilir. Bankınızdan asılı olaraq 5�
 - If local consumer law gives you more rights, the law takes precedence.
 
 ## 6. How to request a refund
-- Through **paddle.net** using the link in the receipt Paddle emailed you, or
+- Through the link in the receipt Creem emailed you, or
 - by emailing ${E}${WA ? ` or messaging us on WhatsApp (${WA})` : ""} with your account email and order number.
 
 Refunds go back to the original payment method and may take 5–10 business days depending on your bank.`,

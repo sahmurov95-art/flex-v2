@@ -94,3 +94,9 @@ EPOINT_PUBLIC_KEY=
 EPOINT_PRIVATE_KEY=
 # Payriff: callback URL is sent automatically with each order
 PAYRIFF_SECRET_KEY=
+
+# Card payments worldwide — Creem (Merchant of Record; accepts AI products and Azerbaijani sellers).
+# Creem → Developers: API key ("creem_test_…" = test mode) and webhook signing secret.
+# Webhook URL: https://flexmind.app/api/billing/webhook/creem  (events: checkout.completed, subscription.paid)
+CREEM_API_KEY=
+CREEM_WEBHOOK_SECRET=

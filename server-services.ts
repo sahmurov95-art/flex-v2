@@ -10,7 +10,7 @@ import { config } from "./server-config.ts";
 import { ah } from "./server-http.ts";
 import { requireAdmin, requireUser, appleConfigured, githubLoginConfigured } from "./server-auth.ts";
 import { getCostSettings } from "./server-costs.ts";
-import { paddleConfigured } from "./server-billing.ts";
+import { creemConfigured } from "./server-creem.ts";
 import { cryptoConfigured } from "./server-crypto.ts";
 import { localGateways } from "./server-gateways.ts";
 import { emailConfigured } from "./server-email.ts";
@@ -55,7 +55,7 @@ const SERVICES: ServiceDef[] = [
   { id: "openai", name: "OpenAI (GPT)", group: "ai", purpose: "Pullu planlarda GPT modeli.", configured: () => env("OPENAI_API_KEY") && getSettings().engines.chatOpenAI, optional: true, autopay: "topup", costHint: "Kredit əvvəlcədən alınır", costId: "openai", url: "https://platform.openai.com/settings/organization/billing" },
 
   // ---- Money in ----
-  { id: "paddle", name: "Paddle", group: "money", purpose: "Kartla ödəniş (bütün dünya), vergini də onlar ödəyir. Hər satışdan komissiya tutulur.", configured: () => paddleConfigured(), autopay: "none", costHint: "Hər satışdan 5% + $0.50", costId: "paddle", url: "https://vendors.paddle.com/" },
+  { id: "creem", name: "Creem", group: "money", purpose: "Kartla ödəniş (bütün dünya, Apple/Google Pay), satıcı və vergi ödəyicisi onlardır. Hər satışdan komissiya tutulur.", configured: () => creemConfigured(), autopay: "none", costHint: "Hər satışdan 3.9% + $0.40 · çıxarış 1%", url: "https://www.creem.io/dashboard" },
   { id: "epoint", name: "Epoint / Payriff", group: "money", purpose: "Azərbaycan kartları ilə manatla ödəniş (Visa, Mastercard, Apple/Google Pay).", configured: () => localGateways().length > 0, optional: true, autopay: "none", costHint: "Hər ödənişdən müqavilədəki %", url: "https://epoint.az/" },
 
   // ---- Sign-in & connectors ----
