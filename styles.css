@@ -1580,3 +1580,7 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
 .svc-pill.bad { color: #e5484d; border-color: rgba(229, 72, 77, 0.4); }
 .svc-pill.warn { color: #f5b400; border-color: rgba(255, 196, 0, 0.45); }
 .svc-pill.off { color: var(--text-3); }
+
+/* Core cards: never leave one card alone on a row (2×2 on tablets, 4 in a row on wide screens). */
+@media (min-width: 640px) { .lp-core { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1180px) { .lp-core { grid-template-columns: repeat(4, 1fr); max-width: 1240px; margin-left: auto; margin-right: auto; } }
