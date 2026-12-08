@@ -63,6 +63,8 @@ export class VoiceSession {
   private pending: Int16Array[] = [];
   private pendingLen = 0;
   private playhead = 0;
+  /** Output chain: compressor → gain. Evens out loud/quiet parts and lifts quiet phones. */
+  private out: AudioNode | null = null;
   private sources = new Set<AudioBufferSourceNode>();
   private ready = false;
   muted = false;
@@ -77,6 +79,9 @@ export class VoiceSession {
 
   async start(token: string, language: string) {
     this.h.onState("connecting");
+    // iPhone: our UI sounds set the page's audio session to "ambient" (quiet, muted by the silent switch,
+    // ducked by other audio). A voice call needs the normal play-and-record route → let Safari choose ("auto").
+    setAudioSession("auto");
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -89,6 +94,18 @@ export class VoiceSession {
 
     this.ctx = new AudioContext();
     await this.ctx.resume();
+    // Echo cancellation makes phones play the other side quieter and "pump" the volume; a gentle compressor
+    // plus make-up gain keeps Flex's voice clear and steady on every phone.
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -26;
+    comp.knee.value = 18;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.25;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 1.9;
+    comp.connect(gain).connect(this.ctx.destination);
+    this.out = comp;
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
     await this.ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
@@ -178,7 +195,7 @@ export class VoiceSession {
     }
     const node = this.ctx.createBufferSource();
     node.buffer = buffer;
-    node.connect(this.ctx.destination);
+    node.connect(this.out ?? this.ctx.destination);
     this.playhead = Math.max(this.playhead, this.ctx.currentTime + 0.02);
     node.start(this.playhead);
     this.playhead += buffer.duration;
@@ -290,6 +307,8 @@ export class VoiceSession {
     this.node?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.ctx?.close().catch(() => {});
+    this.out = null;
+    setAudioSession("ambient"); // back to the quiet mode for UI sounds
     this.h.onState("closed");
   }
 }
@@ -318,5 +337,15 @@ export function setVoiceName(v: string) {
     localStorage.setItem("flex.voice", v);
   } catch {
     /* ignore */
+  }
+}
+
+/** Safari 17+ page audio session (no-op elsewhere). */
+function setAudioSession(type: "auto" | "ambient") {
+  try {
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = type;
+  } catch {
+    /* not supported */
   }
 }
