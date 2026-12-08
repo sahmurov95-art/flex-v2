@@ -20,6 +20,7 @@ Flex is a global AI assistant (like Claude/ChatGPT). It also powers "Vi" on vivi
 - Partner chat (`server-providers.ts`): Claude Sonnet / Claude Opus (ANTHROPIC_API_KEY) and GPT (OPENAI_API_KEY). OFF until key is set AND Admin → Engines switch is on. Paid plans only, no tools, falls back to Gemini.
 - Images: Gemini + fal.ai (Flux). Video: Gemini Veo, Runway gen4.5 (RUNWAY_API_KEY, default engine when set), fal.ai Seedance.
 - Voice (Gemini Live, camera/screen share with `point_at` markers; 8 selectable voices `LIVE_VOICES`/`VOICES`, plasma-ball orb `ui-ElectricOrb.tsx` reacting to loudness), TTS (`/v1/tts` for viviinn).
+- Identity (`IDENTITY_RULES` in server-ai.ts, used by chat, voice, tasks — not by /v1 Vi): "founded in 2026 in Baku by Sharif Shahmurov (az: Şərif Şahmurov)" + mission, in the user's language; never invent company details; if asked about the tech, honestly mention partner models incl. Gemini.
 - Flex does not train models. "Memory" = up to 40 facts per user in DB, injected into the prompt.
 
 ## Product features (done)
