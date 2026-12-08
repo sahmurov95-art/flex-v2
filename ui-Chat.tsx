@@ -8,6 +8,7 @@ import { playSound } from "./lib-sound";
 import { Composer } from "./ui-Composer";
 import type { Attachment, ComposerOptions } from "./ui-Composer";
 import { MessageView } from "./ui-MessageView";
+import { cachedChat, loadChat, rememberChat } from "./lib-chatcache";
 import { FlexMark } from "./ui-Logo";
 import { IconArrowDown, IconCode, IconImage, IconPencil, IconSparkle } from "./ui-Icons";
 import { ShowcaseGallery } from "./ui-Showcase";
@@ -40,6 +41,9 @@ const DEFAULT_OPTS: ComposerOptions = {
 
 let tempId = 0;
 const localId = () => `local-${++tempId}`;
+/** Same messages (ids + content) → keep the current array so nothing re-renders or jumps. */
+const sameThread = (a: Message[], b: Message[]) =>
+  a.length === b.length && a.every((m, i) => m.id === b[i].id && m.content === b[i].content);
 
 export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId = null, startMode = null }: Props) {
   const { t, lang, instructions, user, setCredits, upsertConversation, conversations, toast, config } = useApp();
@@ -94,21 +98,42 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       return;
     }
     let cancelled = false;
-    setLoading(true);
-    setMessages([]);
-    api<{ conversation: { title: string }; messages: Message[] }>(`/conversations/${conversationId}`)
+    // Opened before (or prefetched on touch): show it instantly, refresh quietly in the background.
+    const hit = cachedChat(conversationId);
+    stickRef.current = true;
+    if (hit) {
+      setMessages(hit.messages);
+      setTitle(hit.title);
+      setLoading(false);
+    } else {
+      setLoading(true);
+      setMessages([]);
+    }
+    loadChat(conversationId)
       .then((r) => {
         if (cancelled) return;
-        setMessages(r.messages);
-        setTitle(r.conversation.title);
-        stickRef.current = true;
+        setMessages((cur) => (hit && sameThread(cur, r.messages) ? cur : r.messages));
+        setTitle(r.title);
       })
-      .catch((e) => !cancelled && toast((e as Error).message))
+      .catch((e) => !cancelled && !hit && toast((e as Error).message))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep the cache in step with what is on screen (new messages, finished answers).
+  useEffect(() => {
+    if (conversationId && !loading && messages.length) rememberChat(conversationId, { title: cachedChat(conversationId)?.title ?? "", messages });
+  }, [conversationId, loading, messages]);
+
+  // The skeleton only appears when loading is actually slow, so quick switches never flash it.
+  const [showSkel, setShowSkel] = useState(false);
+  useEffect(() => {
+    if (!loading) return setShowSkel(false);
+    const t = window.setTimeout(() => setShowSkel(true), 280);
+    return () => window.clearTimeout(t);
+  }, [loading]);
 
   useEffect(() => {
     const c = conversations.find((x) => x.id === conversationId);
@@ -457,7 +482,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         }}
       >
         <div className="thread-inner">
-          {loading && (
+          {loading && showSkel && (
             <div className="skeleton-thread" aria-busy="true">
               <div className="sk sk-user" />
               <div className="sk sk-line" />

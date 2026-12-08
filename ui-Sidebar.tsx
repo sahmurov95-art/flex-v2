@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./lib-api";
+import { prefetchChat } from "./lib-chatcache";
 import type { Conversation } from "./lib-api";
 import { useApp, useDismiss } from "./state";
 import { playSound } from "./lib-sound";
@@ -252,6 +253,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
                 key={c.id}
                 className={`history-item${c.id === activeId ? " active" : ""}${selecting ? " selecting" : ""}${picked.has(c.id) ? " picked" : ""}`}
                 onClick={() => (selecting ? togglePick(c.id) : editing !== c.id && onNavigate(`/c/${c.id}`))}
+                onPointerDown={() => !selecting && prefetchChat(c.id)}
               >
                 {selecting && (
                   <span className={`pick-box${picked.has(c.id) ? " on" : ""}`} aria-hidden>
