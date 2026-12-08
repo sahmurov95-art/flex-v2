@@ -198,7 +198,7 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
 
 /** Support form — used on the landing page and in Settings → Support. */
 export function ContactForm({ defaultEmail = "", compact = false }: { defaultEmail?: string; compact?: boolean }) {
-  const { t, toast } = useApp();
+  const { t, toast, lang } = useApp();
   const [email, setEmail] = useState(defaultEmail);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -209,7 +209,7 @@ export function ContactForm({ defaultEmail = "", compact = false }: { defaultEma
     e.preventDefault();
     setBusy(true);
     try {
-      await api("/support", { method: "POST", body: { email, message, website: hp, page: location.pathname + location.hash } });
+      await api("/support", { method: "POST", body: { email, message, website: hp, page: location.pathname + location.hash, lang } });
       setSent(true);
       setMessage("");
     } catch (err) {

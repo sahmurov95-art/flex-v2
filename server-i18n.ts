@@ -7,6 +7,7 @@ import type { Router } from "express";
 import { ai, CHAT_MODELS, FALLBACK_MODELS, LANGUAGE_NAMES } from "./server-ai.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError } from "./server-http.ts";
+import { requireAdmin, requireUser } from "./server-auth.ts";
 import { LANGUAGES, SOURCE_DICT } from "./lib-i18n.ts";
 
 type Dict = Record<string, string>;
@@ -31,7 +32,9 @@ async function translateChunk(lang: string, chunk: Dict): Promise<Dict> {
   const prompt =
     `Translate the VALUES of this JSON object (UI strings of "Flex", an AI assistant app) from English into ${name} (${lang}).\n` +
     `Rules: keep every key unchanged; keep placeholders like {terms} or {n} exactly; keep the brand names Flex, Flex Pro, Flex Flash, GitHub, Google, Runway untranslated; ` +
-    `natural, concise app-UI wording a native speaker would expect; same punctuation style. Return ONLY the JSON object.\n\n` +
+    `natural, concise app-UI wording a native speaker would expect (as in the ChatGPT or Claude apps in that language); same punctuation style. ` +
+    `Use the polite/formal "you" where the language has one, short button labels (1–3 words), and the common local terms for: chat, prompt, credits, plan, subscription, upload, download, settings, sign in, sign out. ` +
+    `Do not add explanations, quotes or emojis that are not in the source. Return ONLY the JSON object.\n\n` +
     JSON.stringify(chunk);
   for (const model of [CHAT_MODELS["flex-flash"].id, ...FALLBACK_MODELS]) {
     try {
@@ -69,6 +72,19 @@ async function buildDict(lang: string): Promise<Dict | null> {
 
 export function i18nRouter(): Router {
   const r = express.Router();
+  // Admin: throw away a language's cached translation so it is translated again (with the current rules).
+  r.post(
+    "/admin/reset",
+    requireUser,
+    requireAdmin,
+    ah(async (req, res) => {
+      const lang = String(req.body?.lang ?? "");
+      if (!LANGUAGES.some((l) => l.code === lang) || lang === "az" || lang === "en") throw new HttpError(400, "Dil tapılmadı.");
+      await q("delete from settings where key = $1", [`i18n:${lang}`]);
+      memory.delete(lang);
+      res.json({ ok: true });
+    })
+  );
   r.get(
     "/:lang",
     ah(async (req, res) => {

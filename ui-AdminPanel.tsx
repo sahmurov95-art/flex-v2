@@ -36,6 +36,7 @@ const ENGINE_LABELS: Record<string, string> = {
   voice: "Səsli söhbət",
   chatClaude: "Claude modelləri (ANTHROPIC_API_KEY)",
   chatOpenAI: "OpenAI GPT (OPENAI_API_KEY)",
+  googleConnectors: "Google Drive / Gmail / Təqvim qoşulması — Google yoxlaması bitəndən sonra aç (admin həmişə görür)",
 };
 
 /** Standalone page, or embedded inside Settings (no own scroll/title). */
@@ -247,6 +248,31 @@ export function AdminPanel({ embedded = false, onNavigate }: { embedded?: boolea
               />
             </div>
           ))}
+        </div>
+
+        <h3>Tərcümələr</h3>
+        <div className="card">
+          <p className="faint" style={{ fontSize: 13, margin: "0 0 10px" }}>
+            Azərbaycan və ingilis dili əl ilə yazılıb, qalan dillər avtomatik tərcümədir. Bir dildə səhv görsən, onu yenidən tərcümə etdir — bu dilin ilk açılışında yenidən hazırlanacaq.
+          </p>
+          <div className="i18n-reset">
+            {["tr", "ru", "de", "fr", "es", "ar"].map((code) => (
+              <button
+                key={code}
+                className="btn btn-secondary"
+                onClick={async () => {
+                  try {
+                    await api("/i18n/admin/reset", { method: "POST", body: { lang: code } });
+                    toast(`${code.toUpperCase()}: yenidən tərcümə olunacaq`);
+                  } catch (e) {
+                    toast((e as Error).message);
+                  }
+                }}
+              >
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
 
         <ApiKeys />

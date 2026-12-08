@@ -8,6 +8,16 @@ import { requireAdmin, requireUser, userFromToken } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, rateLimit, UUID_RE } from "./server-http.ts";
+import { actionMail, sendEmail } from "./server-email.ts";
+import { config } from "./server-config.ts";
+
+/** "We got your message" — sent once per message so people know it didn't vanish. */
+const RECEIVED: Record<string, { s: string; t: string; b: string; btn: string; f: string }> = {
+  az: { s: "Müraciətinizi aldıq — Flex", t: "Mesajınız bizə çatdı", b: "Təşəkkür edirik! Müraciətinizi aldıq və adətən 24 saat ərzində cavab veririk. Əlavə məlumat yazmaq istəsəniz, bu məktuba cavab verin.", btn: "Flex-i aç", f: "Bu avtomatik təsdiq məktubudur." },
+  en: { s: "We got your message — Flex", t: "Your message reached us", b: "Thank you! We received your message and usually reply within 24 hours. To add anything, just reply to this email.", btn: "Open Flex", f: "This is an automatic confirmation." },
+  tr: { s: "Mesajınızı aldık — Flex", t: "Mesajınız bize ulaştı", b: "Teşekkürler! Mesajınızı aldık ve genellikle 24 saat içinde yanıtlıyoruz. Bir şey eklemek isterseniz bu e-postayı yanıtlayın.", btn: "Flex'i aç", f: "Bu otomatik bir onay e-postasıdır." },
+  ru: { s: "Мы получили ваше сообщение — Flex", t: "Ваше сообщение у нас", b: "Спасибо! Мы получили ваше сообщение и обычно отвечаем в течение 24 часов. Чтобы что-то добавить, просто ответьте на это письмо.", btn: "Открыть Flex", f: "Это автоматическое подтверждение." },
+};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -51,6 +61,11 @@ export function supportRouter(): Router {
         message,
         page,
       ]);
+      // Auto-reply (in the language the site was in). Never blocks the request.
+      const lang = String(req.body?.lang ?? "").slice(0, 5);
+      const m = RECEIVED[lang] ?? RECEIVED.en;
+      const mail = actionMail({ lang: RECEIVED[lang] ? lang : "en", title: m.t, body: m.b, button: m.btn, url: `${config.appUrl || "https://flexmind.app"}/`, foot: m.f });
+      void sendEmail(email, m.s, mail.text, mail.html).catch(() => {});
       res.status(201).json({ ok: true });
     })
   );

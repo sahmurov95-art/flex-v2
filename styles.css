@@ -1554,3 +1554,5 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
 .allfiles-chat { flex: none; }
 
 .search-box:has(.select-toggle) input { padding-right: 78px; }
+
+.i18n-reset { display: flex; flex-wrap: wrap; gap: 8px; }

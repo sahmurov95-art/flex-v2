@@ -5,6 +5,8 @@
  * - Tools are read-only for now; Flex never writes to a user's account.
  * - Gemini function calling drives the tools (see `connectorTools` used by server-chat.ts).
  */
+import { isAdminEmail } from "./server-config.ts";
+import { getSettings } from "./server-settings.ts";
 import crypto from "crypto";
 import express from "express";
 import type { Request, Response, Router } from "express";
@@ -766,6 +768,9 @@ export async function connectorTools(userId: string): Promise<ConnectorToolkit |
 // Routes: /api/connectors
 // ---------------------------------------------------------------------------
 
+/** Google's sensitive scopes need Google's app verification first: until the admin switches it on, only admins see it. */
+const googleOpen = (req: AuthedRequest) => googleConfigured() && (getSettings().engines.googleConnectors || isAdminEmail(req.user!.email));
+
 export function connectorsRouter(): Router {
   const r = express.Router();
 
@@ -873,7 +878,7 @@ export function connectorsRouter(): Router {
         const c = rows.find((x) => x.provider === id);
         return { id, available, locked, connected: Boolean(c), account: c?.account ?? null, connectedAt: c?.created_at ?? null };
       };
-      res.json({ connectors: [item("github", githubConfigured()), item("google", googleConfigured()), item("notion", notionConfigured())] });
+      res.json({ connectors: [item("github", githubConfigured()), item("google", googleOpen(req)), item("notion", notionConfigured())] });
     })
   );
 
@@ -964,7 +969,7 @@ export function connectorsRouter(): Router {
       const provider = req.params.provider;
       if ((await planOf(req.user!)).id === "free") throw new HttpError(403, "Qoşulmalar Plus və Pro planlarında mövcuddur.", "PLAN_REQUIRED");
       if (provider === "google") {
-        if (!googleConfigured()) throw new HttpError(503, "Google qoşulması hələ aktiv deyil.");
+        if (!googleOpen(req)) throw new HttpError(503, "Google qoşulması tezliklə aktiv olacaq.");
         const qs = new URLSearchParams({
           client_id: GOOGLE_ID(),
           redirect_uri: `${origin(req)}/api/connectors/google/callback`,

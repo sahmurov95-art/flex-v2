@@ -5,7 +5,7 @@ import { fileURLToPath } from "url";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import { assertConfig, config } from "./server-config.ts";
-import { migrate } from "./server-db.ts";
+import { migrate, q } from "./server-db.ts";
 import { enabledPartnerModels } from "./server-providers.ts";
 import { emailConfigured } from "./server-email.ts";
 import { appleConfigured, githubLoginConfigured } from "./server-auth.ts";
@@ -97,6 +97,16 @@ async function main() {
   app.use("/api", express.json({ limit: "12mb" }));
 
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
+  // For uptime monitors (UptimeRobot etc.): also checks the database. 503 when something is down.
+  app.get("/api/status", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      await Promise.race([q("select 1"), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000))]);
+      res.json({ ok: true, db: "ok" });
+    } catch {
+      res.status(503).json({ ok: false, db: "down" });
+    }
+  });
   app.get("/api/config", (_req, res) => {
     const s = getSettings();
     res.json({

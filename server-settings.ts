@@ -17,6 +17,8 @@ export interface AppSettings {
     voice: boolean;
     chatClaude: boolean;
     chatOpenAI: boolean;
+    /** Google Drive / Gmail / Calendar connector for everyone (admins always see it). Turn on after Google's verification. */
+    googleConnectors: boolean;
   };
   announcement: { enabled: boolean; text: string };
 }
@@ -34,6 +36,7 @@ const DEFAULTS: AppSettings = {
     // Partner chat models: off until the admin turns them on (and the API key is set).
     chatClaude: false,
     chatOpenAI: false,
+    googleConnectors: false,
   },
   announcement: { enabled: false, text: "" },
 };
