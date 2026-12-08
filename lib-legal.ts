@@ -667,7 +667,7 @@ const about: LegalDoc = {
     en: "Who is behind Flex, what it does and why",
   },
   body: {
-    az: `${P} (flexmind.app) — 2026-cı ildə **Şərif Şahmurov** tərəfindən Bakıda yaradılıb. Məqsədimiz video, şəkil, kod və ağıllı təhlil üçün dünyanın ən güclü süni intellekt alətlərini hər kəs üçün əlçatan etmək, hamısını bir sürətli və vahid platformada birləşdirməkdir.
+    az: `${P} (flexmind.app) — 2026-cı ildə **Şərif Şahmurov** tərəfindən Bakıda yaradılıb. Məqsədimiz sadədir: hər kəs bir sürətli və rahat tətbiqdə video və şəkil yarada, kod yaza və aydın cavablar ala bilsin.
 
 ## ${P} nə edir
 - **AI video** — mətndən və ya şəkildən kinematoqrafik video, 1080p-yə qədər.
@@ -678,7 +678,7 @@ const about: LegalDoc = {
 Hamısı bir pəncərədədir: Mətn, Şəkil, Video və Kod rejimləri arasında bir toxunuşla keçirsiniz. ${P} 42 dildə, telefonda və kompüterdə işləyir.
 
 ## Texnologiya
-${P} öz modellərini öyrətmir. O, aparıcı süni intellekt modelləri (Google Gemini və tərəfdaş mühərriklər) üzərində qurulub və onları vahid, sadə iş məkanında birləşdirir. Ətraflı: [Süni intellekt bildirişi](/ai-notice).
+${P} öz modellərini öyrətmir. Cavabları yaratmaq üçün tərəfdaşların süni intellekt modellərindən, o cümlədən Google Gemini-dən istifadə edir. Ətraflı: [Süni intellekt bildirişi](/ai-notice).
 
 ## Şirkət
 - Operator: ${O}
@@ -686,7 +686,7 @@ ${P} öz modellərini öyrətmir. O, aparıcı süni intellekt modelləri (Googl
 - Sayt: ${LEGAL.site}
 - E-poçt: support@flexmind.app${W ? `
 - WhatsApp: ${W}` : ""}`,
-    en: `${P} (flexmind.app) was founded in 2026 in Baku by **Sharif Shahmurov**. Our mission is to make the world's most powerful AI tools for video, images, coding and intelligent analysis accessible to anyone, in one fast, unified platform.
+    en: `${P} (flexmind.app) was founded in 2026 in Baku by **Sharif Shahmurov**. Our mission is simple: anyone should be able to create video and images, write code and get clear answers in one fast, easy app.
 
 ## What ${P} does
 - **AI video** — cinematic video from text or a photo, up to 1080p.
@@ -697,7 +697,7 @@ ${P} öz modellərini öyrətmir. O, aparıcı süni intellekt modelləri (Googl
 Everything lives in one window: switch between Text, Image, Video and Code with one tap. ${P} works in 42 languages, on phone and computer.
 
 ## Technology
-${P} does not train its own models. It is built on leading AI models (Google Gemini and partner engines) and brings them together in one simple workspace. More in the [AI notice](/ai-notice).
+${P} does not train its own models. To generate answers it uses AI models from partners, including Google Gemini. More in the [AI notice](/ai-notice).
 
 ## Company
 - Operator: ${OEN}
