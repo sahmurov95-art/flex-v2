@@ -21,7 +21,7 @@ export function useSwipeNavigation(opts: {
 
   useEffect(() => {
     const mobile = () => matchMedia("(max-width: 820px)").matches;
-    const IGNORE = "pre, .table-wrap, .md table, table, .admin-tabs, .segmented, .sc-row, .lp-features, .suggestions, .composer-bar .grow, .theme-cards, .snd-packs, input, textarea, select, .voice, .overlay, video, .sheet-backdrop, .cm-backdrop, canvas";
+    const IGNORE = "pre, .table-wrap, .md table, table, .admin-tabs, .segmented, .sc-row, .lp-features, .suggestions, .composer-bar .grow, .theme-cards, .snd-packs, input, textarea, select, .voice, .overlay, video, .sheet-backdrop, .cm-backdrop, canvas, .lib-viewer";
 
     let mode: "open" | "close" | "back" | "forward" | null = null;
     let armed = false;

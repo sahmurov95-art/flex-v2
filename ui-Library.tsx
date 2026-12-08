@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type React from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
-import { IconDownload, IconImage, IconVideo, IconX } from "./ui-Icons";
+import { IconChevronLeft, IconChevronRight, IconDownload, IconImage, IconVideo, IconX } from "./ui-Icons";
 
 interface Item {
   id: string;
@@ -18,7 +19,7 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
   const { t } = useApp();
   const [items, setItems] = useState<Item[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
-  const [open, setOpen] = useState<Item | null>(null);
+  const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   useEffect(() => {
     api<{ items: Item[] }>("/library")
@@ -27,6 +28,8 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
   }, []);
 
   const shown = (items ?? []).filter((i) => filter === "all" || i.kind === filter);
+  const open = openIdx === null ? null : shown[openIdx] ?? null;
+  const setOpen = (i: Item | null) => setOpenIdx(i ? shown.indexOf(i) : null);
 
   return (
     <div className="settings scroll">
@@ -81,32 +84,179 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
         </div>
       )}
 
-      {open && (
-        <div className="lib-viewer" role="dialog" aria-modal="true" onClick={() => setOpen(null)}>
-          <div className="lib-viewer-top" onClick={(e) => e.stopPropagation()}>
-            <button className="icon-btn" aria-label="×" onClick={() => setOpen(null)}>
-              <IconX size={20} />
-            </button>
-            <a className="icon-btn" href={open.media_url} download={open.kind === "video" ? "flex-video.mp4" : "flex-image.png"} aria-label={t("download")}>
-              <IconDownload size={19} />
-            </a>
-          </div>
-          <div className="lib-viewer-body" onClick={(e) => e.stopPropagation()}>
-            {open.kind === "image" ? (
-              <img src={open.media_url} alt={open.prompt} />
-            ) : (
-              <video src={open.media_url} controls autoPlay playsInline />
-            )}
-          </div>
-          <div className="lib-viewer-foot" onClick={(e) => e.stopPropagation()}>
-            {open.prompt && <p>{open.prompt}</p>}
-            <button className="btn" onClick={() => onNavigate(`/c/${open.conversation_id}`)}>
-              {t("libOpenChat")}
-            </button>
-          </div>
-        </div>
+      {open && openIdx !== null && (
+        <Viewer
+          items={shown}
+          index={openIdx}
+          onIndex={setOpenIdx}
+          onClose={() => setOpenIdx(null)}
+          onOpenChat={(id) => onNavigate(`/c/${id}`)}
+          labels={{ download: t("download"), openChat: t("libOpenChat") }}
+        />
       )}
     </div>
+    </div>
+  );
+}
+
+/**
+ * Full-screen viewer, like the Photos app: swipe left / right for the next / previous item
+ * (the picture follows your finger), swipe down to close. Arrow keys and Esc on a computer.
+ */
+function Viewer({
+  items,
+  index,
+  onIndex,
+  onClose,
+  onOpenChat,
+  labels,
+}: {
+  items: Item[];
+  index: number;
+  onIndex: (i: number) => void;
+  onClose: () => void;
+  onOpenChat: (conversationId: string) => void;
+  labels: { download: string; openChat: string };
+}) {
+  const track = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; t: number; dx: number; dy: number; axis: "x" | "y" | null } | null>(null);
+  const busy = useRef(false);
+  const item = items[index];
+  const hasPrev = index > 0;
+  const hasNext = index < items.length - 1;
+
+  const setTrack = (x: number, y: number, animate: boolean) => {
+    const el = track.current;
+    if (!el) return;
+    el.style.transition = animate ? "transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1)" : "none";
+    el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  };
+
+  /** Slide to the neighbour, then make it the current item. */
+  const go = useCallback(
+    (dir: -1 | 1) => {
+      if (busy.current || (dir < 0 ? index <= 0 : index >= items.length - 1)) return setTrack(0, 0, true);
+      busy.current = true;
+      const w = track.current?.offsetWidth ?? window.innerWidth;
+      setTrack(-dir * w, 0, true);
+      window.setTimeout(() => {
+        onIndex(index + dir);
+        requestAnimationFrame(() => {
+          setTrack(0, 0, false);
+          busy.current = false;
+        });
+      }, 260);
+    },
+    [index, items.length, onIndex]
+  );
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") go(-1);
+      else if (e.key === "ArrowRight") go(1);
+      else if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [go, onClose]);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1 || busy.current) return;
+    drag.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), dx: 0, dy: 0, axis: null };
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    d.dx = e.touches[0].clientX - d.x;
+    d.dy = e.touches[0].clientY - d.y;
+    if (!d.axis) {
+      if (Math.abs(d.dx) < 8 && Math.abs(d.dy) < 8) return;
+      d.axis = Math.abs(d.dx) > Math.abs(d.dy) ? "x" : "y";
+    }
+    if (d.axis === "x") {
+      // Rubber-band at the first / last item.
+      const edge = (d.dx > 0 && !hasPrev) || (d.dx < 0 && !hasNext);
+      setTrack(edge ? d.dx * 0.3 : d.dx, 0, false);
+    } else if (d.dy > 0) {
+      setTrack(0, d.dy, false);
+      if (root.current) root.current.style.backgroundColor = `rgba(0,0,0,${Math.max(0.35, 0.94 - d.dy / 500)})`;
+    }
+  };
+  const onTouchEnd = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !d.axis) return;
+    const v = (d.axis === "x" ? d.dx : d.dy) / Math.max(1, performance.now() - d.t);
+    if (d.axis === "x") {
+      if (d.dx < -70 || v < -0.45) go(1);
+      else if (d.dx > 70 || v > 0.45) go(-1);
+      else setTrack(0, 0, true);
+    } else {
+      if (d.dy > 110 || v > 0.6) onClose();
+      else {
+        setTrack(0, 0, true);
+        if (root.current) root.current.style.backgroundColor = "";
+      }
+    }
+  };
+
+  const slide = (it: Item | undefined, pos: -1 | 0 | 1) =>
+    it ? (
+      <div className="lib-slide" style={{ transform: `translateX(${pos * 100}%)` }} key={it.id}>
+        {it.kind === "image" ? (
+          <img src={it.media_url} alt={pos === 0 ? it.prompt : ""} draggable={false} />
+        ) : pos === 0 ? (
+          <video src={it.media_url} controls autoPlay playsInline />
+        ) : (
+          <img src={`${it.media_url}/poster`} alt="" draggable={false} />
+        )}
+      </div>
+    ) : null;
+
+  return (
+    <div ref={root} className="lib-viewer" role="dialog" aria-modal="true" onClick={onClose}>
+      <div className="lib-viewer-top" onClick={(e) => e.stopPropagation()}>
+        <button className="icon-btn" aria-label="×" onClick={onClose}>
+          <IconX size={20} />
+        </button>
+        <span className="lib-count">
+          {index + 1} / {items.length}
+        </span>
+        <a className="icon-btn" href={item.media_url} download={item.kind === "video" ? "flex-video.mp4" : "flex-image.png"} aria-label={labels.download}>
+          <IconDownload size={19} />
+        </a>
+      </div>
+      <div
+        className="lib-viewer-body"
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
+      >
+        <div className="lib-track" ref={track}>
+          {slide(items[index - 1], -1)}
+          {slide(item, 0)}
+          {slide(items[index + 1], 1)}
+        </div>
+        {hasPrev && (
+          <button className="lib-nav prev" aria-label="‹" onClick={() => go(-1)}>
+            <IconChevronLeft size={22} />
+          </button>
+        )}
+        {hasNext && (
+          <button className="lib-nav next" aria-label="›" onClick={() => go(1)}>
+            <IconChevronRight size={22} />
+          </button>
+        )}
+      </div>
+      <div className="lib-viewer-foot" onClick={(e) => e.stopPropagation()}>
+        {item.prompt && <p>{item.prompt}</p>}
+        <button className="btn" onClick={() => onOpenChat(item.conversation_id)}>
+          {labels.openChat}
+        </button>
+      </div>
     </div>
   );
 }

@@ -190,6 +190,7 @@ export const IconCard = make(
   </>
 );
 export const IconChevronRight = make(<path d="M9 6l6 6-6 6" />);
+export const IconChevronLeft = make(<path d="M15 6l-6 6 6 6" />);
 export const IconServer = make(
   <>
     <rect x="3" y="4" width="18" height="7" rx="2" />
