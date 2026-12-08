@@ -103,8 +103,15 @@ export class VoiceSession {
     comp.attack.value = 0.004;
     comp.release.value = 0.25;
     const gain = this.ctx.createGain();
-    gain.gain.value = 1.9;
-    comp.connect(gain).connect(this.ctx.destination);
+    gain.gain.value = 2.8; // louder than before (was 1.9)
+    // Brick-wall limiter at the end: loud, but never cracks or distorts on phone speakers.
+    const limiter = this.ctx.createDynamicsCompressor();
+    limiter.threshold.value = -1.5;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.08;
+    comp.connect(gain).connect(limiter).connect(this.ctx.destination);
     this.out = comp;
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
     await this.ctx.audioWorklet.addModule(url);

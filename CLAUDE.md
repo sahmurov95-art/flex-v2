@@ -49,7 +49,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 ## Known gotchas
 - iOS 26 home-screen bug: keep `apple-mobile-web-app-status-bar-style` = `default` (opaque). Translucent leaves an unpaintable bottom strip. Changing it needs the icon re-added.
 - iPhone picks the launch image by the PHONE's light/dark mode; index.html inline script + `applyTheme` rewrite all apple-touch-startup-image hrefs to Flex's chosen theme, AND set cookie `flex_theme`; the server rewrites the splash hrefs in index.html from that cookie (iOS reads the served HTML when the icon is added). Fix needs: open flexmind.app in Safari once, then re-add the icon.
-- Voice volume: UI sounds set Safari's page audioSession to "ambient" (quiet, silent-switch muted). VoiceSession switches it to "auto" for the call and back after, and plays Flex through a compressor + 1.9× gain (echo cancellation makes phones play quieter and pump). Android plays calls on the CALL volume — press volume-up during voice.
+- Voice volume: UI sounds set Safari's page audioSession to "ambient" (quiet, silent-switch muted). VoiceSession switches it to "auto" for the call and back after, and plays Flex through a compressor + 2.8× gain + limiter (-1.5 dB) (echo cancellation makes phones play quieter and pump). Android plays calls on the CALL volume — press volume-up during voice.
 - Never call React hooks after an early return (caused the Asistent black screen).
 - DOMPurify drops attribute values containing `-->` → URI-encode `data-*` payloads (mermaid, flexfile).
 - Swipe nav (`lib-swipe.ts` + App `parentOf`/`fwdStack`): right = back on every non-chat screen (in a chat it opens the sidebar), left = forward. Add horizontally scrolling containers to `IGNORE`.
