@@ -98,7 +98,7 @@ ${SEO.mission}
 - One workspace with Text / Image / Video / Code modes; projects, memory, scheduled tasks, share links.
 
 ## Plans
-- Free plan; paid plans billed monthly or yearly. Details: ${SEO.url}/#plans
+- Free plan; paid plans billed monthly or yearly. Details: ${SEO.url}/pricing
 
 ## Company
 - Founder: ${SEO.founder} (sole proprietor), Baku, Azerbaijan. Founded ${SEO.foundingYear}.

@@ -173,7 +173,7 @@ async function main() {
   });
   app.get("/sitemap.xml", (req, res) => {
     const b = baseUrl(req);
-    const urls = ["/", ...LEGAL_DOCS.map((d) => `/${d.id}`)];
+    const urls = ["/", "/pricing", ...LEGAL_DOCS.map((d) => `/${d.id}`)];
     res.type("application/xml").send(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${b}${u}</loc></url>`).join("")}</urlset>`
     );
@@ -212,7 +212,7 @@ async function main() {
           host,
           key: INDEXNOW_KEY,
           keyLocation: `${config.appUrl}/${INDEXNOW_KEY}.txt`,
-          urlList: ["/", ...LEGAL_DOCS.map((d) => `/${d.id}`), "/llms.txt"].map((u) => `${config.appUrl}${u}`),
+          urlList: ["/", "/pricing", ...LEGAL_DOCS.map((d) => `/${d.id}`), "/llms.txt"].map((u) => `${config.appUrl}${u}`),
         }),
         signal: AbortSignal.timeout(15_000),
       })
@@ -224,6 +224,46 @@ async function main() {
   app.get("/llms.txt", (_req, res) => {
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.type("text/plain").send(llmsTxt());
+  });
+
+  // Public pricing page (no login, no JavaScript) — for customers, search engines and Paddle's website review.
+  app.get("/pricing", async (req, res) => {
+    const lang = req.query.lang === "en" ? "en" : "az";
+    const b = await getBilling().catch(() => null);
+    const en = lang === "en";
+    const usd = (n: number) => (n > 0 ? `$${n}` : en ? "Free" : "Pulsuz");
+    const rows = (b?.plans ?? [])
+      .filter((p) => p.enabled)
+      .map(
+        (p) =>
+          `| **${p.name}** | ${usd(p.priceMonthUsd)}${p.priceMonthUsd ? (en ? " / month" : " / ay") : ""} | ${p.priceYearUsd ? `$${p.priceYearUsd}${en ? " / year" : " / il"}` : "—"} | ${p.dailyMessages} | ${p.monthlyCredits} |`
+      )
+      .join("\n");
+    const packs = (b?.packs ?? []).filter((p) => p.enabled).map((p) => `| ${p.credits} ${en ? "credits" : "kredit"} | $${p.priceUsd} |`).join("\n");
+    const body = en
+      ? `Flex is an AI assistant: chat, images, short videos, code and document analysis. Start free; upgrade any time.\n\n## Plans\n\n| Plan | Monthly | Yearly | Messages / day | Credits / month |\n|---|---|---|---|---|\n${rows}\n\nCredits are used for images (3 credits each) and videos. Paid plans renew automatically and can be cancelled at any time in Settings.\n\n## Credit packs (one-time)\n\n| Pack | Price |\n|---|---|\n${packs}\n\nPrices are in USD; local taxes (VAT) may be added at checkout. Payments are processed by Paddle.com, our Merchant of Record. See the [Refund policy](/refund-policy?lang=en) and [Terms](/terms?lang=en).\n\n[Start free →](/)`
+      : `Flex süni intellekt köməkçisidir: söhbət, şəkil, qısa video, kod və sənəd təhlili. Pulsuz başlayın, istədiyiniz vaxt keçin.\n\n## Planlar\n\n| Plan | Aylıq | İllik | Mesaj / gün | Kredit / ay |\n|---|---|---|---|---|\n${rows}\n\nKreditlər şəkil (hər biri 3 kredit) və video üçün istifadə olunur. Pullu planlar avtomatik yenilənir və istənilən vaxt Ayarlardan ləğv edilə bilər.\n\n## Kredit paketləri (birdəfəlik)\n\n| Paket | Qiymət |\n|---|---|\n${packs}\n\nQiymətlər ABŞ dolları ilədir; ödəniş zamanı yerli vergi (ƏDV) əlavə oluna bilər. Ödənişləri satıcı (Merchant of Record) kimi Paddle.com emal edir. [Geri qaytarma siyasəti](/refund-policy) və [Şərtlər](/terms).\n\n[Pulsuz başla →](/)`;
+    const title = en ? "Pricing" : "Qiymətlər";
+    const other = en ? `<a href="/pricing">Azərbaycanca</a>` : `<a href="/pricing?lang=en">English</a>`;
+    res.setHeader("Cache-Control", "public, max-age=600");
+    res.type("html").send(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} · ${LEGAL.product}</title><link rel="icon" href="/favicon.svg"><link rel="canonical" href="${baseUrl(req)}/pricing${en ? "?lang=en" : ""}">
+<meta name="description" content="${en ? "Flex plans and prices: Free, Plus and Pro, plus one-time credit packs." : "Flex planları və qiymətləri: Free, Plus, Pro və birdəfəlik kredit paketləri."}">
+<style>
+:root{color-scheme:light dark;--bg:#faf9f5;--text:#1f1e1d;--muted:#73726c;--border:#e8e6dc}
+@media(prefers-color-scheme:dark){:root{--bg:#262624;--text:#f5f4ef;--muted:#a6a39a;--border:#3a3936}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 20px 64px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;color:inherit;text-decoration:none}
+h1{font:400 32px/1.2 Georgia,"Source Serif 4",serif;margin:0 0 12px}h2{font-size:18px;margin:30px 0 8px}
+a{color:inherit}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--border);padding:8px 6px;text-align:left}
+header>a:last-child{color:var(--muted);font-size:14px}
+</style></head><body><main>
+<header><a class="brand" href="/"><img src="/favicon.svg" width="24" height="24" alt="">${LEGAL.product}</a>${other}</header>
+<h1>${title}</h1>
+${md.parse(body) as string}
+</main></body></html>`);
   });
 
   app.get(LEGAL_DOCS.map((d) => `/${d.id}`), async (req, res) => {
