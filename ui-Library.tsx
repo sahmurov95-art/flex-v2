@@ -46,7 +46,7 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
       {items === null ? (
         <div className="lib-grid">
           {Array.from({ length: 9 }, (_, i) => (
-            <div key={i} className="lib-cell sk" />
+            <div key={i} className="lib-cell lib-sk" />
           ))}
         </div>
       ) : shown.length === 0 ? (
