@@ -5,7 +5,7 @@ import { HttpError } from "./server-http.ts";
 // Credits — atomic charge / refund so balances can never go negative.
 // ---------------------------------------------------------------------------
 
-export async function chargeCredits(userId: string, amount: number, kind: string): Promise<number> {
+export async function chargeCredits(userId: string, amount: number, kind: string, moderationId?: string | null): Promise<number> {
   if (amount <= 0) {
     const row = await one<{ credits: number }>("select credits from users where id = $1", [userId]);
     return row?.credits ?? 0;
@@ -15,7 +15,7 @@ export async function chargeCredits(userId: string, amount: number, kind: string
     [amount, userId]
   );
   if (!row) throw new HttpError(402, "Kifayət qədər kreditiniz yoxdur.", "INSUFFICIENT_CREDITS");
-  await q("insert into usage_events (user_id, kind, credits) values ($1, $2, $3)", [userId, kind, amount]);
+  await q("insert into usage_events (user_id, kind, credits, moderation_id) values ($1, $2, $3, $4)", [userId, kind, amount, moderationId ?? null]);
   return row.credits;
 }
 

@@ -76,6 +76,7 @@ create table if not exists usage_events (
   created_at timestamptz not null default now()
 );
 create index if not exists usage_kind_idx on usage_events (kind, created_at);
+alter table usage_events add column if not exists moderation_id text;
 
 -- Server-to-server API keys (only SHA-256 hashes are stored).
 create table if not exists api_keys (

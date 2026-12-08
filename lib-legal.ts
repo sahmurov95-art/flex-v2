@@ -273,7 +273,7 @@ Hesab yaradanda bu siyasətə əsasən məlumatlarınızın emalına razılıq v
 Məlumatlarınızı **satmırıq**. Yalnız xidmətin işləməsi üçün aşağıdakı provayderlərə ötürürük:
 - **Google LLC.** Gemini API (mətn, şəkil, video, səs cavabları), Google ilə giriş və şriftlər (Google Fonts).
 - **Railway Corp.** Server və verilənlər bazası (hosting).
-- **Creem** (creem.io). Ödənişlər (satıcı/Merchant of Record): ad, e-poçt, ölkə, ödəniş məlumatları. Kart məlumatları birbaşa Creem-ə daxil edilir və bizdə saxlanmır.
+- **Creem** (creem.io). Ödənişlər (satıcı/Merchant of Record): ad, e-poçt, ölkə, ödəniş məlumatları. Kart məlumatları birbaşa Creem-ə daxil edilir və bizdə saxlanmır. Şəkil və video təsvirləriniz yaratmadan əvvəl təhlükəsizlik yoxlaması üçün Creem-in moderasiya xidmətinə göndərilir.
 - **Resend**: hesab məktubları (şifrə yeniləmə, e-poçt təsdiqi) üçün e-poçt ünvanınız.
 - **fal.ai** və **Runway AI, Inc.** Bu video mühərriklərindən birini seçəndə sorğunuz onlara göndərilir.
 - **Anthropic PBC** (Claude) və **OpenAI** (GPT): yalnız bu tərəfdaş modellərdən birini özünüz seçəndə həmin söhbətin mesajları onlara göndərilir.
@@ -383,7 +383,7 @@ By creating an account you consent to processing as described here. You can with
 We **do not sell** your data. We pass it only to providers that run the service:
 - **Google LLC.** The Gemini API (text, image, video and voice), Google sign-in, and fonts (Google Fonts).
 - **Railway Corp.** Servers and database (hosting).
-- **Creem** (creem.io). Payments (Merchant of Record): name, email, country and payment details. Card details are entered directly with Creem and are never stored by us.
+- **Creem** (creem.io). Payments (Merchant of Record): name, email, country and payment details. Card details are entered directly with Creem and are never stored by us. Your image and video prompts are also sent to Creem's moderation service for a safety check before generation.
 - **Resend**: your email address, for account emails (password reset, email confirmation).
 - **fal.ai** and **Runway AI, Inc.** They receive your request when you choose one of their video engines.
 - **Anthropic PBC** (Claude) and **OpenAI** (GPT): only when you pick one of these partner models yourself, the messages of that chat are sent to them.

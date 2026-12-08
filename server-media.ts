@@ -10,6 +10,7 @@ import { one } from "./server-db.ts";
 import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE, isImageAttachment } from "./server-http.ts";
 import type { AttachmentPayload } from "./server-http.ts";
 import { getSettings } from "./server-settings.ts";
+import { moderatePrompt } from "./server-creem.ts";
 import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia } from "./server-store.ts";
 import { recordError } from "./server-system.ts";
 import { notify } from "./server-push.ts";
@@ -266,9 +267,11 @@ export function mediaRouter(): Router {
       if (!studio && !s.engines.imagePrimary) throw new HttpError(403, "Şəkil yaratma hazırda söndürülüb.");
       const attachment = isValidAttachment(req.body?.attachment) && isImageAttachment(req.body.attachment) ? req.body.attachment : null;
 
+      // Screen the prompt before anything is saved, charged or sent to a model (Creem requirement; fails closed).
+      const modId = await moderatePrompt(prompt, `${user.id}:image:${Date.now()}`);
       const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
       const cost = s.pricing.imageCreditCost;
-      const credits = await chargeCredits(user.id, cost, "image");
+      const credits = await chargeCredits(user.id, cost, "image", modId);
 
       try {
         const img = studio ? await generateStudioImage(prompt, aspectRatio) : await generatePrimaryImage(prompt, aspectRatio, attachment);
@@ -328,10 +331,11 @@ export function mediaRouter(): Router {
         userId: user.id,
       };
 
+      const modId = await moderatePrompt(prompt, `${user.id}:video:${Date.now()}`);
       const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
       // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second).
       const cost = (engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost) * (opts.duration === "10s" ? 2 : 1);
-      const credits = await chargeCredits(user.id, cost, "video");
+      const credits = await chargeCredits(user.id, cost, "video", modId);
       await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "video", engine } });
 
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };

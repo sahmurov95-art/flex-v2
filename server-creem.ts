@@ -58,6 +58,34 @@ export async function creemCheckout(p: {
   return r.checkout_url;
 }
 
+/**
+ * Creem prompt moderation — required by Creem for AI image/video products.
+ * Called before every image/video generation, before credits are charged or a model is called.
+ * Fails closed: a timeout/error blocks the request with a retryable error; "flag" is treated like "deny".
+ * Returns the moderation result id (stored with the credit spend), or null when Creem isn't set up yet.
+ */
+export async function moderatePrompt(prompt: string, externalId: string): Promise<string | null> {
+  if (!env("CREEM_API_KEY")) return null;
+  let r: { id?: string; decision?: string };
+  try {
+    const res = await fetch(`${apiBase()}/v1/moderation/prompt`, {
+      method: "POST",
+      headers: { "x-api-key": env("CREEM_API_KEY"), "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: prompt.slice(0, 4000), external_id: externalId.slice(0, 120) }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    r = (await res.json()) as typeof r;
+  } catch (e) {
+    console.warn("[creem] moderation unavailable:", (e as Error).message);
+    throw new HttpError(503, "Təhlükəsizlik yoxlaması hazırda əlçatan deyil. Bir az sonra yenidən cəhd edin.", "MODERATION_UNAVAILABLE");
+  }
+  if (r.decision !== "allow") {
+    throw new HttpError(422, "Bu sorğu məzmun qaydalarımıza uyğun gəlmir. Zəhmət olmasa təsviri dəyişin.", "MODERATION_BLOCKED");
+  }
+  return r.id ? String(r.id) : null;
+}
+
 /** Self-service portal (cancel, change card, invoices) for a Creem customer. */
 async function portalLink(customerId: string): Promise<string | null> {
   try {
