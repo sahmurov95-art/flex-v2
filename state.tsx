@@ -71,7 +71,14 @@ function applyTheme(theme: Theme) {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [config, setConfig] = useState<AppConfig | null>(null);
+  // Last known config first (banners, models, prices), so the first frame already looks final; refreshed below.
+  const [config, setConfig] = useState<AppConfig | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("flex.config.v1") || "null");
+    } catch {
+      return null;
+    }
+  });
   const [lang, setLangState] = useState<Lang>(() => {
     const saved = read("flex.lang", "");
     return saved && isLang(saved) ? saved : detectLang();
@@ -85,7 +92,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toastTimer = useRef<number>(0);
 
   useEffect(() => {
-    api<AppConfig>("/config").then(setConfig).catch(() => {});
+    api<AppConfig>("/config")
+      .then((c) => {
+        setConfig(c);
+        try {
+          localStorage.setItem("flex.config.v1", JSON.stringify(c));
+        } catch {
+          /* ignore */
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Let the server know the app language (used for e-mails such as the welcome mail).

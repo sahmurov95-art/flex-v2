@@ -166,7 +166,14 @@ export function App() {
   const [title, setTitle] = useState("");
   const [hideAnnouncement, setHideAnnouncement] = useState(false);
   // Admin-only: payments due within 7 days / overdue (Settings → Xərclər). Hidden for the day once closed.
-  const [payAlerts, setPayAlerts] = useState<Array<{ id: string; name: string; amount: number; days: number; url: string; method: string }>>([]);
+  // Remembered from last time, so the banner is there from the first frame (no content jumping down on open).
+  const [payAlerts, setPayAlerts] = useState<Array<{ id: string; name: string; amount: number; days: number; url: string; method: string }>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("flex.payAlerts.last") || "[]");
+    } catch {
+      return [];
+    }
+  });
   const payKey = `flex.payAlerts.${new Date().toISOString().slice(0, 10)}`;
   const [hidePay, setHidePay] = useState(() => {
     try {
@@ -178,7 +185,14 @@ export function App() {
   useEffect(() => {
     if (!user?.isAdmin) return;
     api<{ alerts: typeof payAlerts }>("/admin/payment-alerts")
-      .then((r) => setPayAlerts(r.alerts))
+      .then((r) => {
+        setPayAlerts(r.alerts);
+        try {
+          localStorage.setItem("flex.payAlerts.last", JSON.stringify(r.alerts));
+        } catch {
+          /* ignore */
+        }
+      })
       .catch(() => {});
   }, [user?.isAdmin, route.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
