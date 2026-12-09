@@ -52,7 +52,7 @@ export interface AppConfig {
   githubAuth?: boolean;
   /** Outgoing e-mail configured (password reset, confirmation). */
   email?: boolean;
-  partnerModels?: Array<{ key: string; label: string; provider: "anthropic" | "openai"; desc: { az: string; en: string } }>;
+  partnerModels?: Array<{ key: string; label: string; provider: "anthropic" | "openai"; desc: { az: string; en: string }; proOnly?: boolean }>;
   pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost?: number };
   engines: Record<string, boolean>;
   announcement: string | null;

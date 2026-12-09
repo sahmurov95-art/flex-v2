@@ -10,7 +10,7 @@ import { config } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { revenueThisMonth } from "./server-billing.ts";
 
-export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_openai";
+export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_claude_fable" | "chat_claude_haiku" | "chat_openai";
 
 export function recordAiUsage(e: {
   kind: UsageKind;
@@ -51,6 +51,10 @@ export interface Prices {
   claudeOutPerM: number;
   claudeOpusInPerM: number;
   claudeOpusOutPerM: number;
+  claudeFableInPerM: number;
+  claudeFableOutPerM: number;
+  claudeHaikuInPerM: number;
+  claudeHaikuOutPerM: number;
   openaiInPerM: number; // GPT, $ per 1M input tokens
   openaiOutPerM: number;
 }
@@ -92,6 +96,10 @@ const DEFAULT_PRICES: Prices = {
   claudeOutPerM: 10,
   claudeOpusInPerM: 4,
   claudeOpusOutPerM: 20,
+  claudeFableInPerM: 8,
+  claudeFableOutPerM: 40,
+  claudeHaikuInPerM: 0.1,
+  claudeHaikuOutPerM: 0.5,
   openaiInPerM: 5,
   openaiOutPerM: 30,
 };
@@ -226,6 +234,8 @@ const LABELS: Record<UsageKind, string> = {
   api_tts: "viviinn mətndən səsə (Gemini TTS)",
   chat_claude: "Söhbət (Claude Sonnet)",
   chat_claude_opus: "Söhbət (Claude Opus)",
+  chat_claude_fable: "Söhbət (Claude Fable)",
+  chat_claude_haiku: "Söhbət (Claude Haiku)",
   chat_openai: "Söhbət (OpenAI GPT)",
 };
 
@@ -242,6 +252,8 @@ const UNIT: Record<UsageKind, string> = {
   api_tts: "dəq",
   chat_claude: "tokens",
   chat_claude_opus: "tokens",
+  chat_claude_fable: "tokens",
+  chat_claude_haiku: "tokens",
   chat_openai: "tokens",
 };
 
@@ -269,6 +281,10 @@ function costOf(kind: UsageKind, r: { input: number; output: number; units: numb
       return (r.input / 1e6) * p.claudeInPerM + (r.output / 1e6) * p.claudeOutPerM;
     case "chat_claude_opus":
       return (r.input / 1e6) * p.claudeOpusInPerM + (r.output / 1e6) * p.claudeOpusOutPerM;
+    case "chat_claude_fable":
+      return (r.input / 1e6) * (p.claudeFableInPerM ?? 8) + (r.output / 1e6) * (p.claudeFableOutPerM ?? 40);
+    case "chat_claude_haiku":
+      return (r.input / 1e6) * (p.claudeHaikuInPerM ?? 0.1) + (r.output / 1e6) * (p.claudeHaikuOutPerM ?? 0.5);
     case "chat_openai":
       return (r.input / 1e6) * p.openaiInPerM + (r.output / 1e6) * p.openaiOutPerM;
   }

@@ -17,6 +17,10 @@ interface Prices {
   claudeOutPerM: number;
   claudeOpusInPerM: number;
   claudeOpusOutPerM: number;
+  claudeFableInPerM: number;
+  claudeFableOutPerM: number;
+  claudeHaikuInPerM: number;
+  claudeHaikuOutPerM: number;
   openaiInPerM: number;
   openaiOutPerM: number;
 }
@@ -66,6 +70,10 @@ const PRICE_FIELDS: Array<[keyof Prices, string]> = [
   ["claudeOutPerM", "Claude Sonnet — çıxış, 1M token"],
   ["claudeOpusInPerM", "Claude Opus — giriş, 1M token"],
   ["claudeOpusOutPerM", "Claude Opus — çıxış, 1M token"],
+  ["claudeFableInPerM", "Claude Fable — giriş, 1M token"],
+  ["claudeFableOutPerM", "Claude Fable — çıxış, 1M token"],
+  ["claudeHaikuInPerM", "Claude Haiku — giriş, 1M token"],
+  ["claudeHaikuOutPerM", "Claude Haiku — çıxış, 1M token"],
   ["openaiInPerM", "OpenAI GPT — giriş, 1M token"],
   ["openaiOutPerM", "OpenAI GPT — çıxış, 1M token"],
 ];

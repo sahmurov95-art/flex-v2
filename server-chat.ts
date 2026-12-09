@@ -334,7 +334,8 @@ export function chatRouter(): Router {
       const analyze = Boolean(body.analyze) && !research;
       const regenerate = Boolean(body.regenerate);
       // Partner model (Claude / GPT): paid plans only, plain chat (search / Python stay on Gemini).
-      const partner = plan.proModel && !research && !analyze ? partnerModel(body.model) : null;
+      const picked = plan.proModel && !research && !analyze ? partnerModel(body.model) : null;
+      const partner = picked && picked.proOnly && plan.id !== "pro" ? null : picked; // Fable: Pro plan only
 
       let userMessageId: string | null = null;
       const fileName = attachment?.name ? String(attachment.name).replace(/[\r\n]/g, " ").slice(0, 120) : "";

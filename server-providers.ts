@@ -20,11 +20,31 @@ export interface PartnerModel {
   desc: { az: string; en: string };
   kind: UsageKind; // cost bucket
   engine: "chatClaude" | "chatOpenAI";
+  proOnly?: boolean; // only the Pro plan (most expensive engines)
 }
 
 const env = (k: string, d: string) => process.env[k]?.trim() || d;
 
 export const PARTNER_MODELS: PartnerModel[] = [
+  {
+    key: "claude-fable",
+    provider: "anthropic",
+    id: env("FLEX_MODEL_CLAUDE_FABLE", "claude-fable-5-2"),
+    label: "Claude Fable",
+    desc: { az: "Anthropic · ən güclü, ən çətin işlər üçün (Pro)", en: "Anthropic · most capable, for the hardest work (Pro)" },
+    kind: "chat_claude_fable",
+    engine: "chatClaude",
+    proOnly: true,
+  },
+  {
+    key: "claude-opus",
+    provider: "anthropic",
+    id: env("FLEX_MODEL_CLAUDE_OPUS", "claude-opus-5-5"),
+    label: "Claude Opus",
+    desc: { az: "Anthropic · mürəkkəb işlər və gündəlik tapşırıqlar üçün", en: "Anthropic · for complex work and everyday tasks" },
+    kind: "chat_claude_opus",
+    engine: "chatClaude",
+  },
   {
     key: "claude-sonnet",
     provider: "anthropic",
@@ -35,12 +55,12 @@ export const PARTNER_MODELS: PartnerModel[] = [
     engine: "chatClaude",
   },
   {
-    key: "claude-opus",
+    key: "claude-haiku",
     provider: "anthropic",
-    id: env("FLEX_MODEL_CLAUDE_OPUS", "claude-opus-5-5"),
-    label: "Claude Opus",
-    desc: { az: "Anthropic · ən çətin tapşırıqlar üçün", en: "Anthropic · for the hardest tasks" },
-    kind: "chat_claude_opus",
+    id: env("FLEX_MODEL_CLAUDE_HAIKU", "claude-haiku-5-5"),
+    label: "Claude Haiku",
+    desc: { az: "Anthropic · ən sürətli, gündəlik suallar üçün", en: "Anthropic · fastest, for everyday questions" },
+    kind: "chat_claude_haiku",
     engine: "chatClaude",
   },
   {
@@ -67,7 +87,7 @@ export function partnerModel(key: unknown): PartnerModel | null {
 
 /** Models to show in the picker (public config). */
 export function enabledPartnerModels() {
-  return PARTNER_MODELS.filter((m) => partnerModel(m.key)).map((m) => ({ key: m.key, label: m.label, provider: m.provider, desc: m.desc }));
+  return PARTNER_MODELS.filter((m) => partnerModel(m.key)).map((m) => ({ key: m.key, label: m.label, provider: m.provider, desc: m.desc, proOnly: Boolean(m.proOnly) }));
 }
 
 // ---------------------------------------------------------------------------

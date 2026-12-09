@@ -51,7 +51,7 @@ const SERVICES: ServiceDef[] = [
   // ---- AI engines (optional, prepaid) ----
   { id: "fal", name: "fal.ai", group: "ai", purpose: "Vision Studio (Flux) şəkilləri və Motion video.", configured: () => Boolean(config.falKey), optional: true, autopay: "topup", costHint: "İstifadəyə görə, kredit əvvəlcədən", costId: "fal", url: "https://fal.ai/dashboard/billing" },
   { id: "runway", name: "Runway", group: "ai", purpose: "Runway Gen-4.5 video mühərriki.", configured: () => Boolean(config.runwayKey), optional: true, autopay: "topup", costHint: "Kredit əvvəlcədən alınır", costId: "runway", url: "https://dev.runwayml.com/" },
-  { id: "anthropic", name: "Anthropic (Claude)", group: "ai", purpose: "Pullu planlarda Claude Sonnet / Opus modelləri.", configured: () => env("ANTHROPIC_API_KEY") && getSettings().engines.chatClaude, optional: true, autopay: "topup", costHint: "Kredit əvvəlcədən alınır", costId: "anthropic", url: "https://platform.claude.com/settings/billing" },
+  { id: "anthropic", name: "Anthropic (Claude)", group: "ai", purpose: "Pullu planlarda Claude Opus / Sonnet / Haiku, Pro-da Fable.", configured: () => env("ANTHROPIC_API_KEY") && getSettings().engines.chatClaude, optional: true, autopay: "topup", costHint: "Kredit əvvəlcədən alınır", costId: "anthropic", url: "https://platform.claude.com/settings/billing" },
   { id: "openai", name: "OpenAI (GPT)", group: "ai", purpose: "Pullu planlarda GPT modeli.", configured: () => env("OPENAI_API_KEY") && getSettings().engines.chatOpenAI, optional: true, autopay: "topup", costHint: "Kredit əvvəlcədən alınır", costId: "openai", url: "https://platform.openai.com/settings/organization/billing" },
 
   // ---- Money in ----

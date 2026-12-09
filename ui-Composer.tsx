@@ -390,7 +390,7 @@ function ModelSheet({
   onChange: (patch: Partial<ComposerOptions>) => void;
   onClose: () => void;
 }) {
-  const { t, config, lang } = useApp();
+  const { t, config, lang, user } = useApp();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -400,7 +400,9 @@ function ModelSheet({
     ["flex-pro", t("modelPro"), t("modelProDesc"), locked],
     ["flex-flash", t("modelFlash"), t("modelFlashDesc"), false],
     // Partner models appear only when the admin enabled them; paid plans only.
-    ...(config?.partnerModels ?? []).map((m) => [m.key, m.label, lang === "az" ? m.desc.az : m.desc.en, locked] as const),
+    ...(config?.partnerModels ?? []).map(
+      (m) => [m.key, m.label, lang === "az" ? m.desc.az : m.desc.en, locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro")] as const
+    ),
   ];
   const efforts = [
     ["fast", "effortFastDesc", false],
