@@ -1,7 +1,7 @@
 import { applyTextSize, getTextSize } from "./lib-ux";
 import type { TextSize } from "./lib-ux";
 import { SORTED_LANGUAGES } from "./lib-i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./lib-api";
 import type { User } from "./lib-api";
@@ -149,7 +149,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
         )}
         <div className={`settings-grid${!mobile && (adminTab || active === "admin") ? " solo" : ""}`}>
           {!mobile && !(adminTab || active === "admin") && nav}
-          <section className="settings-detail" key={active}>
+          <section className="settings-detail" key={adminTab || active === "admin" ? "admin" : active}>
             {mobile && (
               <button className="settings-back" onClick={() => onNavigate("/settings")}>
                 <IconArrowLeft size={18} /> {t("settings")}
@@ -171,33 +171,8 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "about" && <AboutSection />}
             {(active === "admin" || adminTab) && user?.isAdmin && (
               <>
-                <div className="admin-tabs segmented">
-                  {(
-                    [
-                      ["admin", t("adminTabManage")],
-                      ["plans", t("adminTabPlans")],
-                      ["services", t("adminTabServices")],
-                      ["knowledge", t("adminTabKnowledge")],
-                      ["finance", t("adminTabFinance")],
-                      ["costs", t("adminTabCosts")],
-                      ["inbox", t("adminTabInbox")],
-                      ["teams", t("adminTabTeams")],
-                      ["errors", t("adminTabErrors")],
-                      ["system", t("adminTabSystem")],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      className={active === id ? "on" : ""}
-                      ref={(el) => {
-                        if (el && active === id) el.scrollIntoView({ block: "nearest", inline: "center" });
-                      }}
-                      onClick={() => onNavigate(`/settings/${id}`)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <AdminTabs active={active} onNavigate={onNavigate} />
+                <AdminPane active={active}>
                 {active === "admin" && <AdminPanel embedded onNavigate={onNavigate} />}
                 {active === "system" && <SystemStatus />}
                 {active === "costs" && <CostsSection />}
@@ -208,6 +183,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                 {active === "finance" && <FinancePanel />}
                 {active === "services" && <ServicesPanel onNavigate={onNavigate} />}
                 {active === "knowledge" && <KnowledgePanel />}
+                </AdminPane>
               </>
             )}
           </section>
@@ -636,6 +612,65 @@ function AboutSection() {
         <div className="faint" style={{ fontSize: 13 }}>
           {t("stVersion")} 1.2 · {config?.version ?? "—"}
         </div>
+      </div>
+    </div>
+  );
+}
+
+const ADMIN_TABS = ["admin", "plans", "services", "knowledge", "finance", "costs", "inbox", "teams", "errors", "system"] as const;
+const ADMIN_TAB_LABEL: Record<(typeof ADMIN_TABS)[number], TKey> = {
+  admin: "adminTabManage",
+  plans: "adminTabPlans",
+  services: "adminTabServices",
+  knowledge: "adminTabKnowledge",
+  finance: "adminTabFinance",
+  costs: "adminTabCosts",
+  inbox: "adminTabInbox",
+  teams: "adminTabTeams",
+  errors: "adminTabErrors",
+  system: "adminTabSystem",
+};
+
+/** Admin tab bar: stays mounted between tabs; a pill glides to the active tab and the bar scrolls smoothly. */
+function AdminTabs({ active, onNavigate }: { active: string | null; onNavigate: (to: string) => void }) {
+  const { t } = useApp();
+  const bar = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    const el = bar.current?.querySelector<HTMLButtonElement>("button.on");
+    if (!el || !bar.current) return;
+    setPill({ x: el.offsetLeft, w: el.offsetWidth });
+    el.scrollIntoView({ block: "nearest", inline: "center", behavior: first.current ? "auto" : "smooth" });
+    first.current = false;
+  }, [active]);
+  return (
+    <div className="admin-tabs segmented glide" ref={bar}>
+      {pill && <span className="tab-pill" style={{ transform: `translateX(${pill.x}px)`, width: pill.w }} aria-hidden />}
+      {ADMIN_TABS.map((id) => (
+        <button key={id} className={active === id ? "on" : ""} onClick={() => active !== id && onNavigate(`/settings/${id}`)}>
+          {t(ADMIN_TAB_LABEL[id])}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Admin content: slides in from the side of the tab you moved to (right tab → from the right). */
+function AdminPane({ active, children }: { active: string | null; children: ReactNode }) {
+  const idx = ADMIN_TABS.indexOf((active ?? "admin") as (typeof ADMIN_TABS)[number]);
+  const prev = useRef(idx);
+  const dirRef = useRef("");
+  if (idx !== prev.current) {
+    // decided once per tab change (kept for later re-renders so the running slide isn't cut off)
+    dirRef.current = idx > prev.current ? " from-r" : " from-l";
+    prev.current = idx;
+  }
+  const dir = dirRef.current;
+  return (
+    <div className="admin-pane-wrap">
+      <div className={`admin-pane${dir}`} key={active ?? "admin"}>
+        {children}
       </div>
     </div>
   );
