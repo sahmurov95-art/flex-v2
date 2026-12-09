@@ -54,11 +54,12 @@
     } catch (e) {}
     return shared;
   }
-  // If the page forgot prepare(), the first tap anywhere still unlocks the sound.
+  // Every tap on the page (captured before the page's own click handler, so also the tap on the Vi button)
+  // prepares an unlocked context — the page doesn't need to call prepare() itself.
   function unlockOnTap() {
-    if (shared && shared.state !== "running") shared.resume().catch(function () {});
+    if (!shared || shared.state !== "running") { try { prepare(); } catch (e) {} }
   }
-  ["touchend", "click", "keydown"].forEach(function (ev) { window.addEventListener(ev, unlockOnTap, true); });
+  ["touchend", "pointerup", "click", "keydown"].forEach(function (ev) { window.addEventListener(ev, unlockOnTap, true); });
 
   function start(opts) {
     var noop = function () {};
