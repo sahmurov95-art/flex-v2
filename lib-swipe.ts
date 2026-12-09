@@ -21,6 +21,7 @@ export function useSwipeNavigation(opts: {
 
   useEffect(() => {
     const mobile = () => matchMedia("(max-width: 820px)").matches;
+    const standalone = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
     const IGNORE = "pre, .table-wrap, .md table, table, .admin-tabs, .segmented, .sc-row, .lp-features, .suggestions, .composer-bar .grow, .theme-cards, .snd-packs, input, textarea, select, .voice, .overlay, video, .sheet-backdrop, .cm-backdrop, canvas, .lib-viewer";
 
     let mode: "open" | "close" | "back" | "forward" | null = null;
@@ -50,6 +51,11 @@ export function useSwipeNavigation(opts: {
       reset();
       if (!mobile() || e.touches.length !== 1) return;
       if ((e.target as HTMLElement).closest(IGNORE)) return;
+      // In a Safari tab the very left/right edge belongs to Safari's own back/forward swipe (it shows the
+      // previous page underneath). Fighting it leaves half-drawn screens, so let Safari have the edges there.
+      // In the home-screen app there is no such gesture, so the whole width is ours.
+      const x0 = e.touches[0].clientX;
+      if (!standalone() && (x0 < 24 || x0 > window.innerWidth - 24)) return;
       armed = true;
       backdrop = document.querySelector<HTMLElement>(".backdrop");
       main = document.querySelector<HTMLElement>("main.main");
