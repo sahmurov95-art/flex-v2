@@ -65,7 +65,7 @@
     var noop = function () {};
     var onState = opts.onState || noop, onTranscript = opts.onTranscript || noop;
     var onLevel = opts.onLevel || noop, onError = opts.onError || noop;
-    var ws = null, ctx = null, stream = null, node = null;
+    var ws = null, ctx = null, micCtx = null, stream = null, node = null;
     var pending = [], pendingLen = 0, playhead = 0, sources = new Set();
     var ready = false, muted = false, stopped = false, out = null, outGain = 1;
     // Created synchronously: if start() is called inside the tap this already unlocks the sound.
@@ -116,8 +116,8 @@
       var peak = 0;
       for (var i = 0; i < frame.length; i += 8) peak = Math.max(peak, Math.abs(frame[i]));
       if (!sources.size) onLevel(muted ? 0 : peak);
-      if (!ready || muted || !ctx) return;
-      var pcm = downsample(frame, ctx.sampleRate);
+      if (!ready || muted || !micCtx) return;
+      var pcm = downsample(frame, micCtx.sampleRate);
       pending.push(pcm);
       pendingLen += pcm.length;
       if (pendingLen >= 1600) {
@@ -138,6 +138,7 @@
       stopPlayback();
       if (node) node.disconnect();
       if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+      if (micCtx) micCtx.close().catch(noop);
       if (ctx) ctx.close().catch(noop);
       if (ctx === shared) shared = null;
       onState("closed");
@@ -165,10 +166,14 @@
       comp.connect(gain).connect(lim).connect(ctx.destination);
       out = comp;
       var url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
-      await ctx.audioWorklet.addModule(url);
+      // Microphone gets its OWN context made after getUserMedia: on iPhone a context created before the mic
+      // was opened hears only silence. The tap-unlocked context above is used for playback only.
+      micCtx = new (window.AudioContext || window.webkitAudioContext)();
+      try { await micCtx.resume(); } catch (e) {}
+      await micCtx.audioWorklet.addModule(url);
       URL.revokeObjectURL(url);
-      var source = ctx.createMediaStreamSource(stream);
-      node = new AudioWorkletNode(ctx, "flex-voice-capture");
+      var source = micCtx.createMediaStreamSource(stream);
+      node = new AudioWorkletNode(micCtx, "flex-voice-capture");
       source.connect(node);
       node.port.onmessage = function (e) { onFrame(e.data); };
 
