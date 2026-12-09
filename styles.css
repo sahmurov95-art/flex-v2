@@ -1616,8 +1616,11 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
   .sidebar { transition: transform 0.38s var(--ios-ease); }
   main.main { transition: transform 0.38s var(--ios-ease); }
   .app.sidebar-open main.main { transform: translateX(var(--drawer-w)); }
-  .app.sidebar-open .backdrop { left: var(--drawer-w); animation: none; transition: opacity 0.38s var(--ios-ease); }
-  .backdrop { left: 0; }
+  /* The dim layer covers the whole chat (the menu sits above it), so nothing lighter peeks out mid-swipe. */
+  .app.sidebar-open .backdrop { left: 0; background: rgba(0, 0, 0, 0.32); animation: none; transition: opacity 0.38s var(--ios-ease); }
+  .backdrop { left: 0; background: rgba(0, 0, 0, 0.32); }
+  /* Push style needs no drop shadow on the menu edge (it looked like a dark smear while sliding). */
+  .app.sidebar-open .sidebar, .sidebar { box-shadow: none !important; }
   /* Glass blur is costly while things move: drop it during the slide so it stays at full frame rate. */
   .app.sidebar-open main.main * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 }
