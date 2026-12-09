@@ -32,13 +32,17 @@ export function useSwipeNavigation(opts: {
     let locked: "x" | "y" | null = null;
     let el: HTMLElement | null = null;
     let backdrop: HTMLElement | null = null;
+    let main: HTMLElement | null = null; // pushed along with the menu, like the Claude / iOS apps
     let width = 300;
+    // Velocity from the last ~80 ms of movement (not the whole gesture), so a quick flick always lands.
+    let samples: Array<{ x: number; t: number }> = [];
 
     const reset = () => {
       mode = null;
       armed = false;
       locked = null;
       dx = 0;
+      samples = [];
     };
     const pageEl = () => document.querySelector<HTMLElement>(".settings-detail") ?? document.querySelector<HTMLElement>("main.main");
 
@@ -48,6 +52,7 @@ export function useSwipeNavigation(opts: {
       if ((e.target as HTMLElement).closest(IGNORE)) return;
       armed = true;
       backdrop = document.querySelector<HTMLElement>(".backdrop");
+      main = document.querySelector<HTMLElement>("main.main");
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       startT = performance.now();
@@ -76,23 +81,28 @@ export function useSwipeNavigation(opts: {
         pickMode(x);
         if (!mode || !el) return reset();
         el.style.transition = "none";
-        if (backdrop && (mode === "open" || mode === "close")) {
-          backdrop.style.transition = "none";
-          backdrop.style.display = "block";
+        if (mode === "open" || mode === "close") {
+          if (backdrop) {
+            backdrop.style.transition = "none";
+            backdrop.style.display = "block";
+          }
+          if (main) main.style.transition = "none";
         }
       }
       if (!mode || !el) return;
       e.preventDefault(); // we own this gesture now
       dx = x;
+      const now = performance.now();
+      samples.push({ x, t: now });
+      while (samples.length > 2 && now - samples[0].t > 80) samples.shift();
 
-      if (mode === "open") {
-        const p = Math.max(0, Math.min(1, dx / width));
-        el.style.transform = `translateX(${(p - 1) * 100}%)`;
-        if (backdrop) backdrop.style.opacity = String(p);
-      } else if (mode === "close") {
-        const p = Math.max(0, Math.min(1, 1 + dx / width));
-        el.style.transform = `translateX(${(p - 1) * 100}%)`;
-        if (backdrop) backdrop.style.opacity = String(p);
+      if (mode === "open" || mode === "close") {
+        // 1:1 with the finger; a soft rubber band past the ends instead of a hard stop.
+        const raw = mode === "open" ? dx / width : 1 + dx / width;
+        const p = raw > 1 ? 1 + (raw - 1) * 0.12 : Math.max(0, raw);
+        el.style.transform = `translateX(${(Math.min(p, 1) - 1) * 100}%)`;
+        if (main) main.style.transform = `translateX(${p * width}px)`;
+        if (backdrop) backdrop.style.opacity = String(Math.min(1, p));
       } else if (mode === "back") {
         el.style.transform = `translateX(${Math.max(0, dx)}px)`;
         el.style.opacity = String(1 - Math.max(0, dx) / (width * 1.4));
@@ -104,7 +114,9 @@ export function useSwipeNavigation(opts: {
 
     const onEnd = () => {
       if (!mode || !el || locked !== "x") return reset();
-      const v = dx / Math.max(1, performance.now() - startT); // px per ms
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      const v = first && last && last.t > first.t ? (last.x - first.x) / (last.t - first.t) : dx / Math.max(1, performance.now() - startT); // px per ms
       const s = state.current;
       const target = el;
       const bd = backdrop;
@@ -114,13 +126,18 @@ export function useSwipeNavigation(opts: {
       target.style.transition = "";
       if (bd) bd.style.transition = "opacity 0.25s";
       let finalOpen: boolean | null = null;
-      if (m === "open") finalOpen = dx > width * 0.33 || v > 0.45;
-      if (m === "close") finalOpen = !(-dx > width * 0.33 || v < -0.45);
+      if (m === "open") finalOpen = v < -0.3 ? false : dx > width * 0.4 || v > 0.3;
+      if (m === "close") finalOpen = v > 0.3 ? true : !(-dx > width * 0.4 || v < -0.3);
+      const pushed = main;
 
       requestAnimationFrame(() => {
         if (finalOpen !== null) {
           target.style.transform = finalOpen ? "translateX(0)" : "translateX(-100%)";
           if (bd) bd.style.opacity = finalOpen ? "1" : "0";
+          if (pushed) {
+            pushed.style.transition = "";
+            pushed.style.transform = finalOpen ? `translateX(${width}px)` : "";
+          }
           s.setSidebarOpen(finalOpen);
         } else if ((m === "back" && (dx > 90 || v > 0.45)) || (m === "forward" && (-dx > 90 || v < -0.45))) {
           // Finish the slide off-screen, switch screens, then glide the new one in from the other side.
@@ -161,12 +178,13 @@ export function useSwipeNavigation(opts: {
           target.style.transform = "";
           target.style.opacity = "";
           target.style.transition = "";
+          if (pushed && finalOpen !== null) pushed.style.transform = "";
           if (bd) {
             bd.style.transition = "";
             bd.style.display = "";
             bd.style.opacity = "";
           }
-        }, 320);
+        }, 400);
         reset();
       });
     };
