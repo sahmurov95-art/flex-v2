@@ -151,7 +151,7 @@ export function CostsSection() {
           <div className="label">Gəlir bu ay</div>
           <div className="value">{usd(r.revenueMonth)}</div>
           <div className="delta">
-            {r.revenueMonth > 0 ? "Paddle satışları (haqlardan əvvəl)" : "satış hələ yoxdur"} · istifadəçilər {r.creditsSpentByUsers} kredit xərcləyib
+            {r.revenueMonth > 0 ? "Satışlar (haqlardan əvvəl)" : "satış hələ yoxdur"} · istifadəçilər {r.creditsSpentByUsers} kredit xərcləyib
           </div>
         </div>
         <div className="stat">

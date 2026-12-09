@@ -57,7 +57,7 @@ export function AdminToday({ newToday, users, onNavigate }: { newToday: number; 
   const tiles = [
     { icon: IconUser, label: "Ziyarətçi (bu gün)", value: todayVisitors === null ? "…" : String(todayVisitors), sub: `7 gün: ${weekV} ziyarətçi · ${weekS} qeydiyyat`, to: "/settings/admin" },
     { icon: IconUser, label: "Yeni istifadəçi (bu gün)", value: `+${newToday}`, sub: `cəmi ${users}`, to: "/settings/admin" },
-    { icon: IconWallet, label: "Bu ay gəlir", value: costs ? usd(costs.revenueMonth) : "…", sub: "Paddle satışları", to: "/settings/plans" },
+    { icon: IconWallet, label: "Bu ay gəlir", value: costs ? usd(costs.revenueMonth) : "…", sub: "Creem + kart satışları", to: "/settings/plans" },
     { icon: IconWallet, label: "Bu ay xərc (proqnoz)", value: costs ? usd(spend) : "…", sub: `xalis ${costs ? usd(net) : "…"}`, to: "/settings/costs", tone: costs && net < 0 ? "bad" : "" },
     { icon: IconChat, label: "Yeni müraciət", value: inbox === null ? "…" : String(inbox), sub: "dəstək qutusu", to: "/settings/inbox", tone: inbox ? "warn" : "" },
     { icon: IconAlert, label: "Xəbərdarlıq", value: costs ? String(alerts) : "…", sub: alerts ? "ödəniş / kart" : "hər şey qaydasındadır", to: "/settings/costs", tone: alerts ? "warn" : "" },
