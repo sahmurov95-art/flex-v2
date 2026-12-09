@@ -8,7 +8,7 @@ import { Landing } from "./ui-Landing";
 import { AuthScreen, ResetPassword } from "./ui-AuthScreen";
 import { Chat } from "./ui-Chat";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconKeyboard, IconMegaphone, IconPlus, IconSidebar, IconWifiOff, IconX } from "./ui-Icons";
+import { IconAlert, IconGhost, IconKeyboard, IconMegaphone, IconPlus, IconSidebar, IconWifiOff, IconX } from "./ui-Icons";
 import { isSettingsSection } from "./lib-routes";
 import type { SettingsSection } from "./lib-routes";
 import { Sidebar } from "./ui-Sidebar";
@@ -340,6 +340,14 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [user?.id, recentKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Temporary-chat switch in the top bar (state lives in the chat screen).
+  const [tempOn, setTempOn] = useState(false);
+  useEffect(() => {
+    const h = (e: Event) => setTempOn(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener("flex:temp", h);
+    return () => window.removeEventListener("flex:temp", h);
+  }, []);
+
   // Offline bar: shown while the connection is gone, then a short "back online".
   const [net, setNet] = useState<"on" | "off" | "back">(() => (navigator.onLine === false ? "off" : "on"));
   useEffect(() => {
@@ -511,6 +519,17 @@ export function App() {
                 <IconMoreInline />
               </button>
             </div>
+          ) : route.name === "chat" ? (
+            // A new chat is already open here, so "+" would do nothing: the temporary-chat switch sits in its place.
+            <button
+              className={`icon-btn temp-top${tempOn ? " on" : ""}`}
+              onClick={() => window.dispatchEvent(new Event("flex:temp-toggle"))}
+              aria-pressed={tempOn}
+              aria-label={t("tempChat")}
+              title={t("tempChat")}
+            >
+              <IconGhost />
+            </button>
           ) : (
             <button className="icon-btn" onClick={() => navigate("")} aria-label={t("newChat")} title={t("newChat")}>
               <IconPlus />

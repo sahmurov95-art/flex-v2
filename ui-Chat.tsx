@@ -70,6 +70,19 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   // Temporary chat (ghost button on a new chat): not listed, no memory, deleted after 24 h.
   const [tempMode, setTempMode] = useState(false);
   const isTemp = tempMode || (!!conversationId && tempChats.has(conversationId));
+  // The ghost button lives in the top bar (App); it toggles this new chat.
+  useEffect(() => {
+    const h = () => {
+      if (convRef.current || projectId) return;
+      haptic();
+      setTempMode((v) => !v);
+    };
+    window.addEventListener("flex:temp-toggle", h);
+    return () => window.removeEventListener("flex:temp-toggle", h);
+  }, [projectId]);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("flex:temp", { detail: tempMode }));
+  }, [tempMode]);
 
   const convRef = useRef<string | null>(conversationId);
   const createdHere = useRef<string | null>(null);
@@ -509,20 +522,6 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     ];
     return (
       <div className={`welcome${tempMode ? " temp" : ""}`}>
-        {!projectId && (
-          <button
-            className={`temp-toggle${tempMode ? " on" : ""}`}
-            aria-pressed={tempMode}
-            aria-label={t("tempChat")}
-            title={t("tempChat")}
-            onClick={() => {
-              haptic();
-              setTempMode((v) => !v);
-            }}
-          >
-            <IconGhost size={18} />
-          </button>
-        )}
         <div className="welcome-hero">
           {projectId && <ProjectChip projectId={projectId} />}
           <h1 className="welcome-title">
