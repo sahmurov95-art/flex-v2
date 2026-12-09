@@ -1,3 +1,6 @@
+import type { TKey } from "./lib-i18n";
+import { getStyle, setStyle } from "./lib-ux";
+import type { AnswerStyle } from "./lib-ux";
 import { startDictation } from "./lib-dictation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FILE_ACCEPT, fileToAttachment } from "./lib-api";
@@ -48,6 +51,12 @@ interface Props {
 const isTouch = () => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
 export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onVoice, autoFocus, prefill }: Props) {
+  const [style, setStyleState] = useState<AnswerStyle>(getStyle);
+  useEffect(() => {
+    const h = (e: Event) => setStyleState((e as CustomEvent<AnswerStyle>).detail);
+    window.addEventListener("flex:style", h);
+    return () => window.removeEventListener("flex:style", h);
+  }, []);
   const { t, config, toast, user, lang } = useApp();
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
@@ -304,6 +313,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                 ? t("modelPro")
                 : config?.partnerModels?.find((m) => m.key === opts.model)?.label ?? t("modelFlash")}
               {opts.effort !== "balanced" && <span className="model-effort">· {t(EFFORT_LABEL[opts.effort])}</span>}
+              {style !== "normal" && <span className="model-effort">· {t(STYLE_LABEL[style])}</span>}
               <IconChevronDown size={14} />
             </button>
           )}
@@ -365,6 +375,7 @@ export function FileChip({ name, mime, href }: { name: string; mime?: string; hr
   );
 }
 
+const STYLE_LABEL = { normal: "styleNormal", concise: "styleConcise", detailed: "styleDetailed", formal: "styleFormal", simple: "styleSimple" } as const;
 const EFFORT_LABEL = { fast: "effortFast", balanced: "effortBalanced", deep: "effortDeep", max: "effortMax" } as const;
 
 /** Claude-style model picker: models + "effort" (thinking depth). Bottom sheet on phones, dialog on desktop. */
@@ -441,7 +452,44 @@ function ModelSheet({
             </button>
           ))}
         </div>
+        <StylePicker />
       </div>
     </div>
+  );
+}
+
+/** Answer style (like Claude's "Styles"): saved on the device and sent with every message. */
+function StylePicker() {
+  const { t } = useApp();
+  const [style, set] = useState<AnswerStyle>(getStyle);
+  const items: Array<[AnswerStyle, TKey, TKey]> = [
+    ["normal", "styleNormal", "styleNormalDesc"],
+    ["concise", "styleConcise", "styleConciseDesc"],
+    ["detailed", "styleDetailed", "styleDetailedDesc"],
+    ["formal", "styleFormal", "styleFormalDesc"],
+    ["simple", "styleSimple", "styleSimpleDesc"],
+  ];
+  return (
+    <>
+      <div className="sheet-label">{t("styleTitle")}</div>
+      <div className="style-chips" role="radiogroup" aria-label={t("styleTitle")}>
+        {items.map(([key, label, desc]) => (
+          <button
+            key={key}
+            role="radio"
+            aria-checked={style === key}
+            className={`style-chip${style === key ? " on" : ""}`}
+            title={t(desc)}
+            onClick={() => {
+              set(key);
+              setStyle(key);
+            }}
+          >
+            {t(label)}
+          </button>
+        ))}
+      </div>
+      <p className="style-desc">{t(items.find((i) => i[0] === style)![2])}</p>
+    </>
   );
 }

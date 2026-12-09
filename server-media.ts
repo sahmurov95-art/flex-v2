@@ -275,7 +275,7 @@ export function mediaRouter(): Router {
         refund: () => refundCredits(user.id, cost, "image"),
       });
       const credits = spend.credits;
-      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
+      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt, req.body?.temporary === true);
 
       try {
         const img = studio ? await generateStudioImage(prompt, aspectRatio) : await generatePrimaryImage(prompt, aspectRatio, attachment);
@@ -342,7 +342,7 @@ export function mediaRouter(): Router {
         refund: () => refundCredits(user.id, cost, "video"),
       });
       const credits = spend.credits;
-      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt);
+      const conv = await ensureConversation(user.id, req.body?.conversationId, prompt, req.body?.temporary === true);
       await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "video", engine } });
 
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };

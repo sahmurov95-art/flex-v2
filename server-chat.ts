@@ -59,9 +59,21 @@ function systemPrompt(opts: {
   return lines.join("\n");
 }
 
+/** Answer styles picked in the model sheet ("Üslub"). */
+const STYLE_RULES: Record<string, string> = {
+  concise: "ANSWER STYLE: concise. Give the shortest complete answer: lead with the answer, no preamble, few words, short lists only when needed.",
+  detailed: "ANSWER STYLE: detailed. Explain thoroughly with structure (headings, steps, examples) and cover the important nuances.",
+  formal: "ANSWER STYLE: formal. Use a polite, professional, business tone; no slang or emojis.",
+  simple: "ANSWER STYLE: simple. Explain as to a beginner: plain everyday words, short sentences, a simple example; avoid jargon.",
+};
+
 export function chatRouter(): Router {
   const r = express.Router();
   r.use(requireUser);
+  // Temporary chats disappear 24 hours after their last message.
+  const sweep = () => void q("delete from conversations where temporary and updated_at < now() - interval '24 hours'").catch(() => {});
+  setTimeout(sweep, 60_000);
+  setInterval(sweep, 60 * 60_000).unref?.();
 
   // ---- All files: documents, code and uploads across every chat --------------
   r.get(
@@ -107,7 +119,7 @@ export function chatRouter(): Router {
     ah(async (req: AuthedRequest, res) => {
       const rows = await q(
         `select id, title, updated_at, pinned, archived, project_id from conversations
-         where user_id = $1 order by pinned desc, updated_at desc limit 300`,
+         where user_id = $1 and not temporary order by pinned desc, updated_at desc limit 300`,
         [req.user!.id]
       );
       res.json({ conversations: rows });
@@ -326,7 +338,7 @@ export function chatRouter(): Router {
 
       let userMessageId: string | null = null;
       const fileName = attachment?.name ? String(attachment.name).replace(/[\r\n]/g, " ").slice(0, 120) : "";
-      const conv = await ensureConversation(user.id, body.conversationId, content || fileName || "Şəkil");
+      const conv = await ensureConversation(user.id, body.conversationId, content || fileName || "Şəkil", body.temporary === true);
       if (conv.created) {
         const pid = await userProjectId(user.id, body.projectId);
         if (pid) await q("update conversations set project_id = $1 where id = $2", [pid, conv.id]);
@@ -447,13 +459,15 @@ export function chatRouter(): Router {
           systemPrompt({
             modelLabel: model.label,
             language: LANGUAGE_NAMES[body.language] ?? "Azerbaijani",
-            custom: typeof body.instructions === "string" ? body.instructions.trim().slice(0, 2000) : "",
+            custom:
+              (typeof body.instructions === "string" ? body.instructions.trim().slice(0, 2000) : "") +
+              (STYLE_RULES[body.style as string] ? `\n${STYLE_RULES[body.style as string]}` : ""),
             think,
             research,
             code,
             analyze,
           }) +
-          (await memoryPrompt(user.id).catch(() => "")) +
+          (conv.temporary ? "" : await memoryPrompt(user.id).catch(() => "")) +
           (await knowledgePrompt(content).catch(() => "")) +
           (await projectPrompt(conv.id).catch(() => "")) +
           (toolkit ? `\n\n${toolkit.prompt}` : research || partner || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`) +
@@ -596,7 +610,7 @@ export function chatRouter(): Router {
             },
           });
           send({ type: "done", messageId: saved.id, sources: sourceList, versions: prevVersions.length ? prevVersions : undefined });
-          if (!research) void updateMemory(user.id, conv.id, content, full);
+          if (!research && !conv.temporary) void updateMemory(user.id, conv.id, content, full);
         } else {
           send({ type: "done" });
         }

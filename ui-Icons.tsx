@@ -200,3 +200,25 @@ export const IconServer = make(
     <path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6" />
   </>
 );
+export const IconSpeaker = make(
+  <>
+    <path d="M11 5 6 9H3v6h3l5 4V5z" />
+    <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+  </>
+);
+/** Incognito / temporary chat (a small ghost). */
+export const IconGhost = make(
+  <>
+    <path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-1.6L14.3 20 12 18.4 9.7 20l-2.4-1.6L5 20z" />
+    <path d="M9.5 11h.01M14.5 11h.01" strokeWidth={2.6} />
+  </>
+);
+export const IconTextSelect = make(<path d="M5 4h2M5 20h2M17 4h2M17 20h2M4 5v2M20 5v2M4 17v2M20 17v2M9 8h6M12 8v8" />);
+export const IconQuote = make(<path d="M7 7h4v4c0 3-2 5-4 6M14 7h4v4c0 3-2 5-4 6" />);
+export const IconWifiOff = make(<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.7M19 13a10 10 0 0 0-2.2-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.6 5M12 20h.01" />);
+export const IconKeyboard = make(
+  <>
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
+  </>
+);

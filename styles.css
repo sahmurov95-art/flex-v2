@@ -1624,3 +1624,86 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
   /* Glass blur is costly while things move: drop it during the slide so it stays at full frame rate. */
   .app.sidebar-open main.main * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 }
+
+/* ===================== Claude-level touches (2026-12-09) ===================== */
+
+/* Text size (Settings → Appearance) — scales chat text only */
+html[data-text="s"] .thread-inner { font-size: 14.5px; }
+html[data-text="l"] .thread-inner { font-size: 18.5px; }
+.text-size-seg button { display: inline-flex; align-items: baseline; gap: 6px; }
+.ts-a { font-family: var(--font-serif); line-height: 1; }
+.ts-s { font-size: 12px; } .ts-m { font-size: 15px; } .ts-l { font-size: 19px; }
+
+/* Long-press menu (phones) */
+.msg-menu { padding-bottom: calc(14px + var(--safe-bottom)); }
+.msg-menu-preview {
+  margin: 0 16px 12px; padding: 12px 14px; border-radius: 16px; background: var(--bg-hover);
+  color: var(--text-2); font-size: 14px; line-height: 1.45; max-height: 7.5em; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical;
+}
+.msg-menu .sheet-row { align-items: center; gap: 14px; }
+.msg-menu-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg-hover); color: var(--text); flex: none; }
+/* On phones the long press opens our menu; text becomes selectable via "Select text". */
+@media (pointer: coarse) {
+  .msg-body, .msg-user .bubble { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .msg-body.selecting, .msg-body.selecting *, .msg-user.selecting .bubble { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+  .msg-body .code-block, .msg-body .code-block * { -webkit-user-select: text; user-select: text; }
+}
+
+/* "Ask Flex" about the selected text */
+.ask-flex {
+  position: fixed; z-index: 60; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 999px;
+  background: var(--text); color: var(--bg); border: 0; font-size: 14px; font-weight: 500;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); animation: soft-in 0.18s var(--ease) both;
+}
+
+/* Temporary chat */
+.welcome { position: relative; }
+.temp-toggle {
+  position: absolute; top: 6px; right: 14px; width: 40px; height: 40px; border-radius: 999px;
+  display: grid; place-items: center; color: var(--text-3); background: transparent; border: 1px solid transparent;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.temp-toggle:hover { background: var(--bg-hover); color: var(--text); }
+.temp-toggle.on { color: var(--text); background: var(--bg-hover); border-color: var(--border-strong); }
+.welcome.temp .welcome-title .mark, .welcome.temp .welcome-title svg { filter: grayscale(1); opacity: 0.85; }
+.temp-hint { margin: 6px 0 0; color: var(--text-3); font-size: 14px; text-align: center; max-width: 320px; }
+.temp-banner {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;
+  margin: 8px auto 4px; padding: 8px 14px; border-radius: 999px; width: fit-content; max-width: 100%;
+  border: 1px dashed var(--border-strong); color: var(--text-3); font-size: 13px;
+}
+.temp-banner b { color: var(--text-2); font-weight: 500; }
+
+/* Answer style chips in the model sheet */
+.style-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; }
+.style-chip {
+  padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
+  color: var(--text-2); font-size: 14.5px; transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.style-chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.style-desc { margin: 8px 16px 6px; color: var(--text-3); font-size: 13.5px; }
+
+/* Offline bar */
+.net-bar {
+  position: fixed; left: 50%; top: calc(var(--safe-top) + 62px); transform: translateX(-50%); z-index: 70; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px;
+  font-size: 13.5px; font-weight: 500; animation: soft-in 0.25s var(--ease) both;
+  background: #3b2a16; color: #f3c98b; border: 1px solid rgba(214, 140, 30, 0.45); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.net-bar.back { background: #163322; color: #8fe0ae; border-color: rgba(80, 190, 120, 0.45); }
+[data-theme="light"] .net-bar { background: #fff4e3; color: #8a5a12; }
+[data-theme="light"] .net-bar.back { background: #e8f8ee; color: #1f6b3d; }
+
+/* Keyboard shortcuts dialog */
+.keys-sheet { max-width: 440px; }
+.keys-sheet h3 { display: inline-flex; align-items: center; gap: 8px; }
+.keys-list { padding: 4px 18px 18px; display: grid; gap: 4px; }
+.keys-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+.keys-row:last-child { border-bottom: 0; }
+.keys { display: inline-flex; gap: 4px; }
+kbd {
+  min-width: 26px; padding: 3px 7px; border-radius: 7px; text-align: center; font: 500 12.5px/1.4 var(--font-sans, inherit);
+  background: var(--bg-hover); border: 1px solid var(--border-strong); border-bottom-width: 2px; color: var(--text-2);
+}

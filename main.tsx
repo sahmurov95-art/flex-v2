@@ -1,3 +1,4 @@
+import { applyTextSize } from "./lib-ux";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { AppProvider } from "./state";
@@ -117,3 +118,5 @@ fontsReady.then(() =>
     if (Date.now() - lastCheck > 5 * 60_000) void check();
   }, 60_000);
 })();
+
+applyTextSize();

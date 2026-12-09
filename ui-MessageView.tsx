@@ -1,11 +1,14 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { MouseEvent } from "react";
+import type * as React from "react";
 import type { Message } from "./lib-api";
 import { enhanceRendered, renderMarkdown } from "./lib-markdown";
 import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
+import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
+import { canSpeak, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
 import { FeatureToggle } from "./ui-Showcase";
@@ -18,6 +21,112 @@ async function copyText(text: string) {
   } catch {
     return false;
   }
+}
+
+/** True while this message is being read aloud. */
+function useSpeaking(id: string) {
+  const [on, setOn] = useState(() => currentlySpeaking() === id);
+  useEffect(() => {
+    const h = (e: Event) => setOn((e as CustomEvent<string | null>).detail === id);
+    window.addEventListener("flex:speaking", h);
+    return () => window.removeEventListener("flex:speaking", h);
+  }, [id]);
+  return on;
+}
+
+/** Long press (phones): opens the message menu, like the Claude / iMessage apps. */
+function useLongPress(onLong: () => void) {
+  const timer = useRef(0);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(false);
+  const cancel = () => {
+    window.clearTimeout(timer.current);
+    start.current = null;
+  };
+  return {
+    onTouchStart: (e: React.TouchEvent) => {
+      if (e.touches.length !== 1 || (e.currentTarget as HTMLElement).classList.contains("selecting")) return;
+      if ((e.target as HTMLElement).closest("a, button, video, input, textarea, .code-block, .media-card")) return;
+      fired.current = false;
+      start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      timer.current = window.setTimeout(() => {
+        fired.current = true;
+        haptic();
+        onLong();
+      }, 430);
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      const s0 = start.current;
+      if (s0 && Math.hypot(e.touches[0].clientX - s0.x, e.touches[0].clientY - s0.y) > 8) cancel();
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      cancel();
+      if (fired.current) e.preventDefault(); // no click after the menu opened
+    },
+    onTouchCancel: cancel,
+    onContextMenu: (e: React.MouseEvent) => {
+      // Phones: our menu instead of the system one. Desktop right-click stays normal.
+      if (matchMedia("(pointer: coarse)").matches && !(e.currentTarget as HTMLElement).classList.contains("selecting")) e.preventDefault();
+    },
+  };
+}
+
+type MenuItem = { icon: React.ReactNode; label: string; run: () => void; danger?: boolean };
+
+function MessageMenu({ items, preview, onClose }: { items: MenuItem[]; preview: string; onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet msg-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" />
+        <div className="msg-menu-preview">{plainForSpeech(preview).slice(0, 220)}</div>
+        <div className="sheet-group">
+          {items.map((it) => (
+            <button
+              key={it.label}
+              role="menuitem"
+              className={`sheet-row${it.danger ? " danger" : ""}`}
+              onClick={() => {
+                onClose();
+                it.run();
+              }}
+            >
+              <span className="msg-menu-icon">{it.icon}</span>
+              <span className="sheet-text">
+                <span className="sheet-title">{it.label}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/** "Select text": makes this one message selectable (phones hide selection by default for the long-press menu). */
+function selectAllIn(el: HTMLElement | null) {
+  if (!el) return;
+  el.classList.add("selecting");
+  const target = el.querySelector(".md, .bubble") ?? el;
+  requestAnimationFrame(() => {
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  });
+  const off = () => {
+    if (!window.getSelection()?.toString()) {
+      el.classList.remove("selecting");
+      document.removeEventListener("selectionchange", off);
+    }
+  };
+  setTimeout(() => document.addEventListener("selectionchange", off), 400);
 }
 
 /** Opens model-written HTML/SVG in an isolated sandbox (no access to Flex, cookies or storage). */
@@ -111,6 +220,9 @@ interface Props {
 
 function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
   const { t } = useApp();
+  const ref = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState(false);
+  const press = useLongPress(() => m.content && setMenu(true));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.content);
   const [copied, setCopied] = useState(false);
@@ -123,7 +235,18 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
     if (text !== m.content) onEdit?.(m, text);
   };
   return (
-    <div className="msg msg-user">
+    <div className="msg msg-user" ref={ref} {...press}>
+      {menu && (
+        <MessageMenu
+          preview={m.content}
+          onClose={() => setMenu(false)}
+          items={[
+            { icon: <IconCopy size={18} />, label: t("copy"), run: () => void copyText(m.content) },
+            ...(onEdit ? [{ icon: <IconPencil size={18} />, label: t("edit"), run: () => (setDraft(m.content), setEditing(true)) }] : []),
+            { icon: <IconTextSelect size={18} />, label: t("selectText"), run: () => selectAllIn(ref.current) },
+          ]}
+        />
+      )}
       {thumb && <img className="thumb" src={thumb} alt="" />}
       {fileName && <FileChip name={fileName} mime={m.meta?.fileMime as string | undefined} href={m.meta?.attachmentUrl} />}
       {m.meta?.mode && (
@@ -167,7 +290,7 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
                 aria-label={t("copy")}
                 title={copied ? t("copied") : t("copy")}
                 onClick={async () => {
-                  if (await copyText(shownContent)) {
+                  if (await copyText(m.content)) {
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1500);
                   }
@@ -189,8 +312,12 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
 }
 
 function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: Props) {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const [copied, setCopied] = useState(false);
+  const speaking = useSpeaking(m.id);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState(false);
+  const press = useLongPress(() => !m.pending && m.kind === "text" && m.content && setMenu(true));
   // Earlier answers kept on "regenerate": ‹ 1/2 › switches between them (null = latest).
   const versions = (Array.isArray(m.meta?.versions) ? m.meta.versions : []) as Array<{ content: string; meta?: { sources?: { url: string; title: string }[] } }>;
   const [ver, setVer] = useState<number | null>(null);
@@ -209,7 +336,24 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
   return (
     <div className={`msg msg-assistant${isLast ? " last" : ""}`}>
       <FlexMark size={22} className={`mark${streaming && isLast ? " pulse" : ""}`} />
-      <div className="msg-body">
+      {menu && (
+        <MessageMenu
+          preview={shownContent}
+          onClose={() => setMenu(false)}
+          items={[
+            { icon: <IconCopy size={18} />, label: t("copy"), run: () => void copyText(shownContent) },
+            ...(canSpeak()
+              ? [{ icon: speaking ? <IconStop size={18} /> : <IconSpeaker size={18} />, label: speaking ? t("stopReading") : t("readAloud"), run: () => speak(m.id, shownContent, lang) }]
+              : []),
+            ...("share" in navigator
+              ? [{ icon: <IconShare size={18} />, label: t("share"), run: () => void navigator.share({ text: shownContent }).catch(() => {}) }]
+              : []),
+            ...(isLast && onRetry ? [{ icon: <IconRefresh size={18} />, label: t("retry"), run: onRetry }] : []),
+            { icon: <IconTextSelect size={18} />, label: t("selectText"), run: () => selectAllIn(bodyRef.current) },
+          ]}
+        />
+      )}
+      <div className="msg-body" ref={bodyRef} {...press}>
         {Array.isArray(m.meta?.tools) && m.meta.tools.length > 0 && (
           <div className="tool-trail">
             {[...new Set(m.meta.tools as string[])].map((label, i, arr) => (
@@ -309,6 +453,16 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
                 }}
               >
                 {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+              </button>
+            )}
+            {m.content && canSpeak() && (
+              <button
+                className={`icon-btn sm${speaking ? " on" : ""}`}
+                aria-label={speaking ? t("stopReading") : t("readAloud")}
+                title={speaking ? t("stopReading") : t("readAloud")}
+                onClick={() => speak(m.id, shownContent, lang)}
+              >
+                {speaking ? <IconStop size={16} /> : <IconSpeaker size={16} />}
               </button>
             )}
             {onFeedback && m.content && (

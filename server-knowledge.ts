@@ -53,7 +53,7 @@ export async function learnFromFeedback(userId: string, messageId: string, value
     const answer = await one<{ content: string; conversation_id: string; created_at: string; kind: string }>(
       `select m.content, m.conversation_id, m.created_at, m.kind from messages m
          join conversations c on c.id = m.conversation_id
-        where m.id = $1 and m.role = 'assistant' and c.user_id = $2`,
+        where m.id = $1 and m.role = 'assistant' and c.user_id = $2 and not c.temporary`,
       [messageId, userId]
     );
     if (!answer || answer.kind !== "text" || answer.content.length < 20) return;

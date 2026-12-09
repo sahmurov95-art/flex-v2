@@ -58,22 +58,23 @@ export interface MessageRow {
 export async function ensureConversation(
   userId: string,
   conversationId: unknown,
-  titleSeed: string
-): Promise<{ id: string; created: boolean; title: string }> {
+  titleSeed: string,
+  temporary = false
+): Promise<{ id: string; created: boolean; title: string; temporary: boolean }> {
   if (typeof conversationId === "string" && conversationId) {
-    const conv = await one<{ id: string; title: string }>(
-      "select id, title from conversations where id = $1 and user_id = $2",
+    const conv = await one<{ id: string; title: string; temporary: boolean }>(
+      "select id, title, temporary from conversations where id = $1 and user_id = $2",
       [conversationId, userId]
     );
     if (!conv) throw new HttpError(404, "Söhbət tapılmadı.");
-    return { id: conv.id, created: false, title: conv.title };
+    return { id: conv.id, created: false, title: conv.title, temporary: conv.temporary };
   }
   const title = makeTitle(titleSeed);
   const conv = await one<{ id: string }>(
-    "insert into conversations (user_id, title) values ($1, $2) returning id",
-    [userId, title]
+    "insert into conversations (user_id, title, temporary) values ($1, $2, $3) returning id",
+    [userId, title, temporary]
   );
-  return { id: conv!.id, created: true, title };
+  return { id: conv!.id, created: true, title, temporary };
 }
 
 export async function addMessage(

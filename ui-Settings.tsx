@@ -1,3 +1,5 @@
+import { applyTextSize, getTextSize } from "./lib-ux";
+import type { TextSize } from "./lib-ux";
 import { SORTED_LANGUAGES } from "./lib-i18n";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -333,8 +335,41 @@ function AppearanceSection() {
             </select>
         </Row>
       </div>
+      <TextSizeCard />
       <SoundsSection />
     </>
+  );
+}
+
+function TextSizeCard() {
+  const { t } = useApp();
+  const [size, setSize] = useState<TextSize>(getTextSize);
+  const opts: Array<[TextSize, TKey]> = [
+    ["s", "textSmall"],
+    ["m", "textMedium"],
+    ["l", "textLarge"],
+  ];
+  return (
+    <div className="settings-card" style={{ marginTop: 14 }}>
+      <Row label={t("textSize")}>
+        <div className="segmented text-size-seg" role="radiogroup" aria-label={t("textSize")}>
+          {opts.map(([key, label]) => (
+            <button
+              key={key}
+              role="radio"
+              aria-checked={size === key}
+              className={size === key ? "on" : ""}
+              onClick={() => {
+                setSize(key);
+                applyTextSize(key);
+              }}
+            >
+              <span className={`ts-a ts-${key}`}>A</span> {t(label)}
+            </button>
+          ))}
+        </div>
+      </Row>
+    </div>
   );
 }
 

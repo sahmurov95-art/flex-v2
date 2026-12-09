@@ -98,6 +98,8 @@ create table if not exists knowledge (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Temporary chats: hidden from the list, no memory, deleted after 24 hours.
+alter table conversations add column if not exists temporary boolean not null default false;
 create index if not exists knowledge_fts on knowledge using gin (to_tsvector('simple', title || ' ' || content));
 
 -- Server-to-server API keys (only SHA-256 hashes are stored).

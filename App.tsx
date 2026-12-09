@@ -8,7 +8,7 @@ import { Landing } from "./ui-Landing";
 import { AuthScreen, ResetPassword } from "./ui-AuthScreen";
 import { Chat } from "./ui-Chat";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconMegaphone, IconPlus, IconSidebar, IconX } from "./ui-Icons";
+import { IconAlert, IconKeyboard, IconMegaphone, IconPlus, IconSidebar, IconWifiOff, IconX } from "./ui-Icons";
 import { isSettingsSection } from "./lib-routes";
 import type { SettingsSection } from "./lib-routes";
 import { Sidebar } from "./ui-Sidebar";
@@ -340,6 +340,43 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [user?.id, recentKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Offline bar: shown while the connection is gone, then a short "back online".
+  const [net, setNet] = useState<"on" | "off" | "back">(() => (navigator.onLine === false ? "off" : "on"));
+  useEffect(() => {
+    let tm = 0;
+    const off = () => (window.clearTimeout(tm), setNet("off"));
+    const on = () => {
+      setNet((v) => (v === "off" ? "back" : v));
+      tm = window.setTimeout(() => setNet("on"), 2200);
+    };
+    window.addEventListener("offline", off);
+    window.addEventListener("online", on);
+    return () => {
+      window.removeEventListener("offline", off);
+      window.removeEventListener("online", on);
+      window.clearTimeout(tm);
+    };
+  }, []);
+
+  // Desktop keyboard shortcuts: ⌘/Ctrl+/ shows the list, ⌘/Ctrl+Shift+S toggles the sidebar.
+  const [keysOpen, setKeysOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key === "/") {
+        e.preventDefault();
+        setKeysOpen((v) => !v);
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        setSidebarOpen((v) => !v);
+      } else if (e.key === "Escape") setKeysOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const K = mac ? "⌘" : "Ctrl";
+
   useSwipeNavigation({
     sidebarOpen: sidebarOpen && isMobile(),
     setSidebarOpen,
@@ -409,6 +446,46 @@ export function App() {
         onLogout={logout}
       />
       <div className="backdrop" onClick={() => setSidebarOpen(false)} />
+      {net !== "on" && (
+        <div className={`net-bar ${net}`} role="status">
+          {net === "off" ? <IconWifiOff size={15} /> : null} {net === "off" ? t("offlineNow") : t("backOnline")}
+        </div>
+      )}
+      {keysOpen && (
+        <div className="sheet-backdrop" onClick={() => setKeysOpen(false)}>
+          <div className="sheet keys-sheet" role="dialog" aria-label={t("shortcuts")} onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <button className="icon-btn sheet-x" onClick={() => setKeysOpen(false)} aria-label="×">
+                <IconX size={18} />
+              </button>
+              <h3>
+                <IconKeyboard size={18} /> {t("shortcuts")}
+              </h3>
+            </div>
+            <div className="keys-list">
+              {(
+                [
+                  [`${K} Shift O`, t("scNew")],
+                  [`${K} K`, t("scSearch")],
+                  [`${K} Shift S`, t("scSidebar")],
+                  [`${K} Shift C`, t("scCopy")],
+                  ["Esc", t("scStop")],
+                  [`${K} /`, t("scHelp")],
+                ] as const
+              ).map(([keys, label]) => (
+                <div key={label} className="keys-row">
+                  <span>{label}</span>
+                  <span className="keys">
+                    {keys.split(" ").map((k) => (
+                      <kbd key={k}>{k}</kbd>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="main" data-screen={route.name === "settings" ? `s-${route.section ?? ""}` : route.name}>
         <header className="topbar">

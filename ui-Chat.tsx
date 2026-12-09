@@ -10,7 +10,8 @@ import type { Attachment, ComposerOptions } from "./ui-Composer";
 import { MessageView } from "./ui-MessageView";
 import { cachedChat, loadChat, rememberChat } from "./lib-chatcache";
 import { FlexMark } from "./ui-Logo";
-import { IconArrowDown, IconCode, IconImage, IconPencil, IconSparkle } from "./ui-Icons";
+import { IconArrowDown, IconCode, IconGhost, IconImage, IconPencil, IconQuote, IconSparkle } from "./ui-Icons";
+import { getStyle, haptic, stopSpeaking } from "./lib-ux";
 import { ShowcaseGallery } from "./ui-Showcase";
 
 interface Props {
@@ -41,6 +42,8 @@ const DEFAULT_OPTS: ComposerOptions = {
 
 let tempId = 0;
 const localId = () => `local-${++tempId}`;
+/** Temporary chats opened in this tab: shown with a banner, never cached on the device or listed. */
+const tempChats = new Set<string>();
 /** Same messages (ids + content) → keep the current array so nothing re-renders or jumps. */
 const sameThread = (a: Message[], b: Message[]) =>
   a.length === b.length && a.every((m, i) => m.id === b[i].id && m.content === b[i].content);
@@ -64,6 +67,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     }
   });
   const [prefill, setPrefill] = useState<{ text: string; n: number } | null>(null);
+  // Temporary chat (ghost button on a new chat): not listed, no memory, deleted after 24 h.
+  const [tempMode, setTempMode] = useState(false);
+  const isTemp = tempMode || (!!conversationId && tempChats.has(conversationId));
 
   const convRef = useRef<string | null>(conversationId);
   const createdHere = useRef<string | null>(null);
@@ -89,7 +95,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   // Load a conversation when the route changes (skip the one we just created mid-stream).
   useEffect(() => {
     convRef.current = conversationId;
+    stopSpeaking();
     if (conversationId && createdHere.current === conversationId) return;
+    if (!conversationId || !tempChats.has(conversationId)) setTempMode(false);
     createdHere.current = null;
     abortRef.current?.abort();
     if (!conversationId) {
@@ -124,7 +132,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   // Keep the cache in step with what is on screen (new messages, finished answers).
   useEffect(() => {
-    if (conversationId && !loading && messages.length) rememberChat(conversationId, { title: cachedChat(conversationId)?.title ?? "", messages });
+    if (conversationId && !loading && messages.length && !tempChats.has(conversationId)) rememberChat(conversationId, { title: cachedChat(conversationId)?.title ?? "", messages });
   }, [conversationId, loading, messages]);
 
   // The skeleton only appears when loading is actually slow, so quick switches never flash it.
@@ -167,7 +175,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     if (!created) return;
     convRef.current = id;
     createdHere.current = id;
-    upsertConversation({ id, title, updated_at: new Date().toISOString() });
+    if (tempMode) tempChats.add(id);
+    else upsertConversation({ id, title, updated_at: new Date().toISOString() });
     setTitle(title);
     onCreated(id);
   };
@@ -175,7 +184,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const touchConversation = () => {
     const id = convRef.current;
     const c = conversations.find((x) => x.id === id);
-    if (c) upsertConversation({ ...c, updated_at: new Date().toISOString() });
+    if (c && !(id && tempChats.has(id))) upsertConversation({ ...c, updated_at: new Date().toISOString() });
   };
 
   const errorText = (e: unknown) => {
@@ -204,12 +213,15 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           code: opts.code,
           language: lang,
           instructions,
+          style: getStyle(),
+          temporary: isTemp,
         },
         (ev) => {
           if (ev.type !== "delta") flushPending();
           if (ev.type === "done") {
             window.dispatchEvent(new Event("flex:usage"));
             playSound("replyDone");
+            haptic();
           } else if (ev.type === "error") playSound("error");
           if (ev.type === "meta") {
             adoptConversation(ev.conversationId, ev.title, ev.created);
@@ -269,6 +281,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           prompt,
           aspectRatio: opts.aspectRatio,
           conversationId: convRef.current,
+          temporary: isTemp,
           attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined,
         },
       });
@@ -297,6 +310,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           duration: opts.duration,
           engine: opts.videoEngine,
           conversationId: convRef.current,
+          temporary: isTemp,
           attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined,
         },
       });
@@ -404,6 +418,71 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
+  // Desktop shortcuts: Esc stops the answer, ⌘/Ctrl+Shift+C copies the last answer.
+  const msgsRef = useRef(messages);
+  msgsRef.current = messages;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (e.key === "Escape" && abortRef.current) stop();
+      else if (mod && e.shiftKey && e.key.toLowerCase() === "c") {
+        const last = [...msgsRef.current].reverse().find((x) => x.role === "assistant" && x.content);
+        if (!last) return;
+        e.preventDefault();
+        navigator.clipboard?.writeText(last.content).then(() => toast(t("copied")), () => {});
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [stop]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Select part of an answer → "Ask Flex" puts it into the composer as a quote.
+  const [ask, setAsk] = useState<{ text: string; x: number; y: number } | null>(null);
+  useEffect(() => {
+    let tm = 0;
+    const on = () => {
+      window.clearTimeout(tm);
+      tm = window.setTimeout(() => {
+        const sel = window.getSelection();
+        const text = sel?.toString().trim() ?? "";
+        const node = sel?.anchorNode instanceof Element ? sel.anchorNode : sel?.anchorNode?.parentElement;
+        if (!sel || !text || sel.rangeCount === 0 || !node?.closest(".msg .md, .msg .bubble") || !scrollRef.current?.contains(node)) return setAsk(null);
+        const r = sel.getRangeAt(0).getBoundingClientRect();
+        if (!r.width && !r.height) return setAsk(null);
+        // Above the selection (phones show their own menu there too, so prefer below on touch screens).
+        const below = matchMedia("(pointer: coarse)").matches;
+        setAsk({ text: text.slice(0, 1500), x: Math.min(window.innerWidth - 90, Math.max(90, r.left + r.width / 2)), y: below ? r.bottom + 12 : r.top - 48 });
+      }, 180);
+    };
+    document.addEventListener("selectionchange", on);
+    return () => {
+      document.removeEventListener("selectionchange", on);
+      window.clearTimeout(tm);
+    };
+  }, []);
+  const askFlex = () => {
+    if (!ask) return;
+    const quote = ask.text.split("\n").map((l) => `> ${l}`).join("\n");
+    setPrefill({ text: `${quote}\n\n`, n: Date.now() });
+    window.getSelection()?.removeAllRanges();
+    setAsk(null);
+  };
+  const askButton = ask && (
+    <button
+      className="ask-flex"
+      style={{ left: ask.x, top: Math.max(8, ask.y) }}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={askFlex}
+    >
+      <IconQuote size={15} /> {t("askFlex")}
+    </button>
+  );
+  const tempBanner = isTemp && (
+    <div className="temp-banner">
+      <IconGhost size={15} /> <b>{t("tempChat")}</b> · {t("tempChatHint")}
+    </div>
+  );
+
   const empty = messages.length === 0 && !loading;
   const firstName = (user?.name || "").split(" ")[0];
 
@@ -429,16 +508,31 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       { icon: IconSparkle, text: t("suggestion4"), mode: "chat" as const },
     ];
     return (
-      <div className="welcome">
+      <div className={`welcome${tempMode ? " temp" : ""}`}>
+        {!projectId && (
+          <button
+            className={`temp-toggle${tempMode ? " on" : ""}`}
+            aria-pressed={tempMode}
+            aria-label={t("tempChat")}
+            title={t("tempChat")}
+            onClick={() => {
+              haptic();
+              setTempMode((v) => !v);
+            }}
+          >
+            <IconGhost size={18} />
+          </button>
+        )}
         <div className="welcome-hero">
           {projectId && <ProjectChip projectId={projectId} />}
           <h1 className="welcome-title">
             <FlexMark size={44} glow />
             <span>
-              {t(greetingKey())}
-              {firstName ? `, ${firstName}` : ""}
+              {tempMode ? t("tempChat") : t(greetingKey())}
+              {!tempMode && firstName ? `, ${firstName}` : ""}
             </span>
           </h1>
+          {tempMode && <p className="temp-hint">{t("tempChatHint")}</p>}
         </div>
         {composer}
         {opts.mode === "image" || opts.mode === "video" ? (
@@ -482,6 +576,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         }}
       >
         <div className="thread-inner">
+          {tempBanner}
           {loading && showSkel && (
             <div className="skeleton-thread" aria-busy="true">
               <div className="sk sk-user" />
@@ -515,6 +610,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           <IconArrowDown size={18} />
         </button>
       )}
+      {askButton}
       {composer}
     </>
   );
