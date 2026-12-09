@@ -17,6 +17,11 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
   const [muted, setMuted] = useState(false);
   const orbRef = useRef<OrbHandle>(null);
   const [voice, setVoice] = useState(getVoiceName);
+  useEffect(() => {
+    const h = (e: Event) => setVoice((e as CustomEvent<string>).detail);
+    window.addEventListener("flex:voice", h);
+    return () => window.removeEventListener("flex:voice", h);
+  }, []);
   const [voiceMenu, setVoiceMenu] = useState(false);
   const [still, setStill] = useState<string | null>(null);
   const shotInput = useRef<HTMLInputElement>(null);

@@ -155,10 +155,17 @@ export class VoiceSession {
     }
   }
 
-  private onMessage(msg: { type: string; data?: string; text?: string; error?: string; x?: number; y?: number; label?: string }) {
+  private onMessage(msg: { type: string; data?: string; text?: string; error?: string; x?: number; y?: number; label?: string; voice?: string }) {
     switch (msg.type) {
       case "point":
         if (typeof msg.x === "number" && typeof msg.y === "number") this.h.onPoint?.(msg.x, msg.y, msg.label || "");
+        break;
+      case "voice":
+        // Flex changed its voice because the user asked by voice; remember it for next time and update the picker.
+        if (msg.voice) {
+          setVoiceName(msg.voice);
+          window.dispatchEvent(new CustomEvent("flex:voice", { detail: msg.voice }));
+        }
         break;
       case "ready":
         this.ready = true;

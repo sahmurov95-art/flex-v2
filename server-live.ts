@@ -37,6 +37,23 @@ const POINT_TOOL = {
     },
   ],
 };
+/** Voice names people see (lib-voice VOICES) → provider voice ids. */
+const VOICE_BY_NAME: Record<string, string> = { mia: "Zephyr", nora: "Kore", lily: "Aoede", ella: "Leda", leo: "Puck", adam: "Charon", max: "Fenrir", noah: "Orus" };
+const NAME_BY_VOICE: Record<string, string> = Object.fromEntries(Object.entries(VOICE_BY_NAME).map(([n, id]) => [id, n[0].toUpperCase() + n.slice(1)]));
+/** Lets the user change Flex's voice by just saying so ("be a woman", "talk like Adam"). */
+const SET_VOICE_FN = {
+  name: "set_voice",
+  description:
+    "Change your own speaking voice when the user asks for it (e.g. 'speak with a female/male voice', 'be Nora', 'use a deeper voice'). " +
+    "Voices: Mia (female, bright), Nora (female, calm), Lily (female, light), Ella (female, young), Leo (male, upbeat), Adam (male, deep), " +
+    "Max (male, lively), Noah (male, firm). If only a gender is asked for, pick Mia (female) or Adam (male) — or another voice of that gender " +
+    "if you already use that one. Do not say anything before calling it; you will confirm in the new voice.",
+  parameters: {
+    type: Type.OBJECT,
+    properties: { voice: { type: Type.STRING, enum: ["Mia", "Nora", "Lily", "Ella", "Leo", "Adam", "Max", "Noah"] } },
+    required: ["voice"],
+  },
+};
 const activeByUser = new Map<string, number>();
 const activeByKey = new Map<string, number>();
 const MAX_PER_KEY = Number(process.env.V1_VOICE_MAX_PARALLEL) || 20;
@@ -59,6 +76,13 @@ export function attachLive(server: http.Server): void {
     let apiTimer: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
     let startedAt = 0;
+    let gen = 0; // each (re)connect bumps it; callbacks of older sessions are ignored
+    let baseInstruction = "";
+    let currentVoice = "Zephyr";
+    let switching = false;
+    // Last turns, so the conversation continues after a voice change (a new voice needs a new session).
+    const transcript: Array<{ who: "User" | "Flex"; text: string }> = [];
+    const turn = { user: "", flex: "" };
     let lastFrameAt = 0;
 
     const send = (payload: object) => {
@@ -92,6 +116,7 @@ export function attachLive(server: http.Server): void {
 
     /** Opens a Gemini Live session (tries every model × API version). Null = failed (client already told). */
     const connectLive = async (systemInstruction: string, withVision = false, voiceName = "Zephyr"): Promise<typeof session> => {
+        const myGen = ++gen;
         // Try each model on the default API version, then v1alpha, until one connects.
         const attempts = LIVE_MODELS.flatMap((model) => [
           { model, apiVersion: undefined as string | undefined },
@@ -100,7 +125,7 @@ export function attachLive(server: http.Server): void {
         let lastErr: unknown = null;
         for (const attempt of attempts) {
           if (closed) return null;
-          let live = true; // callbacks from a failed attempt must not affect the client
+          let live = true; // callbacks from a failed attempt (or an older session after a voice change) must not affect the client
           try {
             const s = await ai(attempt.apiVersion).live.connect({
               model: attempt.model,
@@ -111,20 +136,35 @@ export function attachLive(server: http.Server): void {
                 outputAudioTranscription: {},
                 // Camera/screen frames fill the context fast (audio+video sessions are otherwise cut at ~2 min).
                 contextWindowCompression: { slidingWindow: {} },
-                ...(withVision ? { tools: [POINT_TOOL] } : {}),
+                ...(withVision ? { tools: [{ functionDeclarations: [...POINT_TOOL.functionDeclarations, SET_VOICE_FN] }] } : {}),
                 systemInstruction,
               },
               callbacks: {
                 onmessage: (m: LiveServerMessage) => {
-                  if (!live) return;
+                  if (!live || myGen !== gen) return;
                   const c = m.serverContent;
-                  if (c?.inputTranscription?.text) send({ type: "inputTranscript", text: c.inputTranscription.text });
-                  if (c?.outputTranscription?.text) send({ type: "outputTranscript", text: c.outputTranscription.text });
+                  if (c?.inputTranscription?.text) {
+                    send({ type: "inputTranscript", text: c.inputTranscription.text });
+                    turn.user += c.inputTranscription.text;
+                  }
+                  if (c?.outputTranscription?.text) {
+                    send({ type: "outputTranscript", text: c.outputTranscription.text });
+                    turn.flex += c.outputTranscription.text;
+                  }
                   for (const part of c?.modelTurn?.parts ?? []) {
                     if (part.inlineData?.data) send({ type: "audio", data: part.inlineData.data });
                   }
                   if (c?.interrupted) send({ type: "interrupted" });
                   const calls = m.toolCall?.functionCalls ?? [];
+                  const voiceCall = calls.find((fc) => fc.name === "set_voice");
+                  if (voiceCall) {
+                    const name = String((voiceCall.args as { voice?: unknown } | undefined)?.voice ?? "").toLowerCase();
+                    const id = VOICE_BY_NAME[name];
+                    if (id) {
+                      void switchVoice(id);
+                      return;
+                    }
+                  }
                   if (calls.length) {
                     for (const fc of calls) {
                       const a = (fc.args ?? {}) as { x?: unknown; y?: unknown; label?: unknown };
@@ -142,16 +182,22 @@ export function attachLive(server: http.Server): void {
                       /* session closing */
                     }
                   }
-                  if (c?.turnComplete) send({ type: "turnComplete" });
+                  if (c?.turnComplete) {
+                    send({ type: "turnComplete" });
+                    if (turn.user.trim()) transcript.push({ who: "User", text: turn.user.trim().slice(0, 600) });
+                    if (turn.flex.trim()) transcript.push({ who: "Flex", text: turn.flex.trim().slice(0, 600) });
+                    turn.user = turn.flex = "";
+                    while (transcript.length > 16) transcript.shift();
+                  }
                 },
                 onerror: (err: unknown) => {
-                  if (live && session) {
+                  if (live && session && myGen === gen) {
                     console.error("[live]", errorText(err));
                     send({ type: "error", error: toUserError(err).message });
                   }
                 },
                 onclose: () => {
-                  if (live && session) shutdown();
+                  if (live && session && myGen === gen && !switching) shutdown();
                 },
               },
             });
@@ -178,6 +224,44 @@ export function attachLive(server: http.Server): void {
           return null;
         }
         return session;
+    };
+
+    /** New voice = new Live session with the same instructions plus the recent conversation; the old one is closed. */
+    const switchVoice = async (voiceId: string) => {
+      if (switching || closed || !userId || voiceId === currentVoice) return;
+      switching = true;
+      const old = session;
+      if (turn.user.trim()) transcript.push({ who: "User", text: turn.user.trim().slice(0, 600) });
+      turn.user = turn.flex = "";
+      send({ type: "interrupted" }); // stop whatever the old voice was saying
+      const history = transcript
+        .slice(-12)
+        .map((l) => `${l.who}: ${l.text}`)
+        .join("\n");
+      const name = NAME_BY_VOICE[voiceId] ?? "Flex";
+      const instruction =
+        baseInstruction +
+        `\n\nYour voice is now "${name}" (the user just asked you to change it). ` +
+        (history ? `Conversation so far — continue it naturally, don't repeat it:\n${history}` : "");
+      session = null; // connectLive fills it with the new session (audio from the mic waits a moment meanwhile)
+      const next = await connectLive(instruction, true, voiceId);
+      try {
+        old?.close();
+      } catch {
+        /* ignore */
+      }
+      switching = false;
+      if (!next) return; // connectLive already told the client and shut down
+      currentVoice = voiceId;
+      send({ type: "voice", voice: voiceId });
+      try {
+        next.sendClientContent({
+          turns: [{ role: "user", parts: [{ text: `(Your voice was just changed to ${name}. In one very short, friendly sentence in my language, confirm it — then wait for me.)` }] }],
+          turnComplete: true,
+        });
+      } catch {
+        /* ignore */
+      }
     };
 
     client.on("message", async (raw) => {
@@ -244,7 +328,11 @@ export function attachLive(server: http.Server): void {
           `position on the latest frame and explain it in words too (e.g. "the blue button at the top right"). ` +
           `Guide step by step: one action at a time, then wait for the next frame to confirm.\n${IDENTITY_RULES}`;
         const voice = LIVE_VOICES.includes(msg.voice) ? msg.voice : "Zephyr";
-        session = await connectLive(systemInstruction, true, voice);
+        currentVoice = voice;
+        baseInstruction =
+          systemInstruction +
+          `\nYour current voice is "${NAME_BY_VOICE[voice] ?? "Mia"}". If the user asks you to sound different (female/male, a name, deeper, younger…), call set_voice.`;
+        session = await connectLive(baseInstruction, true, voice);
         if (!session) return;
         clearTimeout(setupTimer);
         await logUsage(user.id, "voice");
