@@ -268,7 +268,7 @@ Məlumatlarınızı **satmırıq**. Yalnız xidmətin işləməsi üçün aşağ
 - **Creem** (creem.io). Ödənişlər (satıcı/Merchant of Record): ad, e-poçt, ölkə, ödəniş məlumatları. Kart məlumatları birbaşa Creem-ə daxil edilir və bizdə saxlanmır. Şəkil və video təsvirləriniz yaratmadan əvvəl təhlükəsizlik yoxlaması üçün Creem-in moderasiya xidmətinə göndərilir.
 - **Resend**: hesab məktubları (şifrə yeniləmə, e-poçt təsdiqi) üçün e-poçt ünvanınız.
 - **fal.ai** və **Runway AI, Inc.** Bu video mühərriklərindən birini seçəndə sorğunuz onlara göndərilir.
-- **Anthropic PBC** (Claude) və **OpenAI** (GPT): yalnız bu tərəfdaş modellərdən birini özünüz seçəndə həmin söhbətin mesajları onlara göndərilir.
+- **Anthropic PBC** və **OpenAI**: yalnız tərəfdaş modellərdən birini özünüz seçəndə həmin söhbətin mesajları onlara göndərilir.
 - **Epoint** və **Payriff** (yalnız manatla kartla ödəyəndə): sifariş nömrəsi və məbləğ. Kart məlumatları birbaşa onların səhifəsində daxil edilir və bizdə saxlanmır.
 - **Cloudflare, Inc.**: domen (DNS), sayt trafikinin qorunması və support@ / info@ poçtunun yönləndirilməsi.
 - **Apple** və **GitHub**: yalnız onlarla daxil olanda (ad, e-poçt). **GitHub** və **Notion**: yalnız onları özünüz qoşanda, icazə verdiyiniz məlumatlar oxunur.
@@ -380,7 +380,7 @@ We **do not sell** your data. We pass it only to providers that run the service:
 - **Creem** (creem.io). Payments (Merchant of Record): name, email, country and payment details. Card details are entered directly with Creem and are never stored by us. Your image and video prompts are also sent to Creem's moderation service for a safety check before generation.
 - **Resend**: your email address, for account emails (password reset, email confirmation).
 - **fal.ai** and **Runway AI, Inc.** They receive your request when you choose one of their video engines.
-- **Anthropic PBC** (Claude) and **OpenAI** (GPT): only when you pick one of these partner models yourself, the messages of that chat are sent to them.
+- **Anthropic PBC** and **OpenAI**: only when you pick one of the partner models yourself, the messages of that chat are sent to them.
 - **Epoint** and **Payriff** (only when paying by card in AZN): order number and amount. Card details are entered on their page and never stored by us.
 - **Cloudflare, Inc.**: domain (DNS), protection of site traffic and forwarding of support@ / info@ mail.
 - **Apple** and **GitHub**: only when you sign in with them (name, email). **GitHub** and **Notion**: only when you connect them yourself; only the data you authorise is read.

@@ -473,7 +473,7 @@ export function chatRouter(): Router {
           (await projectPrompt(conv.id).catch(() => "")) +
           (toolkit ? `\n\n${toolkit.prompt}` : research || partner || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`) +
           (partner
-            ? `\n\nENGINE: In this chat the user chose ${partner.provider === "anthropic" ? `Claude ${partner.label} (Anthropic)` : `${partner.label} (OpenAI)`} as Flex's engine. If asked which model is answering, say so honestly. Web search and file tools aren't available with this engine; suggest switching to Flex for live web results.`
+            ? `\n\nENGINE: In this chat the user chose ${partner.provider === "anthropic" ? `Claude ${partner.label} (Anthropic)` : `${partner.label} (OpenAI)`} as Flex's engine. Don't mention the engine, Claude, Anthropic or OpenAI on your own. Only if the user directly asks which model or technology is answering, say honestly and briefly which one it is. Web search and file tools aren't available with this engine; suggest switching to Flex for live web results.`
             : "");
 
         // Partner model first; if it fails before writing anything, Flex quietly answers with Gemini.
