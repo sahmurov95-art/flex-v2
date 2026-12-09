@@ -6,7 +6,7 @@ import type { AppConfig, Conversation, User } from "./lib-api";
 import { detectLang, hasDict, isLang, isRtl, registerDict, translator } from "./lib-i18n";
 import type { Lang, T } from "./lib-i18n";
 
-export type Theme = "light" | "dark" | "system";
+export type Theme = "light" | "dark" | "black" | "system";
 
 const read = (k: string, d: string) => {
   try {
@@ -52,11 +52,14 @@ export function useApp(): Ctx {
 }
 
 function applyTheme(theme: Theme) {
+  // "black" = the dark theme with a pure-black (OLED) background: data-theme stays "dark" so every dark rule applies.
   const resolved = theme === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : theme;
-  document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.theme = resolved === "black" ? "dark" : resolved;
+  if (resolved === "black") document.documentElement.dataset.oled = "1";
+  else delete document.documentElement.dataset.oled;
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
     m.removeAttribute("media");
-    m.content = resolved === "light" ? "#FAF9F5" : "#262624";
+    m.content = resolved === "light" ? "#FAF9F5" : resolved === "black" ? "#000000" : "#262624";
   });
   // Launch screen (iPhone home-screen app) follows Flex's theme too — see index.html and server-index.ts.
   try {
@@ -65,7 +68,7 @@ function applyTheme(theme: Theme) {
     /* cookies blocked */
   }
   document.querySelectorAll<HTMLLinkElement>('link[rel="apple-touch-startup-image"]').forEach((l) => {
-    l.href = (l.getAttribute("href") ?? "").replace(/-(dark|light)\.png$/, `-${resolved}.png`);
+    l.href = (l.getAttribute("href") ?? "").replace(/-(dark|light|black)\.png$/, `-${resolved}.png`);
   });
 }
 

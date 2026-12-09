@@ -65,14 +65,15 @@
       try {
         var t = localStorage.getItem("flex.theme") || "system";
         if (t === "system") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-        document.documentElement.dataset.theme = t;
+        document.documentElement.dataset.theme = t === "black" ? "dark" : t;
+        if (t === "black") document.documentElement.dataset.oled = "1";
         // Status bar follows the chosen theme, not just the phone's setting.
         var tc = document.querySelectorAll('meta[name="theme-color"]');
-        for (var i = 0; i < tc.length; i++) { tc[i].removeAttribute("media"); tc[i].content = t === "light" ? "#FAF9F5" : "#262624"; }
+        for (var i = 0; i < tc.length; i++) { tc[i].removeAttribute("media"); tc[i].content = t === "light" ? "#FAF9F5" : t === "black" ? "#000000" : "#262624"; }
         // iPhone picks the launch screen by the PHONE's light/dark setting, not Flex's theme.
         // Point every launch image at the theme chosen in Flex, so a dark Flex on a light phone opens dark (no white flash).
         var sp = document.querySelectorAll('link[rel="apple-touch-startup-image"]');
-        for (var j = 0; j < sp.length; j++) sp[j].href = sp[j].getAttribute("href").replace(/-(dark|light)\.png$/, "-" + t + ".png");
+        for (var j = 0; j < sp.length; j++) sp[j].href = sp[j].getAttribute("href").replace(/-(dark|light|black)\.png$/, "-" + t + ".png");
         try { document.cookie = "flex_theme=" + t + "; path=/; max-age=31536000; SameSite=Lax; Secure"; } catch (e2) {}
       } catch (e) {}
     </script>

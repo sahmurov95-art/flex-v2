@@ -280,6 +280,7 @@ function AppearanceSection() {
   const themes: [Theme, TKey, typeof IconSun][] = [
     ["light", "sLight", IconSun],
     ["dark", "sDark", IconMoon],
+    ["black", "sBlack", IconMoon],
     ["system", "sSystem", IconMonitor],
   ];
   return (

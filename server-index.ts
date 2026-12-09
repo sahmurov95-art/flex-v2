@@ -45,7 +45,7 @@ import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
 
 // Flat layout: every file lives in the project root.
 const root = path.dirname(fileURLToPath(import.meta.url));
-const ROOT_ASSETS = ["og-image.png", "favicon.svg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "sw.js", "splash-440x956@3-dark.png", "splash-440x956@3-light.png", "splash-402x874@3-dark.png", "splash-402x874@3-light.png", "splash-430x932@3-dark.png", "splash-430x932@3-light.png", "splash-393x852@3-dark.png", "splash-393x852@3-light.png", "splash-390x844@3-dark.png", "splash-390x844@3-light.png", "splash-428x926@3-dark.png", "splash-428x926@3-light.png", "splash-420x912@3-dark.png", "splash-420x912@3-light.png", "splash-375x812@3-dark.png", "splash-375x812@3-light.png", "splash-414x896@2-dark.png", "splash-414x896@2-light.png", "splash-414x896@3-dark.png", "splash-414x896@3-light.png"];
+const ROOT_ASSETS = ["og-image.png", "favicon.svg", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "sw.js", "splash-440x956@3-dark.png", "splash-440x956@3-light.png", "splash-402x874@3-dark.png", "splash-402x874@3-light.png", "splash-430x932@3-dark.png", "splash-430x932@3-light.png", "splash-393x852@3-dark.png", "splash-393x852@3-light.png", "splash-390x844@3-dark.png", "splash-390x844@3-light.png", "splash-428x926@3-dark.png", "splash-428x926@3-light.png", "splash-420x912@3-dark.png", "splash-420x912@3-light.png", "splash-375x812@3-dark.png", "splash-375x812@3-light.png", "splash-414x896@2-dark.png", "splash-414x896@2-light.png", "splash-414x896@3-dark.png", "splash-414x896@3-light.png", "splash-440x956@3-black.png", "splash-402x874@3-black.png", "splash-430x932@3-black.png", "splash-393x852@3-black.png", "splash-390x844@3-black.png", "splash-428x926@3-black.png", "splash-420x912@3-black.png", "splash-375x812@3-black.png", "splash-414x896@2-black.png", "splash-414x896@3-black.png"];
 
 const NOT_FOUND_HTML = `<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>404 · Flex</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg">
@@ -354,9 +354,9 @@ ${md.parse(doc.body[lang]) as string}
         if (req.path === "/" || req.path === "/index.html") recordVisit(req);
         // iPhone takes the home-screen launch image from this HTML and picks it by the PHONE's light/dark mode.
         // The app stores its own theme in a tiny "flex_theme" cookie, so we hand iOS only that theme's images.
-        const theme = /(?:^|;\s*)flex_theme=(dark|light)\b/.exec(String(req.headers.cookie ?? ""))?.[1];
+        const theme = /(?:^|;\s*)flex_theme=(dark|light|black)\b/.exec(String(req.headers.cookie ?? ""))?.[1];
         let html = indexHtml.replace("<!--SEO-->", await seoTag());
-        if (theme) html = html.replace(/(splash-[^"]+)-(?:dark|light)\.png/g, `$1-${theme}.png`);
+        if (theme) html = html.replace(/(splash-[^"]+)-(?:dark|light|black)\.png/g, `$1-${theme}.png`);
         res.type("html").send(html);
       });
     }
