@@ -145,10 +145,17 @@ export class VoiceSession {
     let sum = 0;
     for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
     const rms = Math.sqrt(sum / Math.max(1, frame.length));
-    if (rms > 0.004) {
+    // While Flex is talking, its own voice leaks from the speaker into the mic. If that echo reaches the model it
+    // thinks you interrupted, stops mid-word and starts again — the "comes and goes" sound. So during playback the
+    // mic is turned down (and never boosted) unless you clearly talk over it.
+    const flexTalking = this.sources.size > 0;
+    if (flexTalking) {
+      const want = rms > 0.12 ? 1 : 0.35;
+      this.inGain += (want - this.inGain) * 0.5;
+    } else if (rms > 0.004) {
       const want = Math.max(1, Math.min(4, 0.07 / rms));
       this.inGain += (want - this.inGain) * (want < this.inGain ? 0.3 : 0.04); // fast down, slow up
-    }
+    } else if (this.inGain < 1) this.inGain = 1;
     if (this.inGain !== 1) {
       const g = this.inGain;
       const boosted = new Float32Array(frame.length);
