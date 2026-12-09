@@ -156,6 +156,17 @@ export function pushRouter(): Router {
           returning id, title, body, url`,
         [sub.user_id]
       );
+      // Several devices/subscriptions of the same person (phone app + Safari + an old install) all get woken.
+      // The first one takes the new items; the others repeat the latest one with the SAME id (= same tag), so
+      // the phone replaces it quietly instead of ringing a second "Yeni bildiriş var".
+      if (!items.length) {
+        const recent = await q<{ id: string; title: string; body: string; url: string }>(
+          `select id, title, body, url from notifications where user_id = $1 and created_at > now() - interval '3 minutes'
+            order by created_at desc limit 1`,
+          [sub.user_id]
+        );
+        return void res.json({ items: recent, badge, repeat: true });
+      }
       res.json({ items, badge });
     })
   );

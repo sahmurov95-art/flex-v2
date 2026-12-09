@@ -6,6 +6,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
       let items = [];
+      let repeat = false;
       try {
         const sub = await self.registration.pushManager.getSubscription();
         if (sub) {
@@ -17,6 +18,7 @@ self.addEventListener("push", (event) => {
           if (r.ok) {
             const j = await r.json();
             items = j.items || [];
+            repeat = !!j.repeat;
             // Red number on the home-screen icon (admins: new support messages).
             if (typeof j.badge === "number" && self.navigator.setAppBadge) {
               if (j.badge > 0) self.navigator.setAppBadge(j.badge).catch(() => {});
@@ -37,6 +39,8 @@ self.addEventListener("push", (event) => {
             icon: "/icon-192.png",
             badge: "/icon-192.png",
             data: { url: n.url || "/" },
+            renotify: false,
+            silent: repeat,
           })
         )
       );
