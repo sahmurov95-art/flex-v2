@@ -25,6 +25,7 @@ import { cryptoRouter } from "./server-crypto.ts";
 import { gatewaysRouter } from "./server-gateways.ts";
 import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
 import { growthRouter, recordVisit, startGrowthJobs } from "./server-growth.ts";
+import { startAdminNotifyJobs } from "./server-adminnotify.ts";
 import { servicesRouter } from "./server-services.ts";
 import { financeRouter } from "./server-finance.ts";
 import { connectorsRouter } from "./server-connectors.ts";
@@ -306,6 +307,7 @@ ${md.parse(doc.body[lang]) as string}
   attachLive(server);
   startTaskRunner();
   startGrowthJobs();
+  startAdminNotifyJobs();
 
   if (!config.isProd) {
     const { createServer } = await import("vite");

@@ -12,6 +12,7 @@
  *   - Local AZN cards: Epoint / Payriff (server-gateways.ts) — off until their keys are set.
  *   - Crypto: NOWPayments (server-crypto.ts).
  */
+import { notifySale } from "./server-adminnotify.ts";
 import crypto from "crypto";
 import express from "express";
 import type { Request, Response, Router } from "express";
@@ -281,6 +282,7 @@ export async function recordPayment(p: {
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (provider, provider_ref) do nothing returning id`,
     [p.userId, p.provider, p.ref, p.kind, p.item, p.amountCents, p.currency, p.feeCents ?? null, p.taxCents ?? null, p.earningsCents ?? null]
   );
+  if (row) void notifySale(p); // 💰 phone notification for the owner
   return Boolean(row); // false = already processed (webhook retry)
 }
 
