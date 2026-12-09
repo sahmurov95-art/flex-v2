@@ -9,6 +9,8 @@
  *     onLevel: (v) => {},              // 0..1 volume, for an animation
  *     onError: (message) => {} });
  *   call.mute(true|false);  call.stop();
+ * iPhone/Safari: sound only plays from an audio context unlocked by a tap. Call FlexVoice.prepare() FIRST THING in
+ * your click handler (before any await, e.g. before fetching the token); start() then reuses that unlocked context.
  * The token comes from POST /v1/voice/token, called by YOUR server with the Flex API key (never put the key in a browser).
  */
 (function () {
@@ -36,13 +38,37 @@
     return btoa(s);
   }
 
+  // One audio context, created and unlocked inside the user's tap (iOS keeps contexts made later silent).
+  var shared = null;
+  function prepare() {
+    try {
+      var nav = navigator;
+      if (nav.audioSession) nav.audioSession.type = "auto"; // not "ambient": that is quiet and muted by the silent switch
+    } catch (e) {}
+    if (!shared || shared.state === "closed") shared = new (window.AudioContext || window.webkitAudioContext)();
+    if (shared.state !== "running") shared.resume().catch(function () {});
+    try {
+      // A tiny silent buffer played inside the tap fully unlocks output on older iOS.
+      var b = shared.createBuffer(1, 1, 22050), s = shared.createBufferSource();
+      s.buffer = b; s.connect(shared.destination); s.start(0);
+    } catch (e) {}
+    return shared;
+  }
+  // If the page forgot prepare(), the first tap anywhere still unlocks the sound.
+  function unlockOnTap() {
+    if (shared && shared.state !== "running") shared.resume().catch(function () {});
+  }
+  ["touchend", "click", "keydown"].forEach(function (ev) { window.addEventListener(ev, unlockOnTap, true); });
+
   function start(opts) {
     var noop = function () {};
     var onState = opts.onState || noop, onTranscript = opts.onTranscript || noop;
     var onLevel = opts.onLevel || noop, onError = opts.onError || noop;
     var ws = null, ctx = null, stream = null, node = null;
     var pending = [], pendingLen = 0, playhead = 0, sources = new Set();
-    var ready = false, muted = false, stopped = false;
+    var ready = false, muted = false, stopped = false, out = null, outGain = 1;
+    // Created synchronously: if start() is called inside the tap this already unlocks the sound.
+    try { ctx = prepare(); } catch (e) {}
 
     function stopPlayback() {
       sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
@@ -57,15 +83,23 @@
         var v = (bin.charCodeAt(i * 2 + 1) << 8) | bin.charCodeAt(i * 2);
         pcm[i] = v >= 0x8000 ? v - 0x10000 : v;
       }
+      if (ctx.state !== "running") ctx.resume().catch(noop);
       var buffer = ctx.createBuffer(1, pcm.length, 24000), data = buffer.getChannelData(0), peak = 0;
+      // Steady loudness: slowly steer a gain so the voice never drifts quieter mid-call (glides, no jumps).
+      var sum = 0;
+      for (var q = 0; q < pcm.length; q++) sum += (pcm[q] / 0x8000) * (pcm[q] / 0x8000);
+      var rms = Math.sqrt(sum / Math.max(1, pcm.length)), from = outGain;
+      if (rms > 0.01) outGain += (Math.max(0.8, Math.min(3, 0.14 / rms)) - outGain) * 0.25;
+      var to = outGain;
       for (var k = 0; k < pcm.length; k++) {
-        data[k] = pcm[k] / 0x8000;
+        data[k] = (pcm[k] / 0x8000) * (from + ((to - from) * k) / pcm.length);
         if (k % 16 === 0) peak = Math.max(peak, Math.abs(data[k]));
       }
       var src = ctx.createBufferSource();
       src.buffer = buffer;
-      src.connect(ctx.destination);
-      playhead = Math.max(playhead, ctx.currentTime + 0.02);
+      src.connect(out || ctx.destination);
+      // ~180 ms cushion at the start of each reply so network hiccups don't cut words.
+      if (playhead < ctx.currentTime + 0.03) playhead = ctx.currentTime + 0.18;
       src.start(playhead);
       playhead += buffer.duration;
       sources.add(src);
@@ -104,6 +138,7 @@
       if (node) node.disconnect();
       if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
       if (ctx) ctx.close().catch(noop);
+      if (ctx === shared) shared = null;
       onState("closed");
     }
 
@@ -117,8 +152,17 @@
         return;
       }
       if (stopped) return stop();
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      await ctx.resume();
+      if (!ctx || ctx.state === "closed") ctx = prepare();
+      try { await ctx.resume(); } catch (e) {}
+      // Echo cancellation makes phones play the other side quieter: gentle compressor + make-up gain + limiter.
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.03; comp.release.value = 0.6;
+      var gain = ctx.createGain();
+      gain.gain.value = 2.6;
+      var lim = ctx.createDynamicsCompressor();
+      lim.threshold.value = -1.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+      comp.connect(gain).connect(lim).connect(ctx.destination);
+      out = comp;
       var url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
       await ctx.audioWorklet.addModule(url);
       URL.revokeObjectURL(url);
@@ -150,5 +194,5 @@
     return { stop: stop, mute: function (m) { muted = !!m; } };
   }
 
-  window.FlexVoice = { start: start };
+  window.FlexVoice = { start: start, prepare: prepare };
 })();

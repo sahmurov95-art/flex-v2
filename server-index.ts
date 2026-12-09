@@ -166,7 +166,7 @@ async function main() {
   // Embeddable voice client for partner sites (viviinn → Vi talks with Flex's voice).
   app.get("/flex-voice.js", (_req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("Cache-Control", "public, max-age=300");
     res.type("application/javascript").sendFile(path.join(root, "flex-voice.js"));
   });
 
@@ -226,7 +226,7 @@ async function main() {
   }
 
   app.get("/llms.txt", (_req, res) => {
-    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("Cache-Control", "public, max-age=300");
     res.type("text/plain").send(llmsTxt());
   });
 

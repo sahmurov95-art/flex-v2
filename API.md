@@ -109,6 +109,7 @@ A visitor's browser talks to the assistant in real time (mic → Flex → speake
      let call = null;
      async function toggleVi() {
        if (call) { call.stop(); call = null; return; }
+       FlexVoice.prepare(); // FIRST, before any await — unlocks sound on iPhone (otherwise Vi talks silently)
        const { token, url } = await supabase.functions.invoke("vi-voice-token", { body: { language: "az" } }).then(r => r.data);
        call = FlexVoice.start({
          token, url,
