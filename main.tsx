@@ -82,28 +82,38 @@ fontsReady.then(() =>
 
 /**
  * Home-screen apps on iPhone are kept asleep in the background, so after a deploy people would keep the old
- * version until they force-close it. On return (after 30 s away) we ask the server for its build and reload
- * quietly — but never while something is being typed, answered or recorded.
+ * version until they force-close it. We look for a new build when the app comes back or every few minutes, but
+ * reload only while it is HIDDEN (on the way out), so nobody sees the screen blink. If it never goes to the
+ * background, a long-idle visible app reloads only when nothing is being typed, answered or recorded.
  */
 (() => {
   const mine = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute("src") ?? "";
   if (!mine.includes("/assets/")) return; // dev server
-  let hiddenAt = 0;
+  let fresh = false; // a newer build exists
+  let lastCheck = Date.now();
   const busy = () => {
-    const box = document.querySelector<HTMLTextAreaElement>(".composer textarea, textarea");
-    return Boolean(box?.value.trim()) || Boolean(document.querySelector(".thinking, .voice, .overlay, .sheet, .cm-sheet"));
+    const box = document.querySelector<HTMLTextAreaElement>("textarea");
+    return Boolean(box?.value.trim()) || Boolean(document.querySelector(".thinking, .voice, .overlay, .sheet, .cm-sheet, .lib-viewer"));
   };
   const check = async () => {
+    lastCheck = Date.now();
     try {
       const r = await fetch("/api/version", { cache: "no-store" });
       const { build } = (await r.json()) as { build?: string };
-      if (build && build !== mine && !busy()) location.reload();
+      if (build && build !== mine) fresh = true;
     } catch {
       /* offline — try next time */
     }
   };
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") hiddenAt = Date.now();
-    else if (hiddenAt && Date.now() - hiddenAt > 30_000) void check();
+    if (document.visibilityState === "hidden") {
+      if (fresh && !busy()) location.reload(); // swapped while nobody is looking
+    } else if (Date.now() - lastCheck > 60_000) {
+      void check();
+    }
   });
+  window.setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (Date.now() - lastCheck > 5 * 60_000) void check();
+  }, 60_000);
 })();
