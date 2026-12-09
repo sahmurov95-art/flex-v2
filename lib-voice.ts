@@ -63,6 +63,7 @@ export class VoiceSession {
   private pending: Int16Array[] = [];
   private pendingLen = 0;
   private playhead = 0;
+  private inGain = 1; // automatic mic gain (see onFrame)
   /** Output chain: compressor → gain. Evens out loud/quiet parts and lifts quiet phones. */
   private out: AudioNode | null = null;
   private sources = new Set<AudioBufferSourceNode>();
@@ -97,13 +98,14 @@ export class VoiceSession {
     // Echo cancellation makes phones play the other side quieter and "pump" the volume; a gentle compressor
     // plus make-up gain keeps Flex's voice clear and steady on every phone.
     const comp = this.ctx.createDynamicsCompressor();
-    comp.threshold.value = -26;
-    comp.knee.value = 18;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.004;
-    comp.release.value = 0.25;
+    // Slow, gentle levelling: a fast compressor made the voice audibly "breathe" (louder/quieter) between words.
+    comp.threshold.value = -20;
+    comp.knee.value = 12;
+    comp.ratio.value = 2.5;
+    comp.attack.value = 0.03;
+    comp.release.value = 0.6;
     const gain = this.ctx.createGain();
-    gain.gain.value = 2.8; // louder than before (was 1.9)
+    gain.gain.value = 2.6;
     // Brick-wall limiter at the end: loud, but never cracks or distorts on phone speakers.
     const limiter = this.ctx.createDynamicsCompressor();
     limiter.threshold.value = -1.5;
@@ -138,6 +140,24 @@ export class VoiceSession {
     if (!this.sources.size) this.h.onLevel(this.muted ? 0 : peak);
     if (!this.ready || this.muted || !this.ctx) return;
 
+    // Gentle automatic mic gain: quiet or distant speech is lifted (up to 4×) so Flex hears clearly; silence and
+    // background noise are not boosted. Soft clipping keeps loud speech clean.
+    let sum = 0;
+    for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
+    const rms = Math.sqrt(sum / Math.max(1, frame.length));
+    if (rms > 0.004) {
+      const want = Math.max(1, Math.min(4, 0.07 / rms));
+      this.inGain += (want - this.inGain) * (want < this.inGain ? 0.3 : 0.04); // fast down, slow up
+    }
+    if (this.inGain !== 1) {
+      const g = this.inGain;
+      const boosted = new Float32Array(frame.length);
+      for (let i = 0; i < frame.length; i++) {
+        const v = frame[i] * g;
+        boosted[i] = v > 0.9 ? 0.9 + (v - 0.9) / (1 + (v - 0.9) * 8) : v < -0.9 ? -0.9 + (v + 0.9) / (1 - (v + 0.9) * 8) : v;
+      }
+      frame = boosted;
+    }
     const pcm = downsample(frame, this.ctx.sampleRate);
     this.pending.push(pcm);
     this.pendingLen += pcm.length;
@@ -210,7 +230,9 @@ export class VoiceSession {
     const node = this.ctx.createBufferSource();
     node.buffer = buffer;
     node.connect(this.out ?? this.ctx.destination);
-    this.playhead = Math.max(this.playhead, this.ctx.currentTime + 0.02);
+    // Start each reply ~180 ms ahead: a small cushion so network hiccups don't cut words (the "comes and goes" effect).
+    // Pieces that arrive in time are joined seamlessly after that.
+    if (this.playhead < this.ctx.currentTime + 0.03) this.playhead = this.ctx.currentTime + 0.18;
     node.start(this.playhead);
     this.playhead += buffer.duration;
     this.sources.add(node);
