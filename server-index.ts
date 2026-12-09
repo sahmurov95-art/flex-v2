@@ -337,6 +337,12 @@ ${md.parse(doc.body[lang]) as string}
       );
       app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }));
       const indexHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+      // Build id = the hashed main script name; the app compares it on resume and reloads itself after a deploy.
+      const buildId = /<script[^>]*type="module"[^>]*src="([^"]+)"/.exec(indexHtml)?.[1] ?? "";
+      app.get("/api/version", (_req, res) => {
+        noCache(res);
+        res.json({ build: buildId });
+      });
       // The app uses #/ routes, so the only real page paths are "/" and shared chats "/s/<id>".
       // Anything else gets a proper 404 (good for SEO: no endless duplicate copies of the home page).
       const SPA_PATH = /^\/(?:index\.html)?$|^\/s\/[A-Za-z0-9_-]{10,40}\/?$/;

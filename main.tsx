@@ -79,3 +79,31 @@ fontsReady.then(() =>
     </ErrorBoundary>
   )
 );
+
+/**
+ * Home-screen apps on iPhone are kept asleep in the background, so after a deploy people would keep the old
+ * version until they force-close it. On return (after 30 s away) we ask the server for its build and reload
+ * quietly — but never while something is being typed, answered or recorded.
+ */
+(() => {
+  const mine = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute("src") ?? "";
+  if (!mine.includes("/assets/")) return; // dev server
+  let hiddenAt = 0;
+  const busy = () => {
+    const box = document.querySelector<HTMLTextAreaElement>(".composer textarea, textarea");
+    return Boolean(box?.value.trim()) || Boolean(document.querySelector(".thinking, .voice, .overlay, .sheet, .cm-sheet"));
+  };
+  const check = async () => {
+    try {
+      const r = await fetch("/api/version", { cache: "no-store" });
+      const { build } = (await r.json()) as { build?: string };
+      if (build && build !== mine && !busy()) location.reload();
+    } catch {
+      /* offline — try next time */
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 30_000) void check();
+  });
+})();
