@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "./lib-api";
 import { SORTED_LANGUAGES as LANGUAGES } from "./lib-i18n";
-import { LEGAL } from "./lib-legal";
+import { LEGAL } from "./lib-brand";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconCheck, IconCode, IconPaperclip, IconGlobe, IconImage, IconMic, IconBranch, IconPencil, IconVideo } from "./ui-Icons";

@@ -6,7 +6,8 @@ import type { User } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconArrowLeft, IconGoogle } from "./ui-Icons";
-import { LegalModal } from "./ui-Legal";
+import { lazy, Suspense } from "react";
+const LegalModal = lazy(() => import("./ui-Legal").then((m) => ({ default: m.LegalModal })));
 import type { LegalId } from "./lib-legal";
 
 export function AuthScreen({
@@ -168,7 +169,11 @@ export function AuthScreen({
               ))}
             </select>
       </div>
-      {legal && <LegalModal id={legal} onClose={() => setLegal(null)} />}
+      {legal && (
+        <Suspense fallback={null}>
+          <LegalModal id={legal} onClose={() => setLegal(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }

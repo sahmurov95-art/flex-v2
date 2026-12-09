@@ -4,9 +4,17 @@ import { cachedChat, loadChat, loadLibrary } from "./lib-chatcache";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
 import { useApp } from "./state";
-import { Landing } from "./ui-Landing";
-import { AuthScreen, ResetPassword } from "./ui-AuthScreen";
-import { Chat } from "./ui-Chat";
+// Signed in → start downloading the chat screen right away (in parallel with this file);
+// signed out → the landing page. Each visitor only downloads what they will see first.
+const loadChatScreen = () => import("./ui-Chat");
+const loadLanding = () => import("./ui-Landing");
+const loadAuth = () => import("./ui-AuthScreen");
+if (session.token) void loadChatScreen();
+else void Promise.all([loadLanding(), loadAuth()]);
+const Chat = lazy(() => loadChatScreen().then((m) => ({ default: m.Chat })));
+const Landing = lazy(() => loadLanding().then((m) => ({ default: m.Landing })));
+const AuthScreen = lazy(() => loadAuth().then((m) => ({ default: m.AuthScreen })));
+const ResetPassword = lazy(() => loadAuth().then((m) => ({ default: m.ResetPassword })));
 import { FlexMark } from "./ui-Logo";
 import { IconAlert, IconGhost, IconKeyboard, IconMegaphone, IconPlus, IconSidebar, IconWifiOff, IconX } from "./ui-Icons";
 import { isSettingsSection } from "./lib-routes";
@@ -340,6 +348,11 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [user?.id, recentKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // On the sign-in screen, fetch the chat screen in the background so it opens at once after login.
+  useEffect(() => {
+    if (!user && authMode) void loadChatScreen();
+  }, [user, authMode]);
+
   // Temporary-chat switch in the top bar (state lives in the chat screen).
   const [tempOn, setTempOn] = useState(false);
   useEffect(() => {
@@ -397,13 +410,15 @@ export function App() {
   if (sharedId) return <Suspense fallback={null}><SharedView shareId={sharedId} /></Suspense>;
   if (resetToken)
     return (
-      <ResetPassword
-        token={resetToken}
-        onDone={() => {
-          setResetToken(null);
-          history.replaceState(null, "", location.pathname + "#/");
-        }}
-      />
+      <Suspense fallback={null}>
+        <ResetPassword
+          token={resetToken}
+          onDone={() => {
+            setResetToken(null);
+            history.replaceState(null, "", location.pathname + "#/");
+          }}
+        />
+      </Suspense>
     );
   if (booting) {
     return (
@@ -414,14 +429,21 @@ export function App() {
     );
   }
   if (!user) {
-    if (!authMode && !authError && !joinToken) return <Landing onAuth={(m) => { setAuthMode(m); window.scrollTo(0, 0); }} />;
+    if (!authMode && !authError && !joinToken)
+      return (
+        <Suspense fallback={null}>
+          <Landing onAuth={(m) => { setAuthMode(m); window.scrollTo(0, 0); }} />
+        </Suspense>
+      );
     return (
-      <AuthScreen
-        key={authMode || "login"}
-        initialError={authError}
-        initialMode={authMode || (joinToken ? "signup" : "login")}
-        onBack={() => { setAuthMode(null); setAuthError(""); }}
-      />
+      <Suspense fallback={null}>
+        <AuthScreen
+          key={authMode || "login"}
+          initialError={authError}
+          initialMode={authMode || (joinToken ? "signup" : "login")}
+          onBack={() => { setAuthMode(null); setAuthError(""); }}
+        />
+      </Suspense>
     );
   }
 
@@ -639,15 +661,17 @@ export function App() {
             <ProjectPage id={route.id} onNavigate={navigate} setTitle={setTitle} />
           </Suspense>
         ) : (
-          <Chat
-            key={route.projectId ? `p-${route.projectId}` : route.mode ? `m-${route.mode}` : undefined}
-            projectId={route.id ? null : route.projectId ?? null}
-            startMode={route.id ? null : route.mode ?? null}
-            conversationId={activeId}
-            onCreated={onCreated}
-            onVoice={() => setVoiceOpen(true)}
-            setTitle={setTitle}
-          />
+          <Suspense fallback={null}>
+            <Chat
+              key={route.projectId ? `p-${route.projectId}` : route.mode ? `m-${route.mode}` : undefined}
+              projectId={route.id ? null : route.projectId ?? null}
+              startMode={route.id ? null : route.mode ?? null}
+              conversationId={activeId}
+              onCreated={onCreated}
+              onVoice={() => setVoiceOpen(true)}
+              setTitle={setTitle}
+            />
+          </Suspense>
         )}
       </main>
 
