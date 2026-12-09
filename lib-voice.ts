@@ -64,6 +64,7 @@ export class VoiceSession {
   private pendingLen = 0;
   private playhead = 0;
   private inGain = 1; // automatic mic gain (see onFrame)
+  private outGain = 1; // automatic level for Flex's voice (see play)
   /** Output chain: compressor → gain. Evens out loud/quiet parts and lifts quiet phones. */
   private out: AudioNode | null = null;
   private sources = new Set<AudioBufferSourceNode>();
@@ -150,7 +151,7 @@ export class VoiceSession {
     // mic is turned down (and never boosted) unless you clearly talk over it.
     const flexTalking = this.sources.size > 0;
     if (flexTalking) {
-      const want = rms > 0.12 ? 1 : 0.35;
+      const want = rms > 0.1 ? 1 : 0.55;
       this.inGain += (want - this.inGain) * 0.5;
     } else if (rms > 0.004) {
       const want = Math.max(1, Math.min(4, 0.07 / rms));
@@ -229,9 +230,21 @@ export class VoiceSession {
     }
     const buffer = this.ctx.createBuffer(1, pcm.length, 24000);
     const data = buffer.getChannelData(0);
+    // Steady loudness: measure each piece and slowly steer a gain so Flex never drifts quieter (or louder) mid-call.
+    // The gain glides from the previous value across the piece, so there are no jumps.
+    let sum = 0;
+    for (let i = 0; i < pcm.length; i++) sum += (pcm[i] / 0x8000) ** 2;
+    const rms = Math.sqrt(sum / Math.max(1, pcm.length));
+    const from = this.outGain;
+    if (rms > 0.01) {
+      const want = Math.max(0.8, Math.min(3, 0.14 / rms));
+      this.outGain += (want - this.outGain) * 0.25;
+    }
+    const to = this.outGain;
     let peak = 0;
     for (let i = 0; i < pcm.length; i++) {
-      data[i] = pcm[i] / 0x8000;
+      const g = from + ((to - from) * i) / pcm.length;
+      data[i] = (pcm[i] / 0x8000) * g;
       if (i % 16 === 0) peak = Math.max(peak, Math.abs(data[i]));
     }
     const node = this.ctx.createBufferSource();
