@@ -24,10 +24,10 @@ export interface PartnerModel {
 }
 
 const env = (k: string, d: string) => process.env[k]?.trim() || d;
-/** "claude-opus-5-5" → "Claude Opus 5.5" (label follows the real model id, also when it's overridden in Railway). */
+/** "claude-opus-5-5" → "Opus 5.5" (owner: names without the "Claude" prefix, like Claude's own picker) (label follows the real model id, also when it's overridden in Railway). */
 const claudeLabel = (id: string, fallback: string) => {
   const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-|$)/.exec(id);
-  return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}` : fallback;
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}` : fallback;
 };
 
 export const PARTNER_MODELS: PartnerModel[] = [
@@ -35,7 +35,7 @@ export const PARTNER_MODELS: PartnerModel[] = [
     key: "claude-fable",
     provider: "anthropic",
     id: env("FLEX_MODEL_CLAUDE_FABLE", "claude-fable-5-2"),
-    label: claudeLabel(env("FLEX_MODEL_CLAUDE_FABLE", "claude-fable-5-2"), "Claude Fable"),
+    label: claudeLabel(env("FLEX_MODEL_CLAUDE_FABLE", "claude-fable-5-2"), "Fable"),
     desc: { az: "Ən çətin tapşırıqlarınız üçün · Pro", en: "For your hardest tasks · Pro" },
     kind: "chat_claude_fable",
     engine: "chatClaude",
@@ -45,7 +45,7 @@ export const PARTNER_MODELS: PartnerModel[] = [
     key: "claude-opus",
     provider: "anthropic",
     id: env("FLEX_MODEL_CLAUDE_OPUS", "claude-opus-5-5"),
-    label: claudeLabel(env("FLEX_MODEL_CLAUDE_OPUS", "claude-opus-5-5"), "Claude Opus"),
+    label: claudeLabel(env("FLEX_MODEL_CLAUDE_OPUS", "claude-opus-5-5"), "Opus"),
     desc: { az: "Mürəkkəb işlər və gündəlik tapşırıqlar üçün", en: "For complex work and everyday tasks" },
     kind: "chat_claude_opus",
     engine: "chatClaude",
@@ -54,7 +54,7 @@ export const PARTNER_MODELS: PartnerModel[] = [
     key: "claude-sonnet",
     provider: "anthropic",
     id: env("FLEX_MODEL_CLAUDE", "claude-sonnet-5-5"),
-    label: claudeLabel(env("FLEX_MODEL_CLAUDE", "claude-sonnet-5-5"), "Claude Sonnet"),
+    label: claudeLabel(env("FLEX_MODEL_CLAUDE", "claude-sonnet-5-5"), "Sonnet"),
     desc: { az: "Sadə tapşırıqlar üçün ən səmərəli", en: "Most efficient for simpler tasks" },
     kind: "chat_claude",
     engine: "chatClaude",
@@ -63,7 +63,7 @@ export const PARTNER_MODELS: PartnerModel[] = [
     key: "claude-haiku",
     provider: "anthropic",
     id: env("FLEX_MODEL_CLAUDE_HAIKU", "claude-haiku-5-5"),
-    label: claudeLabel(env("FLEX_MODEL_CLAUDE_HAIKU", "claude-haiku-5-5"), "Claude Haiku"),
+    label: claudeLabel(env("FLEX_MODEL_CLAUDE_HAIKU", "claude-haiku-5-5"), "Haiku"),
     desc: { az: "Sürətli cavablar üçün ən sürətli", en: "Fastest for quick answers" },
     kind: "chat_claude_haiku",
     engine: "chatClaude",
