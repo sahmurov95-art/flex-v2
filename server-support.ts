@@ -18,6 +18,15 @@ import { recordAiUsage } from "./server-costs.ts";
 import { knowledgePrompt } from "./server-knowledge.ts";
 import { getBilling, planOf } from "./server-billing.ts";
 import { getLegalDoc } from "./lib-legal.ts";
+import { notify } from "./server-push.ts";
+
+/** Phone notification to every admin about a new message (opens Admin → Müraciətlər). */
+async function pingAdmins(email: string, message: string) {
+  if (!config.adminEmails.length) return;
+  const admins = await q<{ id: string }>("select id from users where lower(email) = any($1)", [config.adminEmails]);
+  const unread = await supportUnread();
+  for (const a of admins) void notify(a.id, `Yeni müraciət (${unread})`, `${email}: ${message.replace(/\s+/g, " ").slice(0, 120)}`, "/#/settings/inbox");
+}
 
 /** "We got your message" — sent once per message so people know it didn't vanish. */
 const RECEIVED: Record<string, { s: string; t: string; b: string; btn: string; f: string }> = {
@@ -160,6 +169,7 @@ export function supportRouter(): Router {
       ]);
       // A full AI reply draft is ready by the time the admin opens the inbox.
       if (row) void makeDraft(row.id);
+      void pingAdmins(email, message).catch(() => {});
       // Auto-reply (in the language the site was in). Never blocks the request.
       const m = RECEIVED[lang] ?? RECEIVED.en;
       const mail = actionMail({ lang: RECEIVED[lang] ? lang : "en", title: m.t, body: m.b, button: m.btn, url: `${config.appUrl || "https://flexmind.app"}/`, foot: m.f });
@@ -190,6 +200,17 @@ export function supportRouter(): Router {
       const status = req.body?.status === "done" ? "done" : "new";
       await q("update support_messages set status = $1 where id = $2", [status, req.params.id]);
       res.json({ ok: true });
+    })
+  );
+
+  // Red badge number in the app (new messages).
+  r.get(
+    "/admin/count",
+    requireUser,
+    requireAdmin,
+    ah(async (_req: AuthedRequest, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ inbox: await supportUnread() });
     })
   );
 

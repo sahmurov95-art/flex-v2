@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Badge, useBadge, watchBadge } from "./lib-badge";
 import { useSwipeNavigation } from "./lib-swipe";
 import { cachedChat, loadChat, loadLibrary } from "./lib-chatcache";
 import { api, session } from "./lib-api";
@@ -190,6 +191,8 @@ export function App() {
       return false;
     }
   });
+  useEffect(() => watchBadge(!!user?.isAdmin), [user?.isAdmin]);
+  const inboxBadge = useBadge();
   useEffect(() => {
     if (!user?.isAdmin) return;
     api<{ alerts: typeof payAlerts }>("/admin/payment-alerts")
@@ -520,8 +523,9 @@ export function App() {
       <main className="main" data-screen={route.name === "settings" ? `s-${route.section ?? ""}` : route.name}>
         <header className="topbar">
           {!sidebarOpen || isMobile() ? (
-            <button className="icon-btn" onClick={() => setSidebarOpen(true)} aria-label="Menyu">
+            <button className="icon-btn badge-host" onClick={() => setSidebarOpen(true)} aria-label="Menyu">
               <IconSidebar />
+              <Badge n={inboxBadge} className="corner" />
             </button>
           ) : (
             <span style={{ width: 36 }} />

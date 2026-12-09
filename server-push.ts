@@ -13,6 +13,7 @@ import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, rateLimit } from "./server-http.ts";
+import { config } from "./server-config.ts";
 
 interface Vapid {
   publicKey: string; // base64url, uncompressed P-256 point (65 bytes)
@@ -143,8 +144,11 @@ export function pushRouter(): Router {
     ah(async (req, res) => {
       const endpoint = req.body?.endpoint;
       if (!isPushEndpoint(endpoint)) return res.json({ items: [] });
-      const sub = await one<{ user_id: string }>("select user_id from push_subscriptions where endpoint = $1", [endpoint]);
+      const sub = await one<{ user_id: string; email: string }>("select s.user_id, u.email from push_subscriptions s join users u on u.id = s.user_id where s.endpoint = $1", [endpoint]);
       if (!sub) return res.json({ items: [] });
+      // Home-screen icon number for admins: new support messages.
+      const isAdmin = config.adminEmails.includes(String(sub.email).toLowerCase());
+      const badge = isAdmin ? Number((await one<{ n: string }>("select count(*)::text as n from support_messages where status = 'new'"))?.n ?? 0) : undefined;
       const items = await q<{ id: string; title: string; body: string; url: string }>(
         `update notifications set pushed_at = now()
           where id in (select id from notifications where user_id = $1 and pushed_at is null and created_at > now() - interval '2 days'
@@ -152,7 +156,7 @@ export function pushRouter(): Router {
           returning id, title, body, url`,
         [sub.user_id]
       );
-      res.json({ items });
+      res.json({ items, badge });
     })
   );
 

@@ -33,10 +33,12 @@ export function SupportInbox() {
   const setStatus = async (m: SupportMessage, status: "new" | "done") => {
     setItems((list) => list?.map((x) => (x.id === m.id ? { ...x, status } : x)) ?? null);
     await api(`/support/admin/${m.id}`, { method: "PATCH", body: { status } }).catch((e) => toast((e as Error).message));
+    window.dispatchEvent(new Event("flex:inbox-changed"));
   };
   const remove = async (m: SupportMessage) => {
     setItems((list) => list?.filter((x) => x.id !== m.id) ?? null);
     await api(`/support/admin/${m.id}`, { method: "DELETE" }).catch((e) => toast((e as Error).message));
+    window.dispatchEvent(new Event("flex:inbox-changed"));
   };
 
   if (!items) return <div className="spinner" />;
@@ -107,6 +109,7 @@ function ReplyBox({ m, onSent }: { m: SupportMessage; onSent: (text: string) => 
       await api(`/support/admin/${m.id}/send`, { method: "POST", body: { text } });
       toast("Cavab göndərildi");
       onSent(text);
+      window.dispatchEvent(new Event("flex:inbox-changed"));
       setOpen(false);
     } catch (e) {
       toast((e as Error).message);

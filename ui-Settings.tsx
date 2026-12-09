@@ -1,6 +1,7 @@
 import { applyTextSize, getTextSize } from "./lib-ux";
 import type { TextSize } from "./lib-ux";
 import { SORTED_LANGUAGES } from "./lib-i18n";
+import { Badge, useBadge } from "./lib-badge";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./lib-api";
@@ -105,6 +106,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
   // Desktop always shows a section; mobile shows the list until one is picked.
   const allowed = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
   const active: SettingsSection | null = section && allowed.some((s) => s.id === section) ? section : mobile ? null : "profile";
+  const inboxBadge = useBadge();
   const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors" || active === "teams" || active === "finance" || active === "services" || active === "knowledge";
   const activeMeta = sections.find((s) => s.id === (adminTab ? "admin" : active));
 
@@ -118,6 +120,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
         >
           <s.icon size={18} />
           <span>{t(s.label)}</span>
+          {s.id === "admin" && <Badge n={inboxBadge} className="end" />}
           <IconChevronRight size={16} className="chev" />
         </button>
       ))}
@@ -636,6 +639,7 @@ function AdminTabs({ active, onNavigate }: { active: string | null; onNavigate: 
   const { t } = useApp();
   const bar = useRef<HTMLDivElement>(null);
   const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const inbox = useBadge();
   const first = useRef(true);
   useLayoutEffect(() => {
     const el = bar.current?.querySelector<HTMLButtonElement>("button.on");
@@ -643,13 +647,14 @@ function AdminTabs({ active, onNavigate }: { active: string | null; onNavigate: 
     setPill({ x: el.offsetLeft, w: el.offsetWidth });
     el.scrollIntoView({ block: "nearest", inline: "center", behavior: first.current ? "auto" : "smooth" });
     first.current = false;
-  }, [active]);
+  }, [active, inbox]);
   return (
     <div className="admin-tabs segmented glide" ref={bar}>
       {pill && <span className="tab-pill" style={{ transform: `translateX(${pill.x}px)`, width: pill.w }} aria-hidden />}
       {ADMIN_TABS.map((id) => (
         <button key={id} className={active === id ? "on" : ""} onClick={() => active !== id && onNavigate(`/settings/${id}`)}>
           {t(ADMIN_TAB_LABEL[id])}
+          {id === "inbox" && <Badge n={inbox} className="inline" />}
         </button>
       ))}
     </div>

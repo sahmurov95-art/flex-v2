@@ -14,7 +14,15 @@ self.addEventListener("push", (event) => {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ endpoint: sub.endpoint }),
           });
-          if (r.ok) items = (await r.json()).items || [];
+          if (r.ok) {
+            const j = await r.json();
+            items = j.items || [];
+            // Red number on the home-screen icon (admins: new support messages).
+            if (typeof j.badge === "number" && self.navigator.setAppBadge) {
+              if (j.badge > 0) self.navigator.setAppBadge(j.badge).catch(() => {});
+              else if (self.navigator.clearAppBadge) self.navigator.clearAppBadge().catch(() => {});
+            }
+          }
         }
       } catch (_) {
         /* offline */

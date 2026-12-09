@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Badge, useBadge } from "./lib-badge";
 import { api } from "./lib-api";
 import { prefetchChat } from "./lib-chatcache";
 import type { Conversation } from "./lib-api";
@@ -43,6 +44,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const inboxBadge = useBadge();
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const menuRef = useDismiss(menuOpen, closeMenu);
 
@@ -366,6 +368,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
                 }}
               >
                 <IconShield size={17} /> {t("admin")}
+                <Badge n={inboxBadge} className="end" />
               </button>
             )}
             <button className="menu-item" onClick={() => setLangOpen((v) => !v)}>
@@ -411,7 +414,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           </div>
         )}
         <button className="user-btn" onClick={() => setMenuOpen((o) => !o)}>
-          <span className="avatar">{user?.avatarUrl ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" /> : initial}</span>
+          <span className="avatar badge-host">{user?.avatarUrl ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" /> : initial}<Badge n={menuOpen ? 0 : inboxBadge} className="corner" /></span>
           <span className="user-meta">
             <span className="name">{user?.name}</span>
             <span className="sub">
