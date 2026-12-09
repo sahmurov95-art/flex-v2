@@ -136,9 +136,9 @@ export function FinancePanel() {
           <div className="settings-label" style={{ marginTop: 20 }}>Gəlir</div>
           <div className="settings-card fin-table">
             <Row k="Müştərilərin ödədiyi (cəmi)" v={usd(rep.sales.gross)} />
-            <Row k="Satış vergisi — Paddle ödəyir, bizim deyil" v={`− ${usd(rep.sales.salesTaxCollectedByPaddle)}`} muted />
+            <Row k="Satış vergisi — Creem ödəyir, bizim deyil" v={`− ${usd(rep.sales.salesTaxCollectedByPaddle)}`} muted />
             <Row k={`Komissiyalar${rep.sales.feesEstimated ? " (qismən təxmini)" : ""}`} v={`− ${usd(rep.sales.fees)}`} muted />
-            <Row k="Bizə çatan (Paddle + kripto)" v={usd(rep.sales.earnings)} strong />
+            <Row k="Bizə çatan (Creem + yerli kart)" v={usd(rep.sales.earnings)} strong />
             {rep.otherIncome > 0 && <Row k="Digər gəlir (əl ilə)" v={usd(rep.otherIncome)} />}
           </div>
 

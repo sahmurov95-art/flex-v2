@@ -1719,10 +1719,10 @@ kbd {
 .settings-card .btn:active, .settings-row:active { transform: none; }
 
 /* Admin tabs: a pill glides to the chosen tab; content slides in from that side. */
-.admin-tabs.glide { position: relative; }
-.admin-tabs.glide > button { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; transition: color 0.25s ease; }
+.admin-tabs.glide { position: relative; isolation: isolate; }
+.admin-tabs.glide > button { position: relative; z-index: 2; transform: translateZ(0); background: transparent !important; box-shadow: none !important; transition: color 0.25s ease; }
 .admin-tabs.glide .tab-pill { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: calc(var(--radius) - 3px); background: var(--bg-elev); box-shadow: var(--shadow);
-  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1), width 0.34s cubic-bezier(0.32, 0.72, 0, 1); will-change: transform; pointer-events: none; }
+  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1), width 0.34s cubic-bezier(0.32, 0.72, 0, 1); z-index: 0; pointer-events: none; }
 .admin-pane-wrap { overflow-x: clip; }
 .admin-pane.from-r { animation: pane-from-r 0.32s cubic-bezier(0.32, 0.72, 0, 1) both; }
 .admin-pane.from-l { animation: pane-from-l 0.32s cubic-bezier(0.32, 0.72, 0, 1) both; }
