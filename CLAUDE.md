@@ -40,7 +40,7 @@ Library (`#/library`, `ui-Library.tsx`, GET `/api/library`): all images/videos F
 Launch prep: Google connector hidden from non-admins until Admin → Mühərriklər → googleConnectors is on (after Google verification); support form sends an auto-reply mail (server-support.ts RECEIVED); Admin → Tərcümələr re-translates a language (POST /api/i18n/admin/reset); GET /api/status checks DB for uptime monitors (UptimeRobot keyword "ok").
 Admin → Xidmətlər (`server-services.ts` SERVICES registry + `ui-Services.tsx`, GET /api/admin/services): every outside service with purpose, on/off (env checks only, no secrets), cost (from Xərclər subscriptions via costId) and autopay need (required / topup / none). Add new providers to SERVICES.
 Errors: `server-errors.ts` + `lib-errors.ts` → table error_reports, Admin → Xətalar, push to admin on new error kinds.
-Teams: `server-teams.ts` / `ui-Teams.tsx`. Admin creates team (invoice-paid), owner invites by link `#/join/<token>`, members get plan with plan_period='team'.
+Teams: `server-teams.ts` / `ui-Teams.tsx`. Admin creates team (invoice-paid), owner invites by link `#/join/<token>`, members get plan with plan_period='team'. Self-serve by card: Settings → Komanda `BuyTeam` (GET /api/teams/offer, POST /api/teams/checkout) → Creem seat-based monthly product (`units` = seats, per-seat price = plan's monthly price; product IDs in Admin → Planlar → Komanda planı, no credit delivery on these products) → order kind 'team' (gateway_orders.meta {name, seats}) → `teamHooks.fulfil` creates the team (teams.sub_id, provider 'creem'); `subscription.paid` with a team sub_id → `teamHooks.renew` extends it (`server-teamhooks.ts` avoids an import cycle).
 Local cards (AZN): `server-gateways.ts` — Epoint (EPOINT_PUBLIC_KEY/PRIVATE_KEY, signed sha1 callbacks) and Payriff (PAYRIFF_SECRET_KEY, callback re-checked via GET order). One flow: POST /api/billing/pay → hosted page (Visa/Mastercard, Apple/Google Pay if enabled on the merchant) → callback → `fulfilPurchase` (shared with crypto). Table gateway_orders. Plans page shows "🇦🇿 Kart (₼)" when a key is set.
 Crypto (DORMANT — owner decided 2026-12-08: no crypto; NOWPayments doesn't onboard Azerbaijan; removed from legal docs and Xidmətlər; don't re-enable without updating them): `server-crypto.ts` NOWPayments invoices + signed IPN (NOWPAYMENTS_API_KEY, NOWPAYMENTS_IPN_SECRET); card/crypto switch on plans page.
 Finance: `server-finance.ts` / `ui-Finance.tsx` → Admin → Maliyyə: income (Paddle earnings/fee/tax captured from webhook, crypto), AI costs, paid subscriptions, manual entries (finance_entries), simplified tax estimate (rate/DSMF/USD-AZN editable in settings key 'finance', default 2%, 1.7), profit, CSV export.
@@ -70,7 +70,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 9. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, Apple ($99) / Google Play ($25) then build `native/`.
 
 ## Ideas queued (code)
-Native push (APNs/FCM); Paddle self-serve team checkout.
+Native push (APNs/FCM); seat changes for card-paid teams (Creem subscription items update).
 
 ## Changelog
 - 2026-12-02: speed work, iOS launch/bottom-gap fixes, lively UI, chat header tools, partner models.

@@ -11,7 +11,7 @@ interface Member {
   role: "owner" | "member";
 }
 interface Mine {
-  team: { id: string; name: string; plan: string; seats: number; until: string } | null;
+  team: { id: string; name: string; plan: string; seats: number; until: string; card?: boolean } | null;
   isOwner?: boolean;
   members?: Member[];
   invites?: { id: string; email: string }[];
@@ -36,10 +36,29 @@ export function TeamSection() {
   useEffect(() => {
     load();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Back from the card payment: the team appears once Creem's webhook arrives → check a few times.
+  const paid = /[?&]paid=1/.test(location.hash);
+  useEffect(() => {
+    if (!paid || data?.team) return;
+    let n = 0;
+    const id = setInterval(() => {
+      if (++n > 12) return clearInterval(id);
+      api<Mine>("/teams/mine").then((m) => {
+        if (m.team) {
+          setData(m);
+          clearInterval(id);
+        }
+      }).catch(() => {});
+    }, 2500);
+    return () => clearInterval(id);
+  }, [paid, data?.team]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return <div className="spinner" />;
 
   if (!data.team)
     return (
+      <>
+      {paid && <div className="team-wait">{t("teamWaiting")}</div>}
+      <BuyTeam />
       <div className="team-pitch">
         <span className="team-ico"><IconUsers size={26} /></span>
         <h3>{t("teamPitchTitle")}</h3>
@@ -53,6 +72,7 @@ export function TeamSection() {
           {t("teamContact")}
         </a>
       </div>
+      </>
     );
 
   const tm = data.team;
@@ -91,6 +111,11 @@ export function TeamSection() {
         </div>
       </div>
 
+      {data.isOwner && tm.card && (
+        <button className="btn btn-secondary sm" style={{ marginTop: 12 }} onClick={openPortal}>
+          {t("teamManage")}
+        </button>
+      )}
       {data.isOwner && (
         <>
           <div className="settings-label" style={{ marginTop: 20 }}>{t("teamInvite")}</div>
@@ -156,6 +181,97 @@ export function TeamSection() {
         </button>
       )}
     </div>
+  );
+}
+
+/** Creem customer portal (cancel, change card, invoices) — a fresh link per click. */
+async function openPortal() {
+  try {
+    const r = await api<{ url: string }>("/billing/creem/portal");
+    location.href = r.url;
+  } catch {
+    location.href = "https://www.creem.io/portal/login";
+  }
+}
+
+interface Offer {
+  enabled: boolean;
+  plans: { plan: "plus" | "pro"; name: string; seatUsd: number }[];
+  minSeats: number;
+  maxSeats: number;
+}
+
+/** Self-serve team purchase by card (Creem, seat-based monthly). Hidden until the admin sets it up. */
+function BuyTeam() {
+  const { t, toast } = useApp();
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const [name, setName] = useState("");
+  const [plan, setPlan] = useState<"plus" | "pro">("pro");
+  const [seats, setSeats] = useState(5);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api<Offer>("/teams/offer")
+      .then((o) => {
+        setOffer(o);
+        if (o.plans.length && !o.plans.some((p) => p.plan === "pro")) setPlan(o.plans[0].plan);
+      })
+      .catch(() => {});
+  }, []);
+  if (!offer?.enabled) return null;
+  const cur = offer.plans.find((p) => p.plan === plan) ?? offer.plans[0];
+  const usd = (v: number) => `$${v.toFixed(2).replace(/\.00$/, "")}`;
+  const total = Math.round(cur.seatUsd * seats * 100) / 100;
+  const pay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await api<{ url: string }>("/teams/checkout", { body: { name, plan: cur.plan, seats } });
+      location.href = r.url;
+    } catch (err) {
+      toast((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="team-buy" onSubmit={pay}>
+      <div className="team-buy-head">
+        <span className="team-ico"><IconUsers size={22} /></span>
+        <h3>{t("teamBuyTitle")}</h3>
+      </div>
+      <label className="settings-label">{t("teamNameLabel")}</label>
+      <input className="input" required maxLength={80} placeholder={t("teamNamePh")} value={name} onChange={(e) => setName(e.target.value)} />
+      {offer.plans.length > 1 && (
+        <div className="segmented team-plan-seg" role="radiogroup">
+          {offer.plans.map((p) => (
+            <button type="button" key={p.plan} role="radio" aria-checked={plan === p.plan} className={plan === p.plan ? "on" : ""} onClick={() => setPlan(p.plan)}>
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <label className="settings-label">{t("teamSeatsLabel")}</label>
+      <div className="team-stepper">
+        <button type="button" className="btn btn-secondary sm" disabled={seats <= offer.minSeats} onClick={() => setSeats((n) => Math.max(offer.minSeats, n - 1))} aria-label="−">−</button>
+        <input
+          className="input"
+          type="number"
+          inputMode="numeric"
+          min={offer.minSeats}
+          max={offer.maxSeats}
+          value={seats}
+          onChange={(e) => setSeats(Math.max(offer.minSeats, Math.min(offer.maxSeats, Math.round(Number(e.target.value) || offer.minSeats))))}
+        />
+        <button type="button" className="btn btn-secondary sm" disabled={seats >= offer.maxSeats} onClick={() => setSeats((n) => Math.min(offer.maxSeats, n + 1))} aria-label="+">+</button>
+      </div>
+      <div className="team-price">
+        <span className="muted">{t("teamPerSeat", { price: usd(cur.seatUsd) })}</span>
+        <b>{t("teamTotal", { total: usd(total) })}</b>
+      </div>
+      <button className="btn btn-primary" disabled={busy || !name.trim()}>
+        {t("teamPay")}
+      </button>
+      <p className="faint" style={{ fontSize: 12.5, margin: "10px 0 0" }}>{t("teamOrInvoice")}</p>
+    </form>
   );
 }
 

@@ -1736,3 +1736,16 @@ html[data-text="l"] { -webkit-text-size-adjust: 115%; text-size-adjust: 115%; }
 @media (pointer: coarse) {
   html[data-text="s"] .thread-inner, html[data-text="l"] .thread-inner { font-size: inherit; }
 }
+
+/* Team plan — self-serve card purchase */
+.team-buy { display: grid; gap: 8px; padding: 20px; margin-bottom: 14px; border-radius: 22px; border: 1px solid var(--border-strong); background: var(--bg-elev); }
+.team-buy-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.team-buy-head h3 { margin: 0; font-size: 18px; }
+.team-buy .settings-label { margin: 6px 0 0; }
+.team-plan-seg { margin-top: 6px; width: fit-content; }
+.team-stepper { display: flex; align-items: center; gap: 8px; }
+.team-stepper .input { width: 84px; text-align: center; }
+.team-stepper .btn { width: 40px; height: 40px; padding: 0; font-size: 20px; }
+.team-price { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 8px 0 6px; }
+.team-price b { font-size: 17px; }
+.team-wait { padding: 12px 14px; margin-bottom: 12px; border-radius: 14px; background: var(--bg-hover); font-size: 14px; }

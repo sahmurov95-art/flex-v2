@@ -27,8 +27,13 @@ interface Pack {
   priceId: string;
   enabled: boolean;
 }
+interface TeamOffer {
+  enabled: boolean;
+  plusProduct: string;
+  proProduct: string;
+}
 interface State {
-  settings: { plans: Plan[]; packs: Pack[] };
+  settings: { plans: Plan[]; packs: Pack[]; team?: TeamOffer };
   paddle: boolean;
   creem?: boolean;
   creemTest?: boolean;
@@ -53,6 +58,7 @@ export function AdminPlans() {
   const [s, setS] = useState<State | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [packs, setPacks] = useState<Pack[]>([]);
+  const [team, setTeam] = useState<TeamOffer>({ enabled: false, plusProduct: "", proProduct: "" });
   const [grant, setGrant] = useState({ email: "", plan: "plus", months: 1 });
 
   const load = () =>
@@ -61,6 +67,7 @@ export function AdminPlans() {
         setS(r);
         setPlans(r.settings.plans);
         setPacks(r.settings.packs);
+        if (r.settings.team) setTeam(r.settings.team);
       })
       .catch((e) => toast((e as Error).message));
   useEffect(() => {
@@ -69,7 +76,7 @@ export function AdminPlans() {
 
   const save = async () => {
     try {
-      await api("/billing/admin", { method: "PUT", body: { plans, packs } });
+      await api("/billing/admin", { method: "PUT", body: { plans, packs, team } });
       toast("Yadda saxlanıldı");
       load();
     } catch (e) {
@@ -187,6 +194,17 @@ export function AdminPlans() {
             </label>
           </div>
         ))}
+      </div>
+      <h3>Komanda planı (kartla, nəfər başına)</h3>
+      <div className="settings-card" style={{ display: "grid", gap: 8 }}>
+        <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+          Creem-də hər plan üçün <b>aylıq abunə</b> məhsulu yarat: qiymət = 1 nəfərin aylıq qiyməti (Plus/Pro ilə eyni). Kredit çatdırılması əlavə etmə — komanda üzvlərinə kreditləri Flex verir. Nəfər sayını müştəri özü seçir, Creem qiyməti ona vurur.
+        </p>
+        <input className="input" value={team.plusProduct} onChange={(e) => setTeam((x) => ({ ...x, plusProduct: e.target.value }))} placeholder="Komanda Plus — Product ID (prod_…)" />
+        <input className="input" value={team.proProduct} onChange={(e) => setTeam((x) => ({ ...x, proProduct: e.target.value }))} placeholder="Komanda Pro — Product ID (prod_…)" />
+        <label className="faint" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
+          <input type="checkbox" checked={team.enabled} onChange={(e) => setTeam((x) => ({ ...x, enabled: e.target.checked }))} /> satışda (Ayarlar → Komanda-da görünür)
+        </label>
       </div>
       <button className="btn btn-primary" style={{ marginTop: 14 }} onClick={save}>
         Planları yadda saxla

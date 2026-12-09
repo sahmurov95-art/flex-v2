@@ -53,9 +53,17 @@ export interface Pack {
   enabled: boolean;
 }
 
+/** Self-serve team plan: a seat-based monthly Creem product per plan (price per seat = the plan's monthly price). */
+export interface TeamOffer {
+  enabled: boolean;
+  plusProduct: string;
+  proProduct: string;
+}
+
 export interface BillingSettings {
   plans: Plan[];
   packs: Pack[];
+  team: TeamOffer;
 }
 
 const DEFAULTS: BillingSettings = {
@@ -117,6 +125,7 @@ const DEFAULTS: BillingSettings = {
     { id: "c500", credits: 500, priceUsd: 19.99, priceAzn: 34, priceId: "", enabled: true },
     { id: "c1500", credits: 1500, priceUsd: 49.99, priceAzn: 85, priceId: "", enabled: true },
   ],
+  team: { enabled: false, plusProduct: "", proProduct: "" },
 };
 
 let cache: BillingSettings | null = null;
@@ -126,7 +135,8 @@ export async function getBilling(): Promise<BillingSettings> {
   const row = await one<{ value: Partial<BillingSettings> }>("select value from settings where key = 'billing'");
   const plans = DEFAULTS.plans.map((d) => ({ ...d, ...(row?.value?.plans?.find((p) => p.id === d.id) ?? {}), id: d.id }));
   const packs = (row?.value?.packs ?? DEFAULTS.packs).map((p) => ({ ...DEFAULTS.packs[0], ...p }));
-  cache = { plans, packs };
+  const team = { enabled: false, plusProduct: "", proProduct: "", ...(row?.value?.team ?? {}) };
+  cache = { plans, packs, team };
   return cache;
 }
 
@@ -169,7 +179,10 @@ export async function saveBilling(input: Partial<BillingSettings>): Promise<Bill
         enabled: Boolean(p.enabled),
       }))
     : cur.packs;
-  cache = { plans, packs };
+  const team = input.team
+    ? { enabled: Boolean(input.team.enabled), plusProduct: productRef(input.team.plusProduct), proProduct: productRef(input.team.proProduct) }
+    : cur.team;
+  cache = { plans, packs, team };
   await q(`insert into settings (key, value) values ('billing', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify(cache)]);
   return cache;
 }

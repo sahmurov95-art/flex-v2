@@ -239,6 +239,9 @@ create table if not exists gateway_orders (
   updated_at  timestamptz not null default now()
 );
 create index if not exists gateway_orders_ref_idx on gateway_orders (provider, ref);
+alter table gateway_orders add column if not exists meta jsonb;
+alter table teams add column if not exists sub_id text;
+alter table teams add column if not exists provider text;
 create table if not exists memories (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references users(id) on delete cascade,

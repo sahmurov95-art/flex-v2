@@ -18,6 +18,7 @@ import express from "express";
 import type { Router } from "express";
 import { one, q } from "./server-db.ts";
 import { HttpError } from "./server-http.ts";
+import { teamHooks } from "./server-teamhooks.ts";
 
 const env = (k: string) => process.env[k]?.trim() || "";
 export const creemConfigured = () => Boolean(env("CREEM_API_KEY") && env("CREEM_WEBHOOK_SECRET"));
@@ -47,6 +48,7 @@ export async function creemCheckout(p: {
   customerId?: string | null;
   successUrl: string;
   meta: Record<string, string>;
+  units?: number; // seat-based products (team plan): Creem multiplies the per-seat price
 }): Promise<string> {
   const r = await creem<{ checkout_url?: string }>("/v1/checkouts", {
     product_id: p.productId,
@@ -54,6 +56,7 @@ export async function creemCheckout(p: {
     customer: p.customerId ? { id: p.customerId } : { email: p.email },
     success_url: p.successUrl,
     metadata: p.meta,
+    ...(p.units && p.units > 1 ? { units: p.units } : {}),
   });
   if (!r.checkout_url) throw new HttpError(502, "Ödəniş səhifəsi açılmadı.");
   return r.checkout_url;
@@ -235,14 +238,14 @@ interface CreemEvent {
   object: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
-type Order = { id: string; user_id: string; kind: string; item: string; period: string; amount: string; currency: string; status: string };
+type Order = { id: string; user_id: string; kind: string; item: string; period: string; amount: string; currency: string; status: string; meta?: { name?: string; seats?: number } | null };
 
 /**
  * Webhook router (raw body). Injected helpers avoid a circular import with server-billing.ts.
  */
 export function creemWebhookRouter(h: {
   recordPayment: (p: { userId: string | null; provider: string; ref: string; kind: string; item: string; amountCents: number; currency: string }) => Promise<boolean>;
-  fulfil: (order: { id: string; user_id: string; kind: string; item: string; period: string }, provider: string, extra?: { subId?: string; portal?: string }) => Promise<void>;
+  fulfil: (order: { id: string; user_id: string; kind: string; item: string; period: string; meta?: { name?: string; seats?: number } | null }, provider: string, extra?: { subId?: string; portal?: string }) => Promise<void>;
   extendTo: (userId: string, until: Date, subId: string) => Promise<boolean>;
 }): Router {
   const r = express.Router();
@@ -269,7 +272,7 @@ export function creemWebhookRouter(h: {
             provider: "creem",
             ref: String(o.order?.id ?? o.id ?? order.id),
             kind: order.kind === "pack" ? "pack" : "subscription",
-            item: order.item,
+            item: order.kind === "team" ? `team-${order.item}` : order.item,
             amountCents: Number(o.order?.amount ?? Math.round(Number(order.amount) * 100)),
             currency: String(o.order?.currency ?? order.currency).toUpperCase(),
           });
@@ -292,6 +295,21 @@ export function creemWebhookRouter(h: {
         const subId = String(o.id ?? "");
         const end = o.current_period_end_date ? new Date(o.current_period_end_date) : null;
         const user = await one<{ id: string; plan: string }>("select id, plan from users where plan_sub_id = $1", [subId]);
+        // Team subscription (seat-based): extend the team and all its members.
+        if (!user && subId && end && !Number.isNaN(end.getTime()) && teamHooks.renew) {
+          const team = await teamHooks.renew(subId, end);
+          if (team && o.last_transaction?.amount_paid) {
+            await h.recordPayment({
+              userId: team.ownerId,
+              provider: "creem",
+              ref: String(o.last_transaction_id ?? `${subId}:${o.current_period_end_date}`),
+              kind: "subscription",
+              item: `team-${team.plan}`,
+              amountCents: Number(o.last_transaction.amount_paid),
+              currency: String(o.last_transaction.currency ?? "USD").toUpperCase(),
+            });
+          }
+        }
         if (user && end && !Number.isNaN(end.getTime())) {
           const extended = await h.extendTo(user.id, end, subId);
           if (extended && o.last_transaction?.amount_paid) {
@@ -339,10 +357,10 @@ export function creemPortalRouter(requireUser: express.RequestHandler): Router {
 }
 
 /** Stores a pending checkout; the id travels to Creem as request_id. */
-export async function createCreemOrder(userId: string, kind: string, item: string, period: string, amountUsd: number) {
+export async function createCreemOrder(userId: string, kind: string, item: string, period: string, amountUsd: number, meta?: Record<string, unknown>) {
   const row = await one<{ id: string }>(
-    "insert into gateway_orders (user_id, provider, kind, item, period, amount, currency) values ($1, 'creem', $2, $3, $4, $5, 'USD') returning id",
-    [userId, kind, item, period, amountUsd]
+    "insert into gateway_orders (user_id, provider, kind, item, period, amount, currency, meta) values ($1, 'creem', $2, $3, $4, $5, 'USD', $6) returning id",
+    [userId, kind, item, period, amountUsd, meta ? JSON.stringify(meta) : null]
   );
   return row!.id;
 }

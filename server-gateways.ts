@@ -22,6 +22,7 @@ import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { getBilling, grantPlan, recordPayment } from "./server-billing.ts";
 import type { PlanId } from "./server-billing.ts";
+import { teamHooks } from "./server-teamhooks.ts";
 
 type GatewayId = "epoint" | "payriff";
 
@@ -148,10 +149,15 @@ export interface PurchaseOrder {
   kind: string; // "plan" | "pack"
   item: string;
   period: string; // "month" | "year"
+  meta?: { name?: string; seats?: number } | null; // team orders: team name + seats
 }
 
 /** Grants the plan time or the credits for a paid order. Call only after recordPayment() returned true. */
 export async function fulfilPurchase(order: PurchaseOrder, provider: string, extra?: { subId?: string; portal?: string }) {
+  if (order.kind === "team") {
+    if (teamHooks.fulfil) await teamHooks.fulfil(order, extra);
+    return;
+  }
   const b = await getBilling();
   // Creem delivers credits into the buyer's Creem "generation" wallet itself (product delivery),
   // so adding them here too would double-credit.
