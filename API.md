@@ -164,6 +164,24 @@ if (!r.ok) return new Response(await r.text(), { status: r.status });
 return new Response(r.body, { headers: { "Content-Type": "audio/mpeg" } });
 ```
 
+## Contact form → Flex admin — `POST /v1/support`
+
+Viviinn's contact form sends each message here (from the SERVER, with the API key — never from the browser).
+It lands in Flex → Admin → Müraciətlər → **Viviinn**: Flex writes a private analysis for the owner and a reply draft;
+the owner checks it and taps Göndər — the reply e-mail goes out as **Viviinn** (`VIVIINN_EMAIL_FROM`, default
+`Viviinn <no-reply@viviinn.com>`; the domain must be verified in Resend).
+
+```http
+POST /v1/support
+Authorization: Bearer flx_live_…
+Content-Type: application/json
+
+{ "email": "guest@mail.com", "name": "Aysel", "message": "Salam, rezervasiyanı ləğv etmək istəyirəm…", "page": "/contact", "language": "az" }
+```
+`201 {"ok": true, "id": "…"}` · `400 bad_request` (email/message missing) · `401` · `429`. Viviinn still sends its own
+"we got your message" e-mail if it wants one. Viviinn's rules (refunds, cancellations…) belong in Flex → Admin → Bilik
+(start entries with "Viviinn") so the analysis and replies follow them.
+
 ## Example
 
 Replace `FLEX_KEY` with your key:

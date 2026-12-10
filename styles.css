@@ -1835,3 +1835,6 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .inbox-analysis { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #e8a33d 10%, transparent); border: 1px solid color-mix(in srgb, #e8a33d 35%, transparent); }
 .inbox-analysis summary { cursor: pointer; font-size: 13.5px; font-weight: 600; }
 .inbox-analysis pre { white-space: pre-wrap; margin: 8px 0 0; font: inherit; font-size: 14px; line-height: 1.5; color: var(--text); }
+.inbox-filter { margin: 0 0 12px; width: fit-content; }
+.badge.src-viv { background: color-mix(in srgb, #6f9bff 22%, transparent); color: #9fbcff; }
+[data-theme="light"] .badge.src-viv { color: #2f5fd0; }

@@ -8,6 +8,7 @@
  * Privacy: request/response bodies are never stored or logged. Logs contain only
  * key id, status, latency and token counts — never the key, message text, emails or phones.
  */
+import { receivePartnerSupport } from "./server-support.ts";
 import crypto from "crypto";
 import express from "express";
 import type { NextFunction, Request, Response, Router } from "express";
@@ -371,6 +372,52 @@ export function v1Router(): Router {
         expires_in: 120,
         url: `${proto === "https" || config.appUrl.startsWith("https") ? "wss" : "ws"}://${host}/api/live`,
       });
+    }
+  );
+
+  // Partner site's contact form → Flex admin inbox (Admin → Müraciətlər, "Viviinn" filter): AI analysis + reply draft,
+  // owner approves and the reply goes out under the partner's name. The partner's SERVER calls this with its key.
+  r.post(
+    "/v1/support",
+    async (req: Request, res: Response, next: NextFunction) => {
+      const header = req.headers.authorization || "";
+      const key = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+      let keyId: string | null = null;
+      try {
+        keyId = key ? await resolveKey(key) : null;
+      } catch {
+        return fail(res, "server_error");
+      }
+      if (!keyId) {
+        if (!ipLimit(`ip:${req.ip}`)) return fail(res, "rate_limit");
+        return fail(res, "unauthorized");
+      }
+      if (!keyLimit(`key:${keyId}`)) return fail(res, "rate_limit");
+      res.locals.keyId = keyId;
+      next();
+    },
+    express.json({ limit: "16kb" }),
+    async (req: Request, res: Response) => {
+      const b = (req.body ?? {}) as Record<string, unknown>;
+      const email = String(b.email ?? "").trim().toLowerCase().slice(0, 160);
+      const message = String(b.message ?? "").trim().slice(0, 4000);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || message.length < 3) {
+        return void fail(res, "bad_request");
+      }
+      try {
+        const id = await receivePartnerSupport({
+          source: "viviinn",
+          email,
+          message,
+          name: String(b.name ?? "").trim().slice(0, 120),
+          page: String(b.page ?? "").slice(0, 200),
+          lang: String(b.language ?? b.lang ?? "").toLowerCase().slice(0, 5),
+        });
+        log({ key: res.locals.keyId, route: "v1.support", status: 201 });
+        res.status(201).json({ ok: true, id });
+      } catch {
+        fail(res, "server_error");
+      }
     }
   );
 

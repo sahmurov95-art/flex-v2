@@ -333,6 +333,8 @@ create index if not exists support_messages_created_idx on support_messages (cre
 alter table support_messages add column if not exists lang text;
 alter table support_messages add column if not exists draft text;
 alter table support_messages add column if not exists analysis text;
+alter table support_messages add column if not exists source text not null default 'flex';
+alter table support_messages add column if not exists name text;
 alter table support_messages add column if not exists reply text;
 alter table support_messages add column if not exists replied_at timestamptz;
 

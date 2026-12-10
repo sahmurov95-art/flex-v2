@@ -88,3 +88,9 @@ PAYRIFF_SECRET_KEY=
 # Webhook URL: https://flexmind.app/api/billing/webhook/creem  (events: checkout.completed, subscription.paid)
 CREEM_API_KEY=
 CREEM_WEBHOOK_SECRET=
+
+# --- Viviinn support replies (Admin → Müraciətlər → Viviinn) ---
+# Sender for replies to Viviinn customers (viviinn.com must be verified in Resend). Optional:
+# VIVIINN_EMAIL_FROM=Viviinn <no-reply@viviinn.com>
+# VIVIINN_REPLY_TO=support@viviinn.com
+# VIVIINN_RESEND_API_KEY=   (only if the Flex Resend key is restricted to flexmind.app)

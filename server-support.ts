@@ -21,11 +21,33 @@ import { getLegalDoc } from "./lib-legal.ts";
 import { notify } from "./server-push.ts";
 
 /** Phone notification to every admin about a new message (opens Admin → Müraciətlər). */
-async function pingAdmins(email: string, message: string) {
+async function pingAdmins(email: string, message: string, source = "flex") {
   if (!config.adminEmails.length) return;
   const admins = await q<{ id: string }>("select id from users where lower(email) = any($1)", [config.adminEmails]);
   const unread = await supportUnread();
-  for (const a of admins) void notify(a.id, `Yeni müraciət (${unread})`, `${email}: ${message.replace(/\s+/g, " ").slice(0, 120)}`, "/#/settings/inbox");
+  const tag = source === "viviinn" ? " — Viviinn" : "";
+  for (const a of admins) void notify(a.id, `Yeni müraciət${tag} (${unread})`, `${email}: ${message.replace(/\s+/g, " ").slice(0, 120)}`, "/#/settings/inbox");
+}
+
+/** Viviinn replies go out under Viviinn's name (its domain must be verified in Resend). */
+const viviinnBrand = () => ({
+  from: process.env.VIVIINN_EMAIL_FROM?.trim() || "Viviinn <no-reply@viviinn.com>",
+  replyTo: process.env.VIVIINN_REPLY_TO?.trim() || undefined,
+  key: process.env.VIVIINN_RESEND_API_KEY?.trim() || undefined,
+});
+
+/**
+ * A message from a partner site (Viviinn) through POST /v1/support: stored with its source, drafted with the
+ * partner's own prompt, and announced to the owner. The partner site sends its own "we got it" reply.
+ */
+export async function receivePartnerSupport(p: { source: string; email: string; name?: string; message: string; page?: string; lang?: string }) {
+  const row = await one<{ id: string }>(
+    "insert into support_messages (email, name, message, page, lang, source) values ($1, $2, $3, $4, $5, $6) returning id",
+    [p.email, p.name || null, p.message, p.page || null, p.lang || null, p.source]
+  );
+  if (row) void makeDraft(row.id);
+  void pingAdmins(p.email, p.message, p.source).catch(() => {});
+  return row?.id ?? null;
 }
 
 /** "We got your message" — sent once per message so people know it didn't vanish. */
@@ -47,6 +69,8 @@ export interface SupportMessage {
   status: "new" | "done";
   created_at: string;
   lang?: string | null;
+  source?: string | null; // 'flex' | 'viviinn'
+  name?: string | null;
   draft?: string | null;
   analysis?: string | null;
   reply?: string | null;
@@ -79,6 +103,7 @@ async function accountFacts(m: SupportMessage): Promise<string> {
 
 /** Full, helpful draft reply in the sender's language + a private analysis for the owner (always Azerbaijani). */
 async function draftReply(m: SupportMessage): Promise<{ analysis: string; reply: string }> {
+  if (m.source === "viviinn") return draftViviinn(m);
   const b = await getBilling();
   const plans = b.plans
     .filter((p) => p.enabled)
@@ -106,13 +131,17 @@ async function draftReply(m: SupportMessage): Promise<{ analysis: string; reply:
     "Return JSON only: {\"analysis\": \"...\", \"reply\": \"...\"}.",
   ].join("\n");
   const facts = `PLANS:\n${plans}\n\nREFUND POLICY (summary source):\n${refund.slice(0, 3500)}\n\n${kb ? `KNOWLEDGE BASE:\n${kb}\n\n` : ""}SENDER ACCOUNT:\n${await accountFacts(m)}\nPage they wrote from: ${m.page || "unknown"}`;
-  // Pro first; if it's out of quota or busy, the faster model.
+  return generateDraft(system, `${facts}\n\nCUSTOMER MESSAGE (from ${m.email}):\n"""${m.message}"""\n\nWrite the analysis and the reply.`);
+}
+
+/** Pro first; if it's out of quota or busy, the faster model. Returns {analysis, reply}. */
+async function generateDraft(system: string, prompt: string): Promise<{ analysis: string; reply: string }> {
   let lastErr: unknown = null;
   for (const model of [CHAT_MODELS["flex-pro"].id, CHAT_MODELS["flex-flash"].id]) {
     try {
       const res = await ai().models.generateContent({
         model,
-        contents: [{ role: "user", parts: [{ text: `${facts}\n\nCUSTOMER MESSAGE (from ${m.email}):\n"""${m.message}"""\n\nWrite the analysis and the reply.` }] }],
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
         config: { systemInstruction: system, responseMimeType: "application/json", abortSignal: AbortSignal.timeout(60_000) },
       });
       const u = res.usageMetadata;
@@ -133,6 +162,26 @@ async function draftReply(m: SupportMessage): Promise<{ analysis: string; reply:
   throw lastErr ?? new Error("AI cavab vermədi");
 }
 
+/** Viviinn (travel platform): no Flex account facts; its own knowledge base entries carry the policies. */
+async function draftViviinn(m: SupportMessage): Promise<{ analysis: string; reply: string }> {
+  const kb = await knowledgePrompt(`viviinn ${m.message}`).catch(() => "");
+  const lang = m.lang && LANG_NAME[m.lang] ? LANG_NAME[m.lang] : "the same language the customer wrote in";
+  const system = [
+    "You are the customer-support agent of Viviinn (https://viviinn.com), a travel platform (hotels, flights, tours) with an AI travel assistant called Vi. Viviinn is run by Sharif Shahmurov in Baku. You write the e-mail reply to a customer's message.",
+    `Write in ${lang} (if the message is clearly in another language, use that language). Warm, professional, clear.`,
+    "Give a COMPLETE, helpful answer: explain what is going on and give numbered steps. Not a one-liner.",
+    "Be honest. You do NOT see the customer's bookings or payments. Never invent prices, availability, booking numbers, refunds, policies or promises. Use ONLY the knowledge base below for Viviinn facts and rules; if something isn't there, say the team is checking it and ask for what you need (booking reference, dates, screenshot, payment receipt).",
+    "Legal / refunds / cancellations: only what Viviinn's rules in the knowledge base say; otherwise say the team will confirm. No personal legal advice.",
+    "Plain text e-mail: no markdown symbols, short paragraphs, numbered steps as '1.' lines. Sign off as 'Viviinn support team' (translated). No subject line.",
+    "",
+    "ALSO write a PRIVATE ANALYSIS for the owner (never sent). ALWAYS in Azerbaijani, short lines:",
+    "1) Nə istəyir. 2) Səbəb — likely cause, and say clearly what you can't see (bookings/payments are outside Flex). 3) Sən nə etməlisən — numbered concrete steps (e.g. check the booking in the Viviinn admin / Supabase, the hotel or airline, the payment provider). 4) Qayda / hüquq — what Viviinn's rules in the knowledge base say; if they're missing, say so and suggest adding them to Admin → Bilik; consumer-rights notes; when to ask a lawyer. 5) Risk — or 'yoxdur'.",
+    "Return JSON only: {\"analysis\": \"...\", \"reply\": \"...\"}.",
+  ].join("\n");
+  const facts = `${kb ? `KNOWLEDGE BASE (Viviinn facts and rules):\n${kb}\n\n` : "KNOWLEDGE BASE: (nothing about Viviinn yet)\n\n"}Customer: ${m.name ? `${m.name} ` : ""}<${m.email}>. Page: ${m.page || "unknown"}`;
+  return generateDraft(system, `${facts}\n\nCUSTOMER MESSAGE:\n"""${m.message}"""\n\nWrite the analysis and the reply.`);
+}
+
 let lastDraftError = "";
 async function makeDraft(id: string): Promise<{ analysis: string; reply: string } | null> {
   const m = await one<SupportMessage>("select * from support_messages where id = $1", [id]);
@@ -149,12 +198,12 @@ async function makeDraft(id: string): Promise<{ analysis: string; reply: string 
 }
 
 /** E-mail body: the reply, then the customer's original message quoted. */
-function replyMail(reply: string, original: string, lang: string) {
+function replyMail(reply: string, original: string, lang: string, brandName = "Flex") {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   const label = lang === "az" ? "Sizin mesajınız" : lang === "tr" ? "Mesajınız" : lang === "ru" ? "Ваше сообщение" : "Your message";
   const html = `<!doctype html><html lang="${esc(lang)}"><body style="margin:0;background:#f4f3ee;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f1e1d">
 <div style="max-width:560px;margin:0 auto;padding:32px 20px">
-<div style="font-size:22px;font-weight:700;letter-spacing:-.3px;margin-bottom:24px">Flex</div>
+<div translate="no" class="notranslate" style="font-size:22px;font-weight:700;letter-spacing:-.3px;margin-bottom:24px">${esc(brandName)}</div>
 <div style="background:#fff;border-radius:18px;padding:26px 24px;border:1px solid #e8e6df;font-size:15px;line-height:1.6;white-space:pre-wrap">${esc(reply)}</div>
 <div style="margin:18px 4px 0;font-size:13px;color:#8a8780"><b>${label}:</b><div style="white-space:pre-wrap;margin-top:6px;border-left:3px solid #e8e6df;padding-left:10px">${esc(original.slice(0, 2000))}</div></div>
 </div></body></html>`;
@@ -211,7 +260,7 @@ export function supportRouter(): Router {
     requireAdmin,
     ah(async (_req: AuthedRequest, res) => {
       const items = await q<SupportMessage>(
-        `select id, user_id, email, message, page, status, created_at, lang, draft, analysis, reply, replied_at from support_messages
+        `select id, user_id, email, name, message, page, status, created_at, lang, source, draft, analysis, reply, replied_at from support_messages
          order by (status = 'new') desc, created_at desc limit 200`
       );
       res.json({ items, unread: await supportUnread() });
@@ -269,9 +318,11 @@ export function supportRouter(): Router {
       const text = String(req.body?.text ?? "").trim().slice(0, 12_000);
       if (text.length < 5) throw new HttpError(400, "Cavab boşdur.");
       const lang = m.lang && LANG_NAME[m.lang] ? m.lang : "en";
-      const subj = lang === "az" ? "Flex dəstək — cavab" : lang === "tr" ? "Flex destek — yanıt" : lang === "ru" ? "Поддержка Flex — ответ" : "Flex support — reply";
-      const mail = replyMail(text, m.message, lang);
-      const ok = await sendEmail(m.email, subj, mail.text, mail.html);
+      const viv = m.source === "viviinn";
+      const brandName = viv ? "Viviinn" : "Flex";
+      const subj = lang === "az" ? `${brandName} dəstək — cavab` : lang === "tr" ? `${brandName} destek — yanıt` : lang === "ru" ? `Поддержка ${brandName} — ответ` : `${brandName} support — reply`;
+      const mail = replyMail(text, m.message, lang, brandName);
+      const ok = await sendEmail(m.email, subj, mail.text, mail.html, undefined, viv ? viviinnBrand() : undefined);
       if (!ok) throw new HttpError(502, "E-poçt göndərilmədi (RESEND_API_KEY və ya domen yoxlanmayıb).");
       await q("update support_messages set reply = $1, replied_at = now(), status = 'done', draft = $1 where id = $2", [text, m.id]);
       res.json({ ok: true });

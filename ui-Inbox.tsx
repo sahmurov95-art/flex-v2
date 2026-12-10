@@ -12,6 +12,8 @@ interface SupportMessage {
   status: "new" | "done";
   created_at: string;
   lang?: string | null;
+  source?: string | null;
+  name?: string | null;
   draft?: string | null;
   analysis?: string | null;
   reply?: string | null;
@@ -22,6 +24,7 @@ interface SupportMessage {
 export function SupportInbox() {
   const { toast, lang } = useApp();
   const [items, setItems] = useState<SupportMessage[] | null>(null);
+  const [filter, setFilter] = useState<"all" | "flex" | "viviinn">("all");
 
   const load = () =>
     api<{ items: SupportMessage[] }>("/support/admin")
@@ -43,17 +46,36 @@ export function SupportInbox() {
   };
 
   if (!items) return <div className="spinner" />;
-  const unread = items.filter((m) => m.status === "new").length;
+  const src = (m: SupportMessage) => (m.source === "viviinn" ? "viviinn" : "flex");
+  const shown = filter === "all" ? items : items.filter((m) => src(m) === filter);
+  const unread = shown.filter((m) => m.status === "new").length;
+  const newOf = (f: "flex" | "viviinn") => items.filter((m) => src(m) === f && m.status === "new").length;
   return (
     <div>
+      <div className="segmented inbox-filter" role="tablist">
+        {(
+          [
+            ["all", "Hamısı", items.filter((m) => m.status === "new").length],
+            ["flex", "Flex", newOf("flex")],
+            ["viviinn", "Viviinn", newOf("viviinn")],
+          ] as const
+        ).map(([k, label, n]) => (
+          <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>
+            {label}
+            {n > 0 && <span className="red-badge inline">{n}</span>}
+          </button>
+        ))}
+      </div>
       <p className="faint" style={{ marginTop: 0 }}>
-        {items.length ? `${unread} yeni · cəmi ${items.length}` : "Hələ müraciət yoxdur."} — Flex hər müraciətə cavab hazırlayır; oxu, düzəlt, göndər.
+        {shown.length ? `${unread} yeni · cəmi ${shown.length}` : filter === "viviinn" ? "Viviinn-dən hələ müraciət yoxdur. Viviinn-in əlaqə forması qoşulanda burada görünəcək." : "Hələ müraciət yoxdur."} — Flex hər müraciətə cavab hazırlayır; oxu, düzəlt, göndər.
       </p>
-      {items.map((m) => (
+      {shown.map((m) => (
         <div key={m.id} className={`inbox-item${m.status === "done" ? " done" : ""}`}>
           <div className="inbox-meta">
             {m.status === "new" && <span className="badge">Yeni</span>}
-            <a href={`mailto:${m.email}?subject=${encodeURIComponent("Flex dəstək")}`}>{m.email}</a>
+            {src(m) === "viviinn" && <span className="badge src-viv">Viviinn</span>}
+            {m.name && <b>{m.name}</b>}
+            <a href={`mailto:${m.email}?subject=${encodeURIComponent(src(m) === "viviinn" ? "Viviinn dəstək" : "Flex dəstək")}`}>{m.email}</a>
             <span>{new Date(m.created_at).toLocaleString(lang)}</span>
             {m.user_id && <span>· istifadəçi</span>}
             <span style={{ flex: 1 }} />

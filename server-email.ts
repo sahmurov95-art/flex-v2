@@ -15,14 +15,23 @@ export async function sendEmail(
   subject: string,
   text: string,
   html: string,
-  attachments?: { filename: string; content: string }[] // content: base64
+  attachments?: { filename: string; content: string }[], // content: base64
+  brand?: { from: string; replyTo?: string; key?: string } // e.g. Viviinn replies (own sender domain)
 ): Promise<boolean> {
-  if (!emailConfigured()) return false;
+  if (!emailConfigured() && !brand?.key) return false;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${key()}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: from(), to: [to], reply_to: REPLY_TO, subject, text, html, ...(attachments?.length ? { attachments } : {}) }),
+      headers: { Authorization: `Bearer ${brand?.key || key()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: brand?.from || from(),
+        to: [to],
+        ...(brand ? (brand.replyTo ? { reply_to: brand.replyTo } : {}) : { reply_to: REPLY_TO }),
+        subject,
+        text,
+        html,
+        ...(attachments?.length ? { attachments } : {}),
+      }),
       signal: AbortSignal.timeout(attachments?.length ? 60_000 : 10_000),
     });
     if (!res.ok) console.warn(`[email] Resend ${res.status}`);
