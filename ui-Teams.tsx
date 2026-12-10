@@ -112,9 +112,12 @@ export function TeamSection() {
       </div>
 
       {data.isOwner && tm.card && (
-        <button className="btn btn-secondary sm" style={{ marginTop: 12 }} onClick={openPortal}>
-          {t("teamManage")}
-        </button>
+        <>
+          <SeatsEditor seats={tm.seats} used={data.seatsUsed} onDone={(n) => setData((d) => (d && d.team ? { ...d, team: { ...d.team, seats: n } } : d))} />
+          <button className="btn btn-secondary sm" style={{ marginTop: 12 }} onClick={openPortal}>
+            {t("teamManage")}
+          </button>
+        </>
       )}
       {data.isOwner && (
         <>
@@ -407,6 +410,42 @@ export function AdminTeams() {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Card-paid team: the owner changes the number of seats; the difference is added to the next bill. */
+function SeatsEditor({ seats, used, onDone }: { seats: number; used: number; onDone: (n: number) => void }) {
+  const { t, toast } = useApp();
+  const [n, setN] = useState(seats);
+  const [busy, setBusy] = useState(false);
+  const min = Math.max(2, used);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ seats: number }>("/teams/seats", { body: { seats: n } });
+      onDone(r.seats);
+      toast(t("teamSeatsSaved"));
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="team-seat-edit">
+      <span className="muted">{t("teamSeatsLabel")}</span>
+      <div className="team-stepper">
+        <button type="button" className="btn btn-secondary sm" disabled={busy || n <= min} onClick={() => setN((x) => Math.max(min, x - 1))} aria-label="−">−</button>
+        <b className="team-seat-n">{n}</b>
+        <button type="button" className="btn btn-secondary sm" disabled={busy || n >= 100} onClick={() => setN((x) => Math.min(100, x + 1))} aria-label="+">+</button>
+      </div>
+      {n !== seats && (
+        <button className="btn btn-primary sm" disabled={busy} onClick={save}>
+          {t("save")}
+        </button>
+      )}
+      {n !== seats && <p className="faint" style={{ flexBasis: "100%", margin: 0, fontSize: 12.5 }}>{t("teamSeatsNote")}</p>}
     </div>
   );
 }

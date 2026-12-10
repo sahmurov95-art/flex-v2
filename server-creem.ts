@@ -114,6 +114,25 @@ async function creemPost(path: string, body: unknown): Promise<{ ok: boolean; st
   return { ok: res.ok, status: res.status, data };
 }
 
+/**
+ * Change the seat count of a seat-based subscription (card-paid team). Creem prorates and charges the
+ * difference with the next bill ("proration-charge"). Returns false if Creem refused.
+ */
+export async function creemSetSeats(subId: string, units: number): Promise<boolean> {
+  if (!creemConfigured()) return false;
+  try {
+    const sub = await creemGet<{ items?: { id: string; units?: number | null }[] }>(`/v1/subscriptions?subscription_id=${encodeURIComponent(subId)}`);
+    const item = sub.items?.[0];
+    if (!item?.id) return false;
+    const r = await creemPost(`/v1/subscriptions/${encodeURIComponent(subId)}`, { items: [{ id: item.id, units }], update_behavior: "proration-charge" });
+    if (!r.ok) console.warn(`[creem] seats ${r.status} ${String(r.data.message ?? "").slice(0, 160)}`);
+    return r.ok;
+  } catch (e) {
+    console.warn("[creem] seats:", (e as Error).message);
+    return false;
+  }
+}
+
 type WalletUser = { id: string; email: string; name?: string | null; creem_customer_id: string | null; creem_wallet_id: string | null };
 
 /** Makes sure the user has a Creem customer and a "generation" wallet. Returns the customer id (or null if Creem refused). */

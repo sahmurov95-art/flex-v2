@@ -15,7 +15,7 @@ import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest, UserRow } from "./server-auth.ts";
 import { getBilling, grantPlan } from "./server-billing.ts";
-import { createCreemOrder, creemCheckout, creemConfigured, ensureCreemWallet } from "./server-creem.ts";
+import { createCreemOrder, creemCheckout, creemConfigured, creemSetSeats, ensureCreemWallet } from "./server-creem.ts";
 import { teamHooks } from "./server-teamhooks.ts";
 import type { TeamOrder } from "./server-teamhooks.ts";
 import type { PlanId } from "./server-billing.ts";
@@ -126,6 +126,25 @@ export function teamsRouter(): Router {
         })
         .filter(Boolean);
       res.json({ enabled: b.team.enabled && creemConfigured() && plans.length > 0, plans, minSeats: MIN_SEATS, maxSeats: MAX_SEATS });
+    })
+  );
+
+  // Owner of a card-paid team changes the number of seats (Creem bills the difference with the next payment).
+  r.post(
+    "/seats",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const t = await one<Team>("select * from teams where owner_id = $1", [req.user!.id]);
+      if (!t) throw new HttpError(404, "Komanda tapılmadı.");
+      if (!t.sub_id) throw new HttpError(400, "Bu komanda hesab-faktura ilə ödənilib — yer sayını dəyişmək üçün bizə yazın.");
+      const seats = Math.round(Number(req.body?.seats));
+      if (!(seats >= MIN_SEATS && seats <= MAX_SEATS)) throw new HttpError(400, `Yer sayı ${MIN_SEATS}–${MAX_SEATS} olmalıdır.`);
+      const used = await seatsUsed(t.id);
+      if (seats < used) throw new HttpError(400, `İndi ${used} yer istifadədədir. Azaltmaq üçün əvvəl üzv və ya dəvət sil.`);
+      if (seats === t.seats) return void res.json({ seats });
+      if (!(await creemSetSeats(t.sub_id, seats))) throw new HttpError(502, "Ödəniş sistemi dəyişikliyi qəbul etmədi. Bir az sonra yenidən cəhd et.");
+      await q("update teams set seats = $1 where id = $2", [seats, t.id]);
+      res.json({ seats });
     })
   );
 
