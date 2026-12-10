@@ -73,6 +73,9 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 8. Epoint or Payriff merchant contract → put keys in Railway (see env-example) and set the result URL in the Epoint cabinet; enter the contract fee % in Maliyyə settings.
 9. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, Apple ($99) / Google Play ($25) then build `native/`.
 
+## Business plan (owner, 2026-12-10)
+Flex and Viviinn stay independent brands under the owner's sole-proprietor VÖEN for now. Later, once they are running and new products are added (e.g. a Netflix-like streaming app), set up an umbrella company (working name "Optimus" — check the trademark/domain first; MMC via e-registration, talk to an accountant about the tax regime) with each product as its own brand under it. The single admin panel + staff roles should then cover all brands.
+
 ## Ideas queued (code)
 Native push (APNs/FCM).
 Staff roles (owner asked 2026-12-10, build when the first employee is hired): Admin → "İşçilər": invite by e-mail, roles Sahib (all) / Dəstək (Müraciətlər only) / Məzmun (Bilik, Tərcümələr) / Mühasib (Maliyyə, Xərclər read-only), per-brand access Flex / Viviinn / both, audit who replied, one-tap revoke. Today admin = ADMIN_EMAILS = full access.
