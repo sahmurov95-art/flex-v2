@@ -119,7 +119,9 @@ async function proposeFacts(question: string, answer: string): Promise<void> {
 // ---------------------------------------------------------------------------
 
 /** Best approved entries for this question, as a system-prompt block ("" when nothing matches). */
-export async function knowledgePrompt(question: string): Promise<string> {
+export async function knowledgePrompt(question: string, opts: { limit?: number; maxChars?: number } = {}): Promise<string> {
+  const limit = Math.min(10, opts.limit ?? 3);
+  const maxChars = opts.maxChars ?? 2400;
   const words = [...new Set((question.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).slice(0, 14))];
   if (!words.length) return "";
   // Prefix match ("otel:*" also finds "otellər") so Azerbaijani/Turkish suffixes still match.
@@ -128,15 +130,17 @@ export async function knowledgePrompt(question: string): Promise<string> {
     `select id, title, content from knowledge
       where status = 'active' and to_tsvector('simple', title || ' ' || content) @@ to_tsquery('simple', $1)
       order by ts_rank(to_tsvector('simple', title || ' ' || content), to_tsquery('simple', $1)) desc
-      limit 3`,
-    [tsq]
+      limit $2`,
+    [tsq, limit]
   );
   if (!rows.length) return "";
   void q("update knowledge set uses = uses + 1 where id = any($1::uuid[])", [rows.map((r) => r.id)]).catch(() => {});
   let text = "";
   for (const r of rows) {
-    const add = `- ${r.title}: ${r.content}\n`;
-    if (text.length + add.length > 2400) break;
+    let add = `- ${r.title}: ${r.content}\n`;
+    const room = maxChars - text.length;
+    if (room < 200) break;
+    if (add.length > room) add = add.slice(0, room - 2) + "…\n"; // a long entry (e.g. a whole policy) is cut, not dropped
     text += add;
   }
   return (

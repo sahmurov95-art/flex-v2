@@ -164,7 +164,7 @@ async function generateDraft(system: string, prompt: string): Promise<{ analysis
 
 /** Viviinn (travel platform): no Flex account facts; its own knowledge base entries carry the policies. */
 async function draftViviinn(m: SupportMessage): Promise<{ analysis: string; reply: string }> {
-  const kb = await knowledgePrompt(`viviinn ${m.message}`).catch(() => "");
+  const kb = await knowledgePrompt(`viviinn ${m.message}`, { limit: 6, maxChars: 7000 }).catch(() => "");
   const lang = m.lang && LANG_NAME[m.lang] ? LANG_NAME[m.lang] : "the same language the customer wrote in";
   const system = [
     "You are the customer-support agent of Viviinn (https://viviinn.com), a travel platform (hotels, flights, tours) with an AI travel assistant called Vi. Viviinn is run by Sharif Shahmurov in Baku. You write the e-mail reply to a customer's message.",
