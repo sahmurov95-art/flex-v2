@@ -118,10 +118,12 @@ export function attachLive(server: http.Server): void {
     const connectLive = async (systemInstruction: string, withVision = false, voiceName = "Zephyr"): Promise<typeof session> => {
         const myGen = ++gen;
         // Try each model on the default API version, then v1alpha, until one connects.
-        const attempts = LIVE_MODELS.flatMap((model) => [
+        const base = LIVE_MODELS.flatMap((model) => [
           { model, apiVersion: undefined as string | undefined },
           { model, apiVersion: "v1alpha" },
         ]);
+        // Calmer turn-taking settings first; if a model refuses them, the same models again without them.
+        const attempts = [...base.map((a) => ({ ...a, vad: true })), ...base.map((a) => ({ ...a, vad: false }))];
         let lastErr: unknown = null;
         for (const attempt of attempts) {
           if (closed) return null;
@@ -136,6 +138,20 @@ export function attachLive(server: http.Server): void {
                 outputAudioTranscription: {},
                 // Camera/screen frames fill the context fast (audio+video sessions are otherwise cut at ~2 min).
                 contextWindowCompression: { slidingWindow: {} },
+                // Less jumpy turn-taking: a cough, a noise or leaked speaker sound shouldn't count as "you started
+                // talking", and a short pause shouldn't end your turn.
+                ...(attempt.vad
+                  ? {
+                      realtimeInputConfig: {
+                        automaticActivityDetection: {
+                          startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
+                          endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+                          prefixPaddingMs: 120,
+                          silenceDurationMs: 700,
+                        },
+                      } as never,
+                    }
+                  : {}),
                 ...(withVision ? { tools: [{ functionDeclarations: [...POINT_TOOL.functionDeclarations, SET_VOICE_FN] }] } : {}),
                 systemInstruction,
               },
@@ -256,7 +272,7 @@ export function attachLive(server: http.Server): void {
       send({ type: "voice", voice: voiceId });
       try {
         next.sendClientContent({
-          turns: [{ role: "user", parts: [{ text: `(Your voice was just changed to ${name}. In one very short, friendly sentence in my language, confirm it — then wait for me.)` }] }],
+          turns: [{ role: "user", parts: [{ text: `(Your voice was just changed to ${name}. Don't greet me again. In ONE very short sentence in my language, say it's done — then stay silent and wait for me.)` }] }],
           turnComplete: true,
         });
       } catch {
@@ -331,7 +347,8 @@ export function attachLive(server: http.Server): void {
         currentVoice = voice;
         baseInstruction =
           systemInstruction +
-          `\nYour current voice is "${NAME_BY_VOICE[voice] ?? "Mia"}". If the user asks you to sound different (female/male, a name, deeper, younger…), call set_voice.`;
+          `\nYour current voice is "${NAME_BY_VOICE[voice] ?? "Mia"}". If the user asks you to sound different (female/male, a name, deeper, younger…), call set_voice ONCE.` +
+          `\nGreet at most once per conversation. Never repeat a greeting or the same sentence; if you hear your own words or an unclear sound, ignore it and wait.`;
         session = await connectLive(baseInstruction, true, voice);
         if (!session) return;
         clearTimeout(setupTimer);

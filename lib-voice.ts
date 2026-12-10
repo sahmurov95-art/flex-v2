@@ -68,6 +68,9 @@ export class VoiceSession {
   /** Output chain: compressor → gain. Evens out loud/quiet parts and lifts quiet phones. */
   private out: AudioNode | null = null;
   private sources = new Set<AudioBufferSourceNode>();
+  private playEndedAt = 0; // when Flex last stopped talking (echo tail)
+  private loudMs = 0; // how long you've been clearly talking over Flex
+  private bargeIn = false; // you interrupted → mic open until Flex stops
   private ready = false;
   muted = false;
   private video: MediaStream | null = null;
@@ -146,13 +149,21 @@ export class VoiceSession {
     let sum = 0;
     for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
     const rms = Math.sqrt(sum / Math.max(1, frame.length));
-    // While Flex is talking, its own voice leaks from the speaker into the mic. If that echo reaches the model it
-    // thinks you interrupted, stops mid-word and starts again — the "comes and goes" sound. So during playback the
-    // mic is turned down (and never boosted) unless you clearly talk over it.
-    const flexTalking = this.sources.size > 0;
-    if (flexTalking) {
-      const want = rms > 0.1 ? 1 : 0.55;
-      this.inGain += (want - this.inGain) * 0.5;
+    // Echo guard (half-duplex). While Flex is talking — and ~0.4 s after — its own voice leaks from the speaker into
+    // the mic. If that reaches the model it thinks you spoke: it stops mid-word ("comes and goes") or answers itself
+    // ("salam, salam, salam"). So during playback the model gets SILENCE, unless you clearly talk over Flex for
+    // ~0.25 s (louder than the echo) — then the mic opens (barge-in) until Flex stops.
+    const frameMs = (frame.length / this.ctx.sampleRate) * 1000;
+    const flexTalking = this.sources.size > 0 || performance.now() - this.playEndedAt < 400;
+    let gated = false;
+    if (flexTalking && !this.bargeIn) {
+      this.loudMs = rms > 0.12 ? this.loudMs + frameMs : Math.max(0, this.loudMs - frameMs * 2);
+      if (this.loudMs >= 250) this.bargeIn = true;
+      else gated = true;
+    }
+    if (gated) {
+      frame = new Float32Array(frame.length); // silence keeps the stream (and the model's timing) steady
+      this.inGain = 1;
     } else if (rms > 0.004) {
       const want = Math.max(1, Math.min(4, 0.07 / rms));
       this.inGain += (want - this.inGain) * (want < this.inGain ? 0.3 : 0.04); // fast down, slow up
@@ -260,7 +271,12 @@ export class VoiceSession {
     this.h.onLevel(peak);
     node.onended = () => {
       this.sources.delete(node);
-      if (!this.sources.size) this.h.onState("listening");
+      if (!this.sources.size) {
+        this.playEndedAt = performance.now();
+        this.bargeIn = false;
+        this.loudMs = 0;
+        this.h.onState("listening");
+      }
     };
   }
 
@@ -274,6 +290,9 @@ export class VoiceSession {
     }
     this.sources.clear();
     this.playhead = 0;
+    this.playEndedAt = performance.now();
+    this.bargeIn = false;
+    this.loudMs = 0;
   }
 
   setMuted(m: boolean) {
