@@ -253,7 +253,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
           <div className="grow">
             {opts.mode === "image" && (
               <span className="tag">
-                <IconImage size={14} /> {t("createImage")}
+                <IconImage size={14} /> <span className="tag-label">{t("createImage")}</span>
                 <select value={opts.aspectRatio} onChange={(e) => set({ aspectRatio: e.target.value })} aria-label={t("aspect")}>
                   {["1:1", "16:9", "9:16", "4:3", "3:4"].map((a) => (
                     <option key={a}>{a}</option>
@@ -266,7 +266,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
             )}
             {opts.mode === "video" && (
               <span className="tag">
-                <IconVideo size={14} /> {t("createVideo")}
+                <IconVideo size={14} /> <span className="tag-label">{t("createVideo")}</span>
                 <select value={opts.videoAspect} onChange={(e) => set({ videoAspect: e.target.value })} aria-label={t("aspect")}>
                   <option>16:9</option>
                   <option>9:16</option>

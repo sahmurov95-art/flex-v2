@@ -368,9 +368,13 @@ export function creemPortalRouter(requireUser: express.RequestHandler): Router {
   r.get("/api/billing/creem/portal", requireUser, async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     const userId = (req as unknown as { user?: { id: string } }).user?.id;
-    const u = userId ? await one<{ creem_customer_id: string | null }>("select creem_customer_id from users where id = $1", [userId]) : null;
-    const link = u?.creem_customer_id ? await portalLink(u.creem_customer_id) : null;
-    res.json({ url: link || "https://www.creem.io/portal/login" });
+    try {
+      const u = userId ? await one<{ creem_customer_id: string | null }>("select creem_customer_id from users where id = $1", [userId]) : null;
+      const link = u?.creem_customer_id ? await portalLink(u.creem_customer_id) : null;
+      res.json({ url: link || "https://www.creem.io/portal/login" });
+    } catch {
+      res.json({ url: "https://www.creem.io/portal/login" });
+    }
   });
   return r;
 }

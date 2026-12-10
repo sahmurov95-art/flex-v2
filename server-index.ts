@@ -353,7 +353,7 @@ ${md.parse(doc.body[lang]) as string}
         // iPhone takes the home-screen launch image from this HTML and picks it by the PHONE's light/dark mode.
         // The app stores its own theme in a tiny "flex_theme" cookie, so we hand iOS only that theme's images.
         const theme = /(?:^|;\s*)flex_theme=(dark|light|black)\b/.exec(String(req.headers.cookie ?? ""))?.[1];
-        let html = indexHtml.replace("<!--SEO-->", await seoTag());
+        let html = indexHtml.replace("<!--SEO-->", await seoTag().catch(() => ""));
         if (theme) html = html.replace(/(splash-[^"]+)-(?:dark|light|black)\.png/g, `$1-${theme}.png`);
         res.type("html").send(html);
       });

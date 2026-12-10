@@ -36,7 +36,7 @@ export function FinancePanel() {
 
   const load = () =>
     api<Report>(`/finance/report?kind=${kind}&year=${year}&n=${n}`)
-      .then(setRep)
+      .then((r) => setRep(r && r.sales && r.tax ? r : null))
       .catch((e) => toast((e as Error).message));
   useEffect(() => {
     load();
