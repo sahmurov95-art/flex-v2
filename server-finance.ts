@@ -239,10 +239,10 @@ export function financeRouter(): Router {
         [from.toISOString(), to.toISOString()]
       );
       const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-      const lines = [["Tarix", "Növ", "Mənbə", "Məhsul", "Məbləğ", "Valyuta", "Komissiya", "Satış vergisi (Paddle)", "Bizə çatan", "İstinad"].map(esc).join(",")];
+      const lines = [["Tarix", "Növ", "Mənbə", "Məhsul", "Məbləğ", "Valyuta", "Komissiya", "Satış vergisi (Creem)", "Bizə çatan", "İstinad"].map(esc).join(",")];
       for (const p of pays)
         lines.push(
-          [p.created_at.slice(0, 10), "Satış", p.provider, `${p.kind} ${p.item}`, (p.amount_cents / 100).toFixed(2), p.currency, p.fee_cents != null ? (p.fee_cents / 100).toFixed(2) : "", p.tax_cents != null ? (p.tax_cents / 100).toFixed(2) : "", p.earnings_cents != null ? (p.earnings_cents / 100).toFixed(2) : "", p.provider_ref]
+          [new Date(p.created_at).toISOString().slice(0, 10), "Satış", p.provider, `${p.kind} ${p.item}`, (p.amount_cents / 100).toFixed(2), p.currency, p.fee_cents != null ? (p.fee_cents / 100).toFixed(2) : "", p.tax_cents != null ? (p.tax_cents / 100).toFixed(2) : "", p.earnings_cents != null ? (p.earnings_cents / 100).toFixed(2) : "", p.provider_ref]
             .map(esc)
             .join(",")
         );

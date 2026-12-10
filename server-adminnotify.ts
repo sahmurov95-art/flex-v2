@@ -10,6 +10,7 @@ import { config } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { notify } from "./server-push.ts";
 import { aiCostBetween, paymentAlerts } from "./server-costs.ts";
+import { financeReport } from "./server-finance.ts";
 
 async function adminIds(): Promise<string[]> {
   if (!config.adminEmails.length) return [];
@@ -49,6 +50,27 @@ interface State {
   usersSince?: string; // ISO time of the newest user already announced
   digestDay?: string; // YYYY-MM-DD (Baku) of the last morning summary
   dueSent?: Record<string, string>; // subscription id → "YYYY-MM-DD|days" already announced
+  taxSent?: string; // "YYYY-MM-DD" of the last tax reminder
+}
+
+// ---- 🧾 quarterly tax declaration -----------------------------------------------------------------
+
+/** Jan/Apr/Jul/Oct on the 10th, 17th and 20th (~10:00 Baku): declare the previous quarter by the 20th. */
+async function checkTax(s: State) {
+  const today = bakuDay();
+  const [y, m, d] = today.split("-").map(Number);
+  if (![1, 4, 7, 10].includes(m) || ![10, 17, 20].includes(d) || bakuHour() < 10 || s.taxSent === today) return;
+  s.taxSent = today;
+  const q = m === 1 ? 4 : (m - 1) / 3;
+  const year = m === 1 ? y - 1 : y;
+  const rep = await financeReport("quarter", year, q);
+  const left = 20 - d;
+  const when = left === 0 ? "bu gün son gündür" : `${left} gün qalıb`;
+  await notifyAdmins(
+    `🧾 Vergi bəyannaməsi — ${q}-ci rüb (${when})`,
+    `Gəlir ${rep.tax.baseAzn.toFixed(2)} ₼ · vergi ≈ ${rep.tax.totalAzn.toFixed(2)} ₼ · son tarix 20.${String(m).padStart(2, "0")}.${y}`,
+    "/#/settings/finance"
+  );
 }
 
 async function getState(): Promise<State> {
@@ -144,6 +166,7 @@ export function startAdminNotifyJobs() {
       const s = await getState();
       await checkNewUsers(s).catch((e) => console.warn("[admin-notify] users:", (e as Error).message));
       await checkDue(s).catch((e) => console.warn("[admin-notify] due:", (e as Error).message));
+      await checkTax(s).catch((e) => console.warn("[admin-notify] tax:", (e as Error).message));
       await morningDigest(s).catch((e) => console.warn("[admin-notify] digest:", (e as Error).message));
       await saveState(s);
     } catch (e) {

@@ -1818,3 +1818,13 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .welcome-hero::before { display: none; }
 /* Light theme: the silver logo becomes dark steel so it reads on the cream background. */
 [data-theme="light"] .flex-mark { filter: brightness(0.42) contrast(1.15) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.08)) !important; }
+
+/* Finance — quarter declaration helper */
+.fin-decl-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.fin-decl-top b { display: block; font-size: 24px; margin-top: 2px; }
+.fin-decl-due { text-align: right; display: grid; gap: 1px; }
+.fin-decl-due b { font-size: 17px; }
+.fin-decl-due small { font-size: 12px; color: var(--text-3); }
+.fin-decl-due.soon b, .fin-decl-due.soon small { color: #e8a33d; }
+.fin-decl-due.late b, .fin-decl-due.late small { color: var(--danger); }
+.fin-steps { margin: 14px 0 6px; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.45; color: var(--text-2); }

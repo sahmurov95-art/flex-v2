@@ -162,6 +162,7 @@ export function FinancePanel() {
             {rep.tax.fixedAzn > 0 && <Row k={`DSMF və digər sabit (${rep.period.months} ay)`} v={azn(rep.tax.fixedAzn)} />}
             <Row k="Cəmi ödəniləcək" v={azn(rep.tax.totalAzn)} strong />
           </div>
+          {kind === "quarter" && <Declaration rep={rep} q={n} year={year} />}
           <p className="faint fin-note">
             Hesablama Flex-in öz məlumatlarından avtomatik aparılır: satışlar, AI xərcləri, "Ödənişlər"də ödənildi kimi qeyd etdiyin abunələr və əl ilə yazdığın
             gəlir/xərclər. Vergi dərəcəsi və DSMF məbləği aşağıda dəyişdirilə bilər — dəqiq rəqəmləri mühasib və ya vergi orqanı ilə yoxla.
@@ -252,5 +253,66 @@ function Num({ label, value, onSave }: { label: string; value: number; onSave: (
         onBlur={() => Number(v) !== value && Number.isFinite(Number(v)) && onSave(Number(v))}
       />
     </label>
+  );
+}
+
+/** Quarter declaration helper: the numbers to enter, the deadline and the steps — copyable for the accountant. */
+function Declaration({ rep, q, year }: { rep: Report; q: number; year: number }) {
+  const { toast } = useApp();
+  const due = new Date(rep.tax.declarationDue + "T00:00:00");
+  const days = Math.ceil((due.getTime() - Date.now()) / 86_400_000);
+  const text = [
+    `Sadələşdirilmiş vergi bəyannaməsi — ${q}-ci rüb ${year}`,
+    `Fərdi sahibkar: Şərif Şahmurov, VÖEN 1606189902`,
+    `Dövr: ${rep.period.from} – ${new Date(new Date(rep.period.to).getTime() - 86_400_000).toISOString().slice(0, 10)}`,
+    `Rüb ərzində əldə olunan gəlir (vergi bazası): ${rep.tax.baseAzn.toFixed(2)} AZN (${rep.tax.baseUsd.toFixed(2)} USD × ${rep.settings.usdAzn})`,
+    `Vergi dərəcəsi: ${rep.settings.taxRatePct}%`,
+    `Hesablanmış sadələşdirilmiş vergi: ${rep.tax.simplifiedAzn.toFixed(2)} AZN`,
+    rep.tax.fixedAzn > 0 ? `DSMF və digər sabit ödənişlər: ${rep.tax.fixedAzn.toFixed(2)} AZN` : "",
+    `Son tarix: ${rep.tax.declarationDue}`,
+    `Satışların sayı: ${rep.sales.count}`,
+    "",
+    "Qeyd: Flex-in avtomatik təxminidir. Valyuta məzənnəsi, dərəcə və gəlirin dəqiq tərkibi mühasib ilə yoxlanmalıdır.",
+  ]
+    .filter((x) => x !== "")
+    .join("\n");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Kopyalandı");
+    } catch {
+      toast("Kopyalamaq alınmadı");
+    }
+  };
+  return (
+    <>
+      <div className="settings-label" style={{ marginTop: 20 }}>Bəyannamə — {q}-ci rüb</div>
+      <div className="settings-card fin-decl">
+        <div className="fin-decl-top">
+          <div>
+            <small className="faint">Ödəniləcək vergi</small>
+            <b>{rep.tax.totalAzn.toFixed(2)} ₼</b>
+          </div>
+          <div className={`fin-decl-due${days <= 7 && days >= 0 ? " soon" : days < 0 ? " late" : ""}`}>
+            <small>Son tarix</small>
+            <b>{rep.tax.declarationDue.split("-").reverse().join(".")}</b>
+            <small>{days > 0 ? `${days} gün qalıb` : days === 0 ? "bu gün" : `${-days} gün keçib`}</small>
+          </div>
+        </div>
+        <ol className="fin-steps">
+          <li><b>e-taxes.gov.az</b> saytına ASAN İmza ilə daxil ol.</li>
+          <li>Elektron bəyannamələr bölməsində <b>sadələşdirilmiş vergi bəyannaməsini</b> seç, dövr: {q}-ci rüb {year}.</li>
+          <li>Gəlir xanasına <b>{rep.tax.baseAzn.toFixed(2)} AZN</b> yaz — sistem vergini özü hesablayır (təxminən {rep.tax.simplifiedAzn.toFixed(2)} ₼).</li>
+          <li>Göndər, sonra vergini son tarixədək onlayn (bank kartı ilə) və ya bankda ödə.</li>
+          <li>Bu xülasəni və CSV-ni saxla (mühasib və yoxlama üçün).</li>
+        </ol>
+        <div className="fin-actions" style={{ marginTop: 6 }}>
+          <button className="btn btn-secondary" onClick={copy}>Xülasəni kopyala</button>
+        </div>
+        <p className="faint" style={{ fontSize: 12.5, margin: "8px 0 0" }}>
+          Addımlar və xana adları vergi sistemində dəyişə bilər; ilk dəfə mühasib və ya 195 Çağrı Mərkəzi ilə yoxla.
+        </p>
+      </div>
+    </>
   );
 }
