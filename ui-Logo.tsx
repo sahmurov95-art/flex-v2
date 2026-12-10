@@ -8,7 +8,7 @@ export function FlexMark({ size = 28, glow = false, className = "" }: { size?: n
       width={size}
       height={size}
       viewBox="0 0 64 64"
-      className={className}
+      className={`flex-mark ${className}`}
       style={glow ? { filter: "drop-shadow(0 0 14px rgba(230,230,220,.35))" } : undefined}
       aria-label="Flex"
     >

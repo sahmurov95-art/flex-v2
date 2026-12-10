@@ -1816,3 +1816,5 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 }
 /* No coloured glow behind the logo on the home screen. */
 .welcome-hero::before { display: none; }
+/* Light theme: the silver logo becomes dark steel so it reads on the cream background. */
+[data-theme="light"] .flex-mark { filter: brightness(0.42) contrast(1.15) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.08)) !important; }
