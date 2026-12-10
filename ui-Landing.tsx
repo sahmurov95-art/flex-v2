@@ -9,13 +9,13 @@ import { IconCheck, IconCode, IconPaperclip, IconGlobe, IconImage, IconMic, Icon
 import type { PublicPlan } from "./ui-Plans";
 import { ShowcaseStrip } from "./ui-Showcase";
 
-/** Public home page for visitors who are not signed in (also what Paddle/Google reviewers see). */
+/** Public home page for visitors who are not signed in (also what Creem/Google reviewers see). */
 export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void }) {
   const { t, lang, setLang } = useApp();
-  const [plans, setPlans] = useState<(PublicPlan & { localMonth?: string | null })[] | null>(null);
+  const [plans, setPlans] = useState<PublicPlan[] | null>(null);
 
   useEffect(() => {
-    api<{ plans: (PublicPlan & { localMonth?: string | null })[] }>("/billing/plans")
+    api<{ plans: PublicPlan[] }>("/billing/plans")
       .then((r) => setPlans(r.plans))
       .catch(() => setPlans([]));
   }, []);
@@ -41,8 +41,8 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
     [t("lpQ4"), t("lpA4")],
   ];
   const q = lang === "en" ? "?lang=en" : "";
-  const price = (p: PublicPlan & { localMonth?: string | null }) =>
-    p.id === "free" ? "$0" : p.localMonth || (lang === "az" ? `$${p.priceMonthUsd} · ${p.priceMonthAzn} ₼` : `$${p.priceMonthUsd}`);
+  const price = (p: PublicPlan) =>
+    p.id === "free" ? "$0" : (lang === "az" ? `$${p.priceMonthUsd} · ${p.priceMonthAzn} ₼` : `$${p.priceMonthUsd}`);
 
   return (
     <div className="lp scroll">

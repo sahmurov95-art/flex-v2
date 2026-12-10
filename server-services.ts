@@ -11,7 +11,6 @@ import { ah } from "./server-http.ts";
 import { requireAdmin, requireUser, appleConfigured, githubLoginConfigured } from "./server-auth.ts";
 import { getCostSettings } from "./server-costs.ts";
 import { creemConfigured } from "./server-creem.ts";
-import { cryptoConfigured } from "./server-crypto.ts";
 import { localGateways } from "./server-gateways.ts";
 import { emailConfigured } from "./server-email.ts";
 import { githubConfigured, googleConfigured, notionConfigured } from "./server-connectors.ts";

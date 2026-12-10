@@ -1,7 +1,7 @@
 /**
  * Finance / tax book for the admin: income, fees, expenses, estimated taxes and profit per month,
  * quarter or year — computed from data Flex already has:
- *   • payments (Paddle: gross, sales tax, Paddle fee, earnings; crypto: gross, fee estimate)
+ *   • payments (Creem: gross, fee estimate 3.9% + $0.40; Epoint/Payriff: gross, contract fee %)
  *   • AI usage costs (ai_usage × price list)
  *   • subscriptions marked "paid" in Admin → Ödənişlər (history)
  *   • manual entries (bank fees, other income/expenses) in finance_entries
@@ -21,10 +21,7 @@ export interface FinanceSettings {
   dsmfMonthlyAzn: number; // mandatory social insurance per month (fixed amount you pay)
   otherMonthlyAzn: number; // e.g. medical insurance or accountant
   usdAzn: number; // exchange rate used for the AZN view
-  cryptoFeePct: number;
-  localFeePct: number; // Epoint / Payriff contract rate // NOWPayments fee estimate
-  paddleFeePct: number; // used only when Paddle didn't report the fee
-  paddleFeeFixedUsd: number;
+  localFeePct: number; // Epoint / Payriff contract rate
   creemFeePct: number; // Creem: 3.9% + $0.40 per sale (webhook doesn't report the fee)
   creemFeeFixedUsd: number;
 }
@@ -35,10 +32,7 @@ const DEFAULTS: FinanceSettings = {
   dsmfMonthlyAzn: 0,
   otherMonthlyAzn: 0,
   usdAzn: 1.7,
-  cryptoFeePct: 1,
   localFeePct: 2,
-  paddleFeePct: 5,
-  paddleFeeFixedUsd: 0.5,
   creemFeePct: 3.9,
   creemFeeFixedUsd: 0.4,
 };
@@ -91,10 +85,8 @@ export async function financeReport(kind: "month" | "quarter" | "year", year: nu
     else {
       feesEstimated = true;
       fee =
-        p.provider === "crypto" ? (g * s.cryptoFeePct) / 100
-        : p.provider === "epoint" || p.provider === "payriff" ? (g * s.localFeePct) / 100
-        : p.provider === "creem" ? (g * s.creemFeePct) / 100 + s.creemFeeFixedUsd
-        : (g * s.paddleFeePct) / 100 + s.paddleFeeFixedUsd;
+        p.provider === "epoint" || p.provider === "payriff" ? (g * s.localFeePct) / 100
+        : (g * s.creemFeePct) / 100 + s.creemFeeFixedUsd; // Creem (and any older card payments)
     }
     const net = p.earnings_cents != null ? toUsd(p.earnings_cents / 100, p.currency) : Math.max(0, g - tax - fee);
     gross += g;
@@ -127,8 +119,8 @@ export async function financeReport(kind: "month" | "quarter" | "year", year: nu
   const subsTotal = subsPaid.reduce((n, x) => n + x.amount, 0);
 
   // ---- Taxes (estimate) ----
-  // Creem/Paddle are resellers (Merchant of Record): what we receive from it is our revenue; sales tax it
-  // collected from customers is theirs, not ours. Crypto: we are the seller, so gross counts.
+  // Creem is the reseller (Merchant of Record): what we receive from it is our revenue; sales tax it
+  // collected from customers is theirs, not ours.
   const taxBaseUsd = earnings + otherIncome;
   const taxBaseAzn = taxBaseUsd * s.usdAzn;
   const simplifiedTaxAzn = (taxBaseAzn * s.taxRatePct) / 100;
@@ -145,7 +137,7 @@ export async function financeReport(kind: "month" | "quarter" | "year", year: nu
   return {
     period: { kind, year, n, from: fromDay, to: toDay, months },
     settings: s,
-    sales: { count: pays.length, gross: r2(gross), salesTaxCollectedByPaddle: r2(salesTax), fees: r2(fees), feesEstimated, earnings: r2(earnings), byProvider },
+    sales: { count: pays.length, gross: r2(gross), salesTaxCollected: r2(salesTax), fees: r2(fees), feesEstimated, earnings: r2(earnings), byProvider },
     otherIncome: r2(otherIncome),
     expenses: {
       total: r2(expensesUsd),
@@ -190,7 +182,7 @@ export function financeRouter(): Router {
     ah(async (req, res) => {
       const cur = await getFinanceSettings();
       const next = { ...cur };
-      for (const k of ["taxRatePct", "dsmfMonthlyAzn", "otherMonthlyAzn", "usdAzn", "cryptoFeePct", "localFeePct", "creemFeePct", "creemFeeFixedUsd", "paddleFeePct", "paddleFeeFixedUsd"] as const) {
+      for (const k of ["taxRatePct", "dsmfMonthlyAzn", "otherMonthlyAzn", "usdAzn", "localFeePct", "creemFeePct", "creemFeeFixedUsd"] as const) {
         const v = Number(req.body?.[k]);
         if (req.body?.[k] !== undefined && Number.isFinite(v) && v >= 0 && v <= 100_000) next[k] = v;
       }

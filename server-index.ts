@@ -21,7 +21,6 @@ import { v1Router } from "./server-v1.ts";
 import { recordError } from "./server-system.ts";
 import { errorsRouter } from "./server-errors.ts";
 import { teamsRouter } from "./server-teams.ts";
-import { cryptoRouter } from "./server-crypto.ts";
 import { gatewaysRouter } from "./server-gateways.ts";
 import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
 import { growthRouter, recordVisit, startGrowthJobs } from "./server-growth.ts";
@@ -132,7 +131,6 @@ async function main() {
   app.use("/api/auth", authRouter());
   app.use("/api/admin", adminRouter());
   app.use("/api/connectors", connectorsRouter());
-  app.use("/api/billing/crypto", cryptoRouter());
   app.use("/api/billing", gatewaysRouter());
   app.use("/api", growthRouter());
   app.use("/api", servicesRouter());

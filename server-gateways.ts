@@ -141,7 +141,7 @@ const GATEWAYS: Record<GatewayId, Gateway> = { epoint, payriff };
 /** Gateways that are switched on, in order of preference. */
 export const localGateways = () => (Object.values(GATEWAYS) as Gateway[]).filter((g) => g.configured()).map((g) => ({ id: g.id, label: g.label }));
 
-// ---- Shared fulfilment (also used by crypto) ---------------------------------
+// ---- Shared fulfilment (also used by Creem) ----------------------------------
 
 export interface PurchaseOrder {
   id: string;

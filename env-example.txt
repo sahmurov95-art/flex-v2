@@ -33,14 +33,7 @@ FAL_KEY=
 
 PORT=3000
 
-# Card payments (Settings → Plans & sales) via Paddle Billing.
-# Paddle → Developer tools → Authentication (API key + client-side token), Notifications (webhook secret).
-# Webhook URL: https://<your-domain>/api/billing/webhook/paddle   events: transaction.completed, subscription.*
-# Checkout → Settings → Default payment link: https://<your-domain>/pay
-PADDLE_API_KEY=
-PADDLE_CLIENT_TOKEN=
-PADDLE_WEBHOOK_SECRET=
-PADDLE_ENV=sandbox
+# Card payments worldwide: Creem (see CREEM_* below).
 
 # Text-to-speech (/v1/tts) — optional overrides
 # FLEX_MODEL_TTS=gemini-3.8-flash-lite-tts
@@ -73,11 +66,6 @@ PADDLE_ENV=sandbox
 # resend.com → add & verify the flexmind.app domain (DNS records) → API key.
 # RESEND_API_KEY=
 # EMAIL_FROM=Flex <no-reply@flexmind.app>
-
-# --- Crypto payments (optional): nowpayments.io → Settings → API keys + IPN secret ---
-# Payout wallet (e.g. USDT TRC-20) is set in the NOWPayments dashboard.
-# NOWPAYMENTS_API_KEY=
-# NOWPAYMENTS_IPN_SECRET=
 
 # --- Sign in with Apple (needs Apple Developer account) ---
 # developer.apple.com → Identifiers → Services ID (e.g. app.flexmind.web), Sign in with Apple → domain flexmind.app,

@@ -80,7 +80,7 @@ export interface CostSettings {
   /** Bumped when new default services are added, so existing installs get them once (deleted ones stay deleted). */
   defaultsVersion?: number;
 }
-const DEFAULTS_VERSION = 5;
+const DEFAULTS_VERSION = 6;
 
 const DEFAULT_PRICES: Prices = {
   textInputPerM: 0.5,
@@ -107,18 +107,17 @@ const DEFAULT_PRICES: Prices = {
 const DEFAULT_SUBS: Subscription[] = [
   { id: "railway", name: "Railway (server + baza)", amount: 5, period: "month", nextDate: "2026-12-31", url: "https://railway.com/account/billing", note: "Sınaq ~31 dekabrda bitir — Hobby plana keçin, yoxsa Flex dayanır", method: "none", card: "", history: [] },
   { id: "gemini", name: "Google Gemini API", amount: 0, period: "usage", nextDate: "", url: "https://console.cloud.google.com/billing", note: "Söhbət, şəkil, video, səs — kart qoşulmalıdır (2FA lazımdır). Hər ay kartdan avtomatik çəkilir", method: "none", card: "", history: [] },
-  { id: "paddle", name: "Paddle (satış, gəlir)", amount: 0, period: "usage", nextDate: "", url: "https://vendors.paddle.com/payouts", note: "Ödəniş tələb etmir: hər satışdan 5% + $0.50 avtomatik tutulur, qalanı ayda bir banka köçürülür", method: "auto", card: "", history: [] },
+  { id: "creem", name: "Creem (satış, gəlir)", amount: 0, period: "usage", nextDate: "", url: "https://www.creem.io/dashboard/balance", note: "Ödəniş tələb etmir: hər satışdan 3.9% + $0.40 tutulur, qalanı banka köçürülür", method: "auto", card: "", history: [] },
   { id: "email", name: "E-poçt support@flexmind.app", amount: 0, period: "free", nextDate: "", url: "https://dash.cloudflare.com/", note: "Domen alınanda pulsuz yönləndirmə (Gmail-ə)", method: "none", card: "", history: [] },
   { id: "apple", name: "Apple Developer (iPhone/iPad tətbiqi)", amount: 99, period: "year", nextDate: "", url: "https://developer.apple.com/programs/enroll/", note: "Gələcək: App Store-da Flex tətbiqi, telefon ekranını paylaşmaq üçün", method: "none", card: "", history: [] },
   { id: "googleplay", name: "Google Play Console (Android tətbiqi)", amount: 25, period: "usage", nextDate: "", url: "https://play.google.com/console/signup", note: "Gələcək: bir dəfəlik $25 qeydiyyat haqqı", method: "none", card: "", history: [] },
-  { id: "bank", name: "Bank hesabı (FS, USD)", amount: 0, period: "month", nextDate: "", url: "", note: "Paddle köçürmələri üçün. Aylıq xidmət haqqını yazın", method: "none", card: "", history: [] },
+  { id: "bank", name: "Bank hesabı (FS, USD)", amount: 0, period: "month", nextDate: "", url: "", note: "Creem köçürmələri üçün. Aylıq xidmət haqqını yazın", method: "none", card: "", history: [] },
   { id: "runway", name: "Runway (video)", amount: 0, period: "usage", nextDate: "", url: "https://dev.runwayml.com/", note: "Kredit alınır", method: "none", card: "", history: [] },
   { id: "fal", name: "fal.ai (studio şəkil, video)", amount: 0, period: "usage", nextDate: "", url: "https://fal.ai/dashboard/billing", note: "", method: "none", card: "", history: [] },
   { id: "domain", name: "Domen flexmind.app", amount: 15, period: "year", nextDate: "", url: "https://dash.cloudflare.com/", note: "Hələ alınmayıb", method: "none", card: "", history: [] },
   { id: "anthropic", name: "Anthropic (Claude modelləri)", amount: 0, period: "usage", nextDate: "", url: "https://platform.claude.com/settings/billing", note: "İstəyə bağlı: ANTHROPIC_API_KEY + Admin → Mühərriklər. Kredit əvvəlcədən alınır", method: "none", card: "", history: [] },
   { id: "openai", name: "OpenAI (GPT)", amount: 0, period: "usage", nextDate: "", url: "https://platform.openai.com/settings/organization/billing", note: "İstəyə bağlı: OPENAI_API_KEY + Admin → Mühərriklər. Kredit əvvəlcədən alınır", method: "none", card: "", history: [] },
   { id: "resend", name: "Resend (e-poçt göndərmə)", amount: 0, period: "free", nextDate: "", url: "https://resend.com/settings/billing", note: "3000 məktub/ay pulsuz. RESEND_API_KEY Railway-də", method: "none", card: "", history: [] },
-  { id: "nowpayments", name: "NOWPayments (kripto ödəniş)", amount: 0, period: "usage", nextDate: "", url: "https://account.nowpayments.io", note: "Hər ödənişdən ~0.5–1% komissiya. NOWPAYMENTS_API_KEY + NOWPAYMENTS_IPN_SECRET", method: "none", card: "", history: [] },
   { id: "github", name: "GitHub", amount: 0, period: "free", nextDate: "", url: "https://github.com/settings/billing", note: "", method: "none", card: "", history: [] },
   { id: "supabase", name: "Supabase (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://supabase.com/dashboard/org/_/billing", note: "Planınızı yazın", method: "none", card: "", history: [] },
   { id: "cloudflare", name: "Cloudflare (viviinn)", amount: 0, period: "free", nextDate: "", url: "https://dash.cloudflare.com/", note: "", method: "none", card: "", history: [] },
@@ -143,6 +142,8 @@ export async function getCostSettings(): Promise<CostSettings> {
     // Old Gemini link only showed usage; point "Ödə" at the billing page.
     subscriptions = subscriptions.map((s) => (s.id === "gemini" && s.url === "https://aistudio.google.com/usage" ? { ...s, url: "https://console.cloud.google.com/billing" } : s));
   }
+  // Paddle and crypto (NOWPayments) were removed on 2026-12-10.
+  subscriptions = subscriptions.filter((s) => s.id !== "paddle" && s.id !== "nowpayments");
   return {
     prices: { ...DEFAULT_PRICES, ...(row?.value?.prices ?? {}) },
     subscriptions,

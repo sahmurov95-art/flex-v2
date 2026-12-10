@@ -6,8 +6,8 @@ import { IconDownload, IconPlus, IconTrash } from "./ui-Icons";
 type Kind = "month" | "quarter" | "year";
 interface Report {
   period: { kind: Kind; year: number; n: number; from: string; to: string; months: number };
-  settings: { taxRatePct: number; dsmfMonthlyAzn: number; otherMonthlyAzn: number; usdAzn: number; cryptoFeePct: number; localFeePct?: number; paddleFeePct: number; paddleFeeFixedUsd: number };
-  sales: { count: number; gross: number; salesTaxCollectedByPaddle: number; fees: number; feesEstimated: boolean; earnings: number; byProvider: Record<string, { count: number; gross: number; earnings: number }> };
+  settings: { taxRatePct: number; dsmfMonthlyAzn: number; otherMonthlyAzn: number; usdAzn: number; localFeePct?: number; creemFeePct?: number; creemFeeFixedUsd?: number };
+  sales: { count: number; gross: number; salesTaxCollected: number; fees: number; feesEstimated: boolean; earnings: number; byProvider: Record<string, { count: number; gross: number; earnings: number }> };
   otherIncome: number;
   expenses: { total: number; ai: number; aiByKind: { label: string; cost: number }[]; subscriptions: number; subscriptionsPaid: { name: string; amount: number }[]; manual: number };
   tax: { baseUsd: number; baseAzn: number; simplifiedAzn: number; fixedAzn: number; totalAzn: number; totalUsd: number; declarationDue: string };
@@ -136,7 +136,7 @@ export function FinancePanel() {
           <div className="settings-label" style={{ marginTop: 20 }}>Gəlir</div>
           <div className="settings-card fin-table">
             <Row k="Müştərilərin ödədiyi (cəmi)" v={usd(rep.sales.gross)} />
-            <Row k="Satış vergisi — Creem ödəyir, bizim deyil" v={`− ${usd(rep.sales.salesTaxCollectedByPaddle)}`} muted />
+            <Row k="Satış vergisi — Creem ödəyir, bizim deyil" v={`− ${usd(rep.sales.salesTaxCollected)}`} muted />
             <Row k={`Komissiyalar${rep.sales.feesEstimated ? " (qismən təxmini)" : ""}`} v={`− ${usd(rep.sales.fees)}`} muted />
             <Row k="Bizə çatan (Creem + yerli kart)" v={usd(rep.sales.earnings)} strong />
             {rep.otherIncome > 0 && <Row k="Digər gəlir (əl ilə)" v={usd(rep.otherIncome)} />}
@@ -183,7 +183,6 @@ export function FinancePanel() {
               <Num label="DSMF (sosial sığorta), ₼/ay" value={rep.settings.dsmfMonthlyAzn} onSave={(v) => saveSettings({ dsmfMonthlyAzn: v })} />
               <Num label="Digər sabit (sığorta, mühasib), ₼/ay" value={rep.settings.otherMonthlyAzn} onSave={(v) => saveSettings({ otherMonthlyAzn: v })} />
               <Num label="Məzənnə, ₼ / $1" value={rep.settings.usdAzn} onSave={(v) => saveSettings({ usdAzn: v })} />
-              <Num label="Kripto komissiyası, %" value={rep.settings.cryptoFeePct} onSave={(v) => saveSettings({ cryptoFeePct: v })} />
               <Num label="Yerli kart (Epoint/Payriff) komissiyası, % — müqavilədəki rəqəm" value={rep.settings.localFeePct ?? 2} onSave={(v) => saveSettings({ localFeePct: v })} />
             </div>
           )}

@@ -284,7 +284,7 @@ export function CostsSection() {
                   <span className="cost-actions">
                     {s.url && (
                       <a className="btn btn-secondary sm" href={s.url} target="_blank" rel="noreferrer">
-                        {s.id === "paddle" ? "Bax" : "Ödə"}
+                        {s.id === "creem" ? "Bax" : "Ödə"}
                       </a>
                     )}
                     {(s.period === "month" || s.period === "year") && s.method !== "auto" && (

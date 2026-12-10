@@ -5,15 +5,12 @@
  *  Limits enforced on the server: monthly credits, daily messages, Flex Pro access, voice minutes.
  *
  *  Payment providers:
- *   - Paddle Billing (global cards, Apple/Google Pay, PayPal; merchant of record → handles VAT; sellers in Azerbaijan supported)
- *       env: PADDLE_API_KEY, PADDLE_CLIENT_TOKEN, PADDLE_WEBHOOK_SECRET, PADDLE_ENV=sandbox|live  (+ price IDs "pri_…" per plan in admin)
- *       webhook URL: https://<host>/api/billing/webhook/paddle      checkout page (Paddle "default payment link"): https://<host>/pay
- *   - Manual: admin grants a plan for N months (bank transfer, gifts, tests).
+ *   - Creem (server-creem.ts): cards worldwide, Merchant of Record; product IDs prod_… per plan/pack in admin.
  *   - Local AZN cards: Epoint / Payriff (server-gateways.ts) — off until their keys are set.
- *   - Crypto: NOWPayments (server-crypto.ts).
+ *   - Manual: admin grants a plan for N months (bank transfer, gifts, tests).
+ *  (Paddle rejected Flex and crypto was dropped — both removed on 2026-12-10.)
  */
 import { notifySale } from "./server-adminnotify.ts";
-import crypto from "crypto";
 import express from "express";
 import type { Request, Response, Router } from "express";
 import { config, isAdminEmail } from "./server-config.ts";
@@ -21,7 +18,6 @@ import { one, q } from "./server-db.ts";
 import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest, UserRow } from "./server-auth.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
-import { cryptoConfigured } from "./server-crypto.ts";
 import { fulfilPurchase, localGateways, priceOf } from "./server-gateways.ts";
 import { createCreemOrder, creemCheckout, ensureCreemWallet, creemConfigured, creemTestMode, creemWebhookRouter } from "./server-creem.ts";
 
@@ -295,13 +291,10 @@ export async function revenueThisMonth(): Promise<number> {
 }
 
 // ---------------------------------------------------------------------------
-// Paddle Billing
+// Helpers
 // ---------------------------------------------------------------------------
 
 const env = (k: string) => (process.env[k] ?? "").trim();
-export const paddleConfigured = () => Boolean(env("PADDLE_API_KEY") && env("PADDLE_CLIENT_TOKEN") && env("PADDLE_WEBHOOK_SECRET"));
-const sandbox = () => env("PADDLE_ENV").toLowerCase() !== "live";
-const paddleApi = () => (sandbox() ? "https://sandbox-api.paddle.com" : "https://api.paddle.com");
 
 function origin(req: Request) {
   if (config.appUrl) return config.appUrl;
@@ -309,147 +302,11 @@ function origin(req: Request) {
   return `${proto}://${req.get("host")}`;
 }
 
-/** Creates a Paddle transaction; its checkout URL opens our /pay page with Paddle.js. */
-/** Accepts a Creem product id, a Creem payment link (…/payment/prod_…) or a Paddle price id. */
+/** Accepts a Creem product id (prod_…) or a Creem payment link (…/payment/prod_…). */
 export function productRef(v: unknown): string {
   const t = typeof v === "string" ? v.trim() : "";
   const m = t.match(/(?:prod|pri)_[A-Za-z0-9]+/);
   return (m ? m[0] : t.replace(/[^a-z0-9_]/gi, "")).slice(0, 64);
-}
-
-async function paddleCheckout(priceId: string, custom: Record<string, string>): Promise<string> {
-  const res = await fetch(`${paddleApi()}/transactions`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env("PADDLE_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ items: [{ price_id: priceId, quantity: 1 }], custom_data: custom, collection_mode: "automatic" }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  const j = (await res.json().catch(() => ({}))) as any;
-  const url = j?.data?.checkout?.url;
-  if (!res.ok || !url) {
-    console.error("[billing] paddle checkout:", res.status, JSON.stringify(j?.error ?? j).slice(0, 300));
-    throw new Error("Ödəniş səhifəsi açılmadı. Bir az sonra yenidən cəhd edin.");
-  }
-  return url;
-}
-
-function verifyPaddle(raw: Buffer, header: string): boolean {
-  const parts = Object.fromEntries(header.split(";").map((kv) => kv.split("=") as [string, string]));
-  const ts = parts.ts, h1 = parts.h1;
-  if (!ts || !h1 || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
-  const expected = crypto.createHmac("sha256", env("PADDLE_WEBHOOK_SECRET")).update(`${ts}:`).update(raw).digest("hex");
-  return h1.length === expected.length && crypto.timingSafeEqual(Buffer.from(h1), Buffer.from(expected));
-}
-
-/** Webhook: mounted with express.raw BEFORE the JSON parser so the signature can be checked. */
-async function paddleWebhook(req: Request, res: Response) {
-  const raw = req.body as Buffer;
-  if (!verifyPaddle(raw, String(req.get("paddle-signature") ?? ""))) return res.status(401).json({ error: "bad signature" });
-  const body = JSON.parse(raw.toString("utf8"));
-  const event: string = body?.event_type ?? "";
-  const d = body?.data ?? {};
-  const custom = (d.custom_data ?? {}) as Record<string, string>;
-  const userId = UUID_RE.test(custom.user_id ?? "") ? custom.user_id : null;
-  const b = await getBilling();
-
-  try {
-    if (event === "transaction.completed") {
-      const totals = d.details?.totals ?? {};
-      const isNew = await recordPayment({
-        userId,
-        provider: "paddle",
-        ref: `txn:${d.id}`,
-        kind: d.subscription_id ? "subscription" : custom.kind ?? "order",
-        item: custom.item ?? "",
-        amountCents: Number(totals.grand_total ?? totals.total ?? 0),
-        currency: String(d.currency_code ?? "USD"),
-        // What actually reaches us: Paddle keeps its fee and the customer's sales tax.
-        feeCents: totals.fee != null ? Number(totals.fee) : null,
-        taxCents: totals.tax != null ? Number(totals.tax) : null,
-        earningsCents: totals.earnings != null ? Number(totals.earnings) : null,
-      });
-      const pack = b.packs.find((p) => p.id === custom.item);
-      if (isNew && userId && custom.kind === "pack" && pack && !d.subscription_id) {
-        await q("update users set credits = credits + $1 where id = $2", [pack.credits, userId]);
-        await q("insert into usage_events (user_id, kind, credits) values ($1, 'purchase', $2)", [userId, -pack.credits]);
-      }
-    } else if (["subscription.created", "subscription.activated", "subscription.updated", "subscription.resumed"].includes(event) && userId) {
-      const plan = b.plans.find((p) => p.id === custom.item);
-      const until = new Date(d.current_billing_period?.ends_at ?? 0);
-      const active = ["active", "trialing", "past_due"].includes(d.status);
-      if (plan && active && until.getTime() > Date.now()) {
-        const cur = await one<{ plan_sub_id: string | null; plan: string }>("select plan_sub_id, plan from users where id = $1", [userId]);
-        const fresh = cur?.plan_sub_id !== String(d.id) || cur?.plan !== plan.id;
-        await grantPlan(userId, plan.id, until, {
-          period: custom.period,
-          provider: "paddle",
-          subId: String(d.id),
-          portal: d.management_urls?.update_payment_method ?? d.management_urls?.cancel,
-          addCredits: fresh,
-        });
-      }
-    } else if (event === "subscription.canceled" || (event === "subscription.updated" && d.status === "canceled")) {
-      await q("update users set plan = 'free', plan_until = null where plan_sub_id = $1", [String(d.id)]);
-    }
-  } catch (e) {
-    console.error("[billing] webhook:", (e as Error).message);
-    return res.status(500).json({ error: "failed" });
-  }
-  res.json({ ok: true });
-}
-
-/**
- * Local prices for the visitor (Paddle converts by the buyer's location: €, £, ₺, ₼ …).
- * Returns { [priceId]: "€9,49" } using Paddle's pricing preview for the visitor's IP; cached per IP for 30 min.
- */
-const localCache = new Map<string, { at: number; prices: Record<string, string>; currency: string }>();
-export async function localPrices(ip: string, priceIds: string[]): Promise<{ prices: Record<string, string>; currency: string } | null> {
-  if (!paddleConfigured() || !priceIds.length || !ip) return null;
-  const key = `${ip}|${priceIds.join(",")}`;
-  const hit = localCache.get(key);
-  if (hit && Date.now() - hit.at < 30 * 60_000) return hit;
-  try {
-    const res = await fetch(`${paddleApi()}/pricing-preview`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env("PADDLE_API_KEY")}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ items: priceIds.map((price_id) => ({ price_id, quantity: 1 })), customer_ip_address: ip }),
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const j = (await res.json()) as any;
-    const prices: Record<string, string> = {};
-    for (const li of j?.data?.details?.line_items ?? []) {
-      const id = li?.price?.id;
-      const total = li?.formatted_totals?.total ?? li?.formatted_unit_totals?.total;
-      if (id && total) prices[id] = String(total);
-    }
-    const out = { at: Date.now(), prices, currency: String(j?.data?.currency_code ?? "") };
-    if (localCache.size > 5000) localCache.clear();
-    localCache.set(key, out);
-    return out;
-  } catch {
-    return null;
-  }
-}
-
-/** Paddle "default payment link" page: Paddle.js opens the checkout for ?_ptxn=… automatically. */
-function payPage(_req: Request, res: Response) {
-  const token = env("PADDLE_CLIENT_TOKEN").replace(/[^a-z0-9_]/gi, "");
-  res.setHeader("Cache-Control", "no-store");
-  res.type("html").send(`<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ödəniş · Flex</title><link rel="icon" href="/favicon.svg">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#faf9f5;color:#1f1e1d;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-@media(prefers-color-scheme:dark){body{background:#262624;color:#f5f4ef}}a{color:inherit}</style></head>
-<body><p id="m">Ödəniş səhifəsi açılır…</p>
-<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
-<script>
-${sandbox() ? 'Paddle.Environment.set("sandbox");' : ""}
-Paddle.Initialize({ token: ${JSON.stringify(token)}, eventCallback: function (e) {
-  if (e.name === "checkout.completed") location.href = "/#/settings/credits?paid=1";
-  if (e.name === "checkout.closed") location.href = "/#/settings/credits";
-}});
-if (!new URLSearchParams(location.search).get("_ptxn")) document.getElementById("m").innerHTML = 'Ödəniş tapılmadı. <a href="/#/settings/credits">Geri qayıt</a>';
-</script></body></html>`);
 }
 
 // ---------------------------------------------------------------------------
@@ -459,11 +316,6 @@ if (!new URLSearchParams(location.search).get("_ptxn")) document.getElementById(
 /** Mount BEFORE app.use("/api", express.json()). */
 export function billingWebhookRouter(): Router {
   const r = express.Router();
-  r.post("/api/billing/webhook/paddle", express.raw({ type: "*/*", limit: "1mb" }), (req, res) => {
-    if (!paddleConfigured()) return res.status(503).json({ error: "not configured" });
-    paddleWebhook(req, res).catch(() => res.status(500).end());
-  });
-  r.get("/pay", payPage);
   // Creem (card payments worldwide). Signature-checked; grants plans/credits once per order.
   r.use(
     creemWebhookRouter({
@@ -528,22 +380,16 @@ export function billingRouter(): Router {
       const b = await getBilling();
       const plans = b.plans.filter((p) => p.enabled);
       const packs = b.packs.filter((p) => p.enabled);
-      const ids = [...plans.flatMap((p) => [p.priceIdMonth, p.priceIdYear]), ...packs.map((p) => p.priceId)].filter(Boolean);
-      const local = await localPrices(req.ip ?? "", ids);
-      const fmt = (id: string) => (id && local?.prices[id]) || null;
       res.setHeader("Cache-Control", "private, no-store");
       res.json({
-        providers: { card: creemConfigured() || paddleConfigured(), local: localGateways().length > 0, crypto: cryptoConfigured() },
+        providers: { card: creemConfigured(), local: localGateways().length > 0 },
         gateways: localGateways(),
-        currency: local?.currency || null,
         plans: plans.map(({ priceIdMonth, priceIdYear, ...p }) => ({
           ...p,
           purchasable: Boolean(priceIdMonth || priceIdYear),
           year: Boolean(priceIdYear),
-          localMonth: fmt(priceIdMonth),
-          localYear: fmt(priceIdYear),
         })),
-        packs: packs.map(({ priceId, ...p }) => ({ ...p, purchasable: Boolean(priceId), local: fmt(priceId) })),
+        packs: packs.map(({ priceId, ...p }) => ({ ...p, purchasable: Boolean(priceId) })),
       });
     })
   );
@@ -552,7 +398,7 @@ export function billingRouter(): Router {
     "/checkout",
     requireUser,
     ah(async (req: AuthedRequest, res) => {
-      if (!creemConfigured() && !paddleConfigured()) throw new HttpError(503, "Kartla ödəniş hələ aktiv deyil.");
+      if (!creemConfigured()) throw new HttpError(503, "Kartla ödəniş hələ aktiv deyil.");
       const b = await getBilling();
       const kind = req.body?.kind === "pack" ? "pack" : "plan";
       const period = req.body?.period === "year" ? "year" : "month";
@@ -583,8 +429,6 @@ export function billingRouter(): Router {
         return void res.json({ url });
       }
       void origin;
-      const url = await paddleCheckout(variant, { user_id: req.user!.id, kind, item, period });
-      res.json({ url });
     })
   );
 
@@ -598,7 +442,7 @@ export function billingRouter(): Router {
         `select count(*) filter (where plan = 'plus' and plan_until > now())::int as plus,
                 count(*) filter (where plan = 'pro' and plan_until > now())::int as pro from users`
       );
-      res.json({ settings: await getBilling(), paddle: paddleConfigured(), creem: creemConfigured(), creemTest: creemTestMode(), sandbox: sandbox(), subscribers: stats, revenueMonth: await revenueThisMonth() });
+      res.json({ settings: await getBilling(), creem: creemConfigured(), creemTest: creemTestMode(), subscribers: stats, revenueMonth: await revenueThisMonth() });
     })
   );
 

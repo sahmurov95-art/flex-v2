@@ -34,10 +34,8 @@ interface TeamOffer {
 }
 interface State {
   settings: { plans: Plan[]; packs: Pack[]; team?: TeamOffer };
-  paddle: boolean;
   creem?: boolean;
   creemTest?: boolean;
-  sandbox: boolean;
   subscribers: { plus: number; pro: number };
   revenueMonth: number;
 }
