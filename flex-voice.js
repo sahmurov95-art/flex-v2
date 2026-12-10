@@ -68,6 +68,7 @@
     var ws = null, ctx = null, micCtx = null, stream = null, node = null;
     var pending = [], pendingLen = 0, playhead = 0, sources = new Set();
     var ready = false, muted = false, stopped = false, out = null, outGain = 1;
+    var playEndedAt = 0, loudMs = 0, bargeIn = false; // echo guard state (see onFrame)
     // Created synchronously: if start() is called inside the tap this already unlocks the sound.
     try { ctx = prepare(); } catch (e) {}
 
@@ -75,6 +76,7 @@
       sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
       sources.clear();
       playhead = 0;
+      playEndedAt = performance.now(); bargeIn = false; loudMs = 0;
     }
 
     function play(b64) {
@@ -108,6 +110,7 @@
       onLevel(peak);
       src.onended = function () {
         sources.delete(src);
+        if (!sources.size) { playEndedAt = performance.now(); bargeIn = false; loudMs = 0; }
         if (!sources.size && !stopped) onState("listening");
       };
     }
@@ -117,6 +120,18 @@
       for (var i = 0; i < frame.length; i += 8) peak = Math.max(peak, Math.abs(frame[i]));
       if (!sources.size) onLevel(muted ? 0 : peak);
       if (!ready || muted || !micCtx) return;
+      // Echo guard (half-duplex): while Vi talks (and 0.4 s after) its own voice leaks into the mic; if the model
+      // hears it, Vi cuts itself off or answers itself ("salam, salam…"). So it gets silence then — unless the
+      // user clearly talks over Vi for ~0.25 s, which opens the mic (barge-in) until Vi stops.
+      var talking = sources.size > 0 || performance.now() - playEndedAt < 400;
+      if (talking && !bargeIn) {
+        var sq = 0;
+        for (var j = 0; j < frame.length; j++) sq += frame[j] * frame[j];
+        var rms = Math.sqrt(sq / Math.max(1, frame.length)), ms = (frame.length / micCtx.sampleRate) * 1000;
+        loudMs = rms > 0.12 ? loudMs + ms : Math.max(0, loudMs - ms * 2);
+        if (loudMs >= 250) bargeIn = true;
+        else frame = new Float32Array(frame.length);
+      }
       var pcm = downsample(frame, micCtx.sampleRate);
       pending.push(pcm);
       pendingLen += pcm.length;
