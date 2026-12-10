@@ -13,6 +13,7 @@ interface SupportMessage {
   created_at: string;
   lang?: string | null;
   draft?: string | null;
+  analysis?: string | null;
   reply?: string | null;
   replied_at?: string | null;
 }
@@ -76,6 +77,7 @@ export function SupportInbox() {
 function ReplyBox({ m, onSent }: { m: SupportMessage; onSent: (text: string) => void }) {
   const { toast, lang } = useApp();
   const [text, setText] = useState(m.reply ?? m.draft ?? "");
+  const [analysis, setAnalysis] = useState(m.analysis ?? "");
   const [open, setOpen] = useState(m.status === "new" && !m.reply);
   const [busy, setBusy] = useState<"" | "draft" | "send">("");
   if (m.reply && !open)
@@ -94,8 +96,9 @@ function ReplyBox({ m, onSent }: { m: SupportMessage; onSent: (text: string) => 
   const regen = async () => {
     setBusy("draft");
     try {
-      const r = await api<{ draft: string }>(`/support/admin/${m.id}/draft`, { method: "POST" });
+      const r = await api<{ draft: string; analysis?: string }>(`/support/admin/${m.id}/draft`, { method: "POST" });
       setText(r.draft);
+      setAnalysis(r.analysis ?? "");
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -119,8 +122,14 @@ function ReplyBox({ m, onSent }: { m: SupportMessage; onSent: (text: string) => 
   };
   return (
     <div className="inbox-reply">
+      {analysis && (
+        <details className="inbox-analysis" open>
+          <summary>🔍 Flex-in təhlili — yalnız sənə görünür</summary>
+          <pre>{analysis}</pre>
+        </details>
+      )}
       <div className="inbox-meta">
-        <b>Flex-in cavabı</b>
+        <b>Müştəriyə cavab</b>
         <span style={{ flex: 1 }} />
         <button className="btn btn-secondary sm" disabled={!!busy} onClick={regen}>
           {busy === "draft" ? "Yazılır…" : text ? "Yenidən yaz" : "Cavab hazırla"}

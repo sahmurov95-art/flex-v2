@@ -48,6 +48,7 @@ export interface SupportMessage {
   created_at: string;
   lang?: string | null;
   draft?: string | null;
+  analysis?: string | null;
   reply?: string | null;
   replied_at?: string | null;
 }
@@ -76,8 +77,8 @@ async function accountFacts(m: SupportMessage): Promise<string> {
   ].join("\n");
 }
 
-/** Full, helpful draft reply in the sender's language. */
-async function draftReply(m: SupportMessage): Promise<string> {
+/** Full, helpful draft reply in the sender's language + a private analysis for the owner (always Azerbaijani). */
+async function draftReply(m: SupportMessage): Promise<{ analysis: string; reply: string }> {
   const b = await getBilling();
   const plans = b.plans
     .filter((p) => p.enabled)
@@ -95,28 +96,54 @@ async function draftReply(m: SupportMessage): Promise<string> {
     "Payments: international card payments go through Creem (Merchant of Record) — refunds and invoices for those are handled per the refund policy; in Azerbaijan local cards via Epoint/Payriff. Cancel a subscription: Settings → Plans → Manage subscription.",
     "Legal / tax / privacy questions: answer from the policies only (terms, privacy, refund policy at flexmind.app), don't give personal legal advice; for data deletion point to Settings → Account → Delete account or say the team will do it on request.",
     "Plain text e-mail: no markdown symbols (#, **), short paragraphs, numbered steps as '1.' lines. End with a friendly sign-off from 'Flex support team' (translated). No subject line.",
+    "",
+    "ALSO write a PRIVATE ANALYSIS for the owner of Flex (a sole proprietor in Azerbaijan). It is never sent to the customer. ALWAYS in Azerbaijani, plain text, short lines:",
+    "1) Nə istəyir — the customer's request/problem in one or two sentences.",
+    "2) Səbəb — the most likely cause, based on the account facts (say clearly what you can and can't see).",
+    "3) Sən nə etməlisən — numbered concrete steps for the owner inside Flex admin or the provider dashboards (e.g. Admin → İstifadəçilər to grant/extend a plan, Creem dashboard → Orders/Refund, Admin → Xətalar for a bug, check Railway logs), including what to verify before acting.",
+    "4) Qayda / hüquq — what the terms, privacy policy (GDPR: data access/deletion within 30 days) and refund policy say about this case, and whether the customer is entitled to it. Not legal advice; say when a lawyer/accountant should be asked.",
+    "5) Risk — fraud, chargeback, abuse or reputational risks, or 'yoxdur'.",
+    "Return JSON only: {\"analysis\": \"...\", \"reply\": \"...\"}.",
   ].join("\n");
   const facts = `PLANS:\n${plans}\n\nREFUND POLICY (summary source):\n${refund.slice(0, 3500)}\n\n${kb ? `KNOWLEDGE BASE:\n${kb}\n\n` : ""}SENDER ACCOUNT:\n${await accountFacts(m)}\nPage they wrote from: ${m.page || "unknown"}`;
-  const model = CHAT_MODELS["flex-pro"].id;
-  const res = await ai().models.generateContent({
-    model,
-    contents: [{ role: "user", parts: [{ text: `${facts}\n\nCUSTOMER MESSAGE (from ${m.email}):\n"""${m.message}"""\n\nWrite the reply.` }] }],
-    config: { systemInstruction: system, abortSignal: AbortSignal.timeout(60_000) },
-  });
-  const u = res.usageMetadata;
-  recordAiUsage({ kind: "chat", model, input: u?.promptTokenCount ?? 0, output: u?.candidatesTokenCount ?? 0, userId: null });
-  return (res.text ?? "").replace(/\*\*/g, "").trim();
+  // Pro first; if it's out of quota or busy, the faster model.
+  let lastErr: unknown = null;
+  for (const model of [CHAT_MODELS["flex-pro"].id, CHAT_MODELS["flex-flash"].id]) {
+    try {
+      const res = await ai().models.generateContent({
+        model,
+        contents: [{ role: "user", parts: [{ text: `${facts}\n\nCUSTOMER MESSAGE (from ${m.email}):\n"""${m.message}"""\n\nWrite the analysis and the reply.` }] }],
+        config: { systemInstruction: system, responseMimeType: "application/json", abortSignal: AbortSignal.timeout(60_000) },
+      });
+      const u = res.usageMetadata;
+      recordAiUsage({ kind: "chat", model, input: u?.promptTokenCount ?? 0, output: u?.candidatesTokenCount ?? 0, userId: null });
+      const raw = (res.text ?? "").trim();
+      let j: { analysis?: unknown; reply?: unknown } = {};
+      try {
+        j = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+      } catch {
+        j = { reply: raw };
+      }
+      const clean = (v: unknown) => String(v ?? "").replace(/\*\*/g, "").trim();
+      return { analysis: clean(j.analysis), reply: clean(j.reply) };
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr ?? new Error("AI cavab vermədi");
 }
 
-async function makeDraft(id: string): Promise<string | null> {
+let lastDraftError = "";
+async function makeDraft(id: string): Promise<{ analysis: string; reply: string } | null> {
   const m = await one<SupportMessage>("select * from support_messages where id = $1", [id]);
   if (!m) return null;
   try {
     const d = await draftReply(m);
-    if (d) await q("update support_messages set draft = $1 where id = $2", [d, id]);
-    return d || null;
+    if (d.reply) await q("update support_messages set draft = $1, analysis = $2 where id = $3", [d.reply, d.analysis || null, id]);
+    return d.reply ? d : null;
   } catch (e) {
-    console.warn("[support] cavab qaralaması alınmadı:", errorText(e).slice(0, 160));
+    lastDraftError = errorText(e).slice(0, 200);
+    console.warn("[support] cavab qaralaması alınmadı:", lastDraftError);
     return null;
   }
 }
@@ -184,7 +211,7 @@ export function supportRouter(): Router {
     requireAdmin,
     ah(async (_req: AuthedRequest, res) => {
       const items = await q<SupportMessage>(
-        `select id, user_id, email, message, page, status, created_at, lang, draft, reply, replied_at from support_messages
+        `select id, user_id, email, message, page, status, created_at, lang, draft, analysis, reply, replied_at from support_messages
          order by (status = 'new') desc, created_at desc limit 200`
       );
       res.json({ items, unread: await supportUnread() });
@@ -222,8 +249,11 @@ export function supportRouter(): Router {
     ah(async (req: AuthedRequest, res) => {
       if (!UUID_RE.test(req.params.id)) throw new HttpError(400, "Yanlış ID.");
       const d = await makeDraft(req.params.id);
-      if (!d) throw new HttpError(503, "Cavab hazırlanmadı (AI limiti və ya xəta). Bir az sonra yenidən yoxlayın.");
-      res.json({ draft: d });
+      if (!d) {
+        const quota = /quota|exhausted|429|rate/i.test(lastDraftError);
+        throw new HttpError(503, quota ? "AI limiti bitib (Google pulsuz kvota). Google Cloud ödənişi aktivləşəndən sonra işləyəcək." : "Cavab hazırlanmadı. Bir az sonra yenidən yoxlayın.");
+      }
+      res.json({ draft: d.reply, analysis: d.analysis });
     })
   );
 

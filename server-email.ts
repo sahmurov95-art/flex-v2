@@ -37,9 +37,9 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 /** Simple, readable branded mail with one button. */
 export function actionMail(o: { lang: string; title: string; body: string; button: string; url: string; foot: string }) {
-  const html = `<!doctype html><html lang="${esc(o.lang)}"><body style="margin:0;background:#f4f3ee;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f1e1d">
+  const html = `<!doctype html><html lang="${esc(o.lang)}"><head><meta charset="utf-8"><meta name="google" content="notranslate"></head><body style="margin:0;background:#f4f3ee;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f1e1d">
 <div style="max-width:480px;margin:0 auto;padding:32px 20px">
-<div style="font-size:22px;font-weight:700;letter-spacing:-.3px;margin-bottom:24px">Flex</div>
+<div translate="no" class="notranslate" style="font-size:22px;font-weight:700;letter-spacing:-.3px;margin-bottom:24px">Flex</div>
 <div style="background:#fff;border-radius:18px;padding:28px 24px;border:1px solid #e8e6df">
 <h1 style="font-size:20px;margin:0 0 12px">${esc(o.title)}</h1>
 <p style="font-size:15px;line-height:1.55;margin:0 0 24px;color:#3d3c39">${esc(o.body)}</p>
