@@ -75,6 +75,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 
 ## Ideas queued (code)
 Native push (APNs/FCM).
+Staff roles (owner asked 2026-12-10, build when the first employee is hired): Admin → "İşçilər": invite by e-mail, roles Sahib (all) / Dəstək (Müraciətlər only) / Məzmun (Bilik, Tərcümələr) / Mühasib (Maliyyə, Xərclər read-only), per-brand access Flex / Viviinn / both, audit who replied, one-tap revoke. Today admin = ADMIN_EMAILS = full access.
 
 ## Changelog
 - 2026-12-02: speed work, iOS launch/bottom-gap fixes, lively UI, chat header tools, partner models.
