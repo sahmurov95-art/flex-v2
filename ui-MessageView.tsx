@@ -1,4 +1,5 @@
 import { fromEn, tNow } from "./lib-i18n";
+import { saveSnippet } from "./lib-saved";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { MouseEvent } from "react";
@@ -8,7 +9,7 @@ import { enhanceRendered, renderMarkdown } from "./lib-markdown";
 import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
+import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
 import { canSpeak, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
@@ -236,13 +237,14 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
     if (text !== m.content) onEdit?.(m, text);
   };
   return (
-    <div className="msg msg-user" ref={ref} {...press}>
+    <div className="msg msg-user" ref={ref} data-mid={m.id} {...press}>
       {menu && (
         <MessageMenu
           preview={m.content}
           onClose={() => setMenu(false)}
           items={[
             { icon: <IconCopy size={18} />, label: t("copy"), run: () => void copyText(m.content) },
+            { icon: <IconBookmark size={18} />, label: t("saveSnippet"), run: () => void saveSnippet(m.content, m.id) },
             ...(onEdit ? [{ icon: <IconPencil size={18} />, label: t("edit"), run: () => (setDraft(m.content), setEditing(true)) }] : []),
             { icon: <IconTextSelect size={18} />, label: t("selectText"), run: () => selectAllIn(ref.current) },
           ]}
@@ -336,7 +338,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
   const waiting = m.pending && !m.content && m.kind === "text";
 
   return (
-    <div className={`msg msg-assistant${isLast ? " last" : ""}`}>
+    <div className={`msg msg-assistant${isLast ? " last" : ""}`} data-mid={m.id}>
       <FlexMark size={22} className={`mark${streaming && isLast ? " pulse" : ""}`} />
       {menu && (
         <MessageMenu
@@ -344,6 +346,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
           onClose={() => setMenu(false)}
           items={[
             { icon: <IconCopy size={18} />, label: t("copy"), run: () => void copyText(shownContent) },
+            ...(shownContent ? [{ icon: <IconBookmark size={18} />, label: t("saveSnippet"), run: () => void saveSnippet(shownContent, m.id) }] : []),
             ...(canSpeak()
               ? [{ icon: speaking ? <IconStop size={18} /> : <IconSpeaker size={18} />, label: speaking ? t("stopReading") : t("readAloud"), run: () => speak(m.id, shownContent, lang) }]
               : []),
@@ -463,6 +466,11 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
                 }}
               >
                 {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+              </button>
+            )}
+            {m.content && (
+              <button className="icon-btn sm" aria-label={t("saveSnippet")} title={t("saveSnippet")} onClick={() => void saveSnippet(shownContent, m.id)}>
+                <IconBookmark size={16} />
               </button>
             )}
             {m.content && canSpeak() && (

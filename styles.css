@@ -2107,3 +2107,24 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 }
 .topbar .icon-btn > svg, .round-btn > svg, .mic-btn > svg, .send-btn > svg, .sheet-x > svg, .scroll-down > svg, .icon-btn > svg { display: block; margin: 0; flex: none; }
 .usage-ring > span { position: absolute; inset: 0; display: grid; place-items: center; line-height: 1; }
+
+/* ===================== Saved snippets (2026-12-14) ===================== */
+.ask-flex { padding: 0 !important; gap: 0 !important; overflow: hidden; }
+.ask-flex > button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.ask-flex > button:active { background: rgba(127, 127, 127, 0.18); }
+.ask-flex .ask-sep { width: 1px; align-self: stretch; margin: 8px 0; background: currentColor; opacity: 0.2; }
+.saved-page { max-width: 720px; }
+.saved-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.saved-card { border: 1px solid var(--border); border-radius: 18px; background: var(--bg-elev); padding: 14px 16px 10px; position: relative; overflow: hidden; animation: soft-in 0.25s var(--ease) both; }
+.saved-card::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent-grad, #8b5cf6); }
+.saved-text { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; width: 100%; text-align: left; background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-size: 15px; line-height: 1.55; white-space: pre-wrap; cursor: pointer; }
+.saved-card.open .saved-text { -webkit-line-clamp: unset; display: block; }
+@media (pointer: coarse) { .saved-card.open .saved-text { user-select: text; -webkit-user-select: text; } }
+.saved-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 12.5px; color: var(--text-3); }
+.saved-src { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.saved-go { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+.saved-empty { display: grid; place-items: center; gap: 8px; color: var(--text-3); text-align: center; padding: 40px 20px; }
+.saved-skel { height: 160px; border-radius: 18px; background: var(--bg-elev); opacity: 0.6; margin-top: 12px; }
+.msg.jump-hl { animation: jump-hl 2.4s ease-out; border-radius: 16px; }
+@keyframes jump-hl { 0%, 35% { background: rgba(139, 92, 246, 0.16); box-shadow: 0 0 0 8px rgba(139, 92, 246, 0.16); } 100% { background: transparent; box-shadow: 0 0 0 8px transparent; } }

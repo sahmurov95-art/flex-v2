@@ -831,6 +831,13 @@ const az = {
   srv144: "Plus-dakı hər şey",
   srv145: "Runway video",
   srv146: "Yeni funksiyalara ilk giriş",
+  savedTitle: "Yadda saxlananlar",
+  saveSnippet: "Yadda saxla",
+  savedToast: "Yadda saxlanıldı — Menyu → Yadda saxlananlar",
+  savedEmpty: "Hələ heç nə saxlamamısan. Söhbətdə mesaja uzun bas (və ya mətni seç) və “Yadda saxla”-ya toxun.",
+  savedSearch: "Saxlananlarda axtar",
+  savedNoChat: "Silinmiş söhbət",
+  srv147: "Yadda saxlananların limiti dolub. Köhnələrdən bəzilərini sil.",
 };
 
 type Dict = typeof az;
@@ -1599,6 +1606,13 @@ const en: Dict = {
   srv144: "Everything in Plus",
   srv145: "Runway video",
   srv146: "Early access to new features",
+  savedTitle: "Saved",
+  saveSnippet: "Save",
+  savedToast: "Saved — Menu → Saved",
+  savedEmpty: "Nothing saved yet. In a chat, long-press a message (or select some text) and tap “Save”.",
+  savedSearch: "Search saved",
+  savedNoChat: "Deleted chat",
+  srv147: "You've reached the limit of saved items. Delete some older ones.",
 };
 
 export type TKey = keyof Dict;

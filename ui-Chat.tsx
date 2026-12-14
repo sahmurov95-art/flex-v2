@@ -12,7 +12,8 @@ import type { Attachment, ComposerOptions } from "./ui-Composer";
 import { MessageView } from "./ui-MessageView";
 import { cachedChat, loadChat, rememberChat } from "./lib-chatcache";
 import { FlexMark } from "./ui-Logo";
-import { IconArrowDown, IconCode, IconGhost, IconImage, IconPencil, IconQuote, IconSparkle } from "./ui-Icons";
+import { IconArrowDown, IconBookmark, IconCode, IconGhost, IconImage, IconPencil, IconQuote, IconSparkle } from "./ui-Icons";
+import { saveSnippet, takeJump } from "./lib-saved";
 import { getStyle, haptic, stopSpeaking } from "./lib-ux";
 import { ShowcaseGallery } from "./ui-Showcase";
 
@@ -144,6 +145,25 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       cancelled = true;
     };
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opened from Saved → scroll to that message and flash it.
+  const jumpRef = useRef<string | null>(null);
+  useEffect(() => {
+    jumpRef.current = conversationId ? takeJump() : null;
+  }, [conversationId]);
+  useEffect(() => {
+    const id = jumpRef.current;
+    if (!id || !messages.length) return;
+    const el = scrollRef.current?.querySelector<HTMLElement>(`[data-mid="${id}"]`);
+    if (!el) return;
+    jumpRef.current = null;
+    stickRef.current = false;
+    requestAnimationFrame(() => {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.classList.add("jump-hl");
+      setTimeout(() => el.classList.remove("jump-hl"), 2400);
+    });
+  }, [messages]);
 
   // Keep the cache in step with what is on screen (new messages, finished answers).
   useEffect(() => {
@@ -463,7 +483,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   }, [stop]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Select part of an answer → "Ask Flex" puts it into the composer as a quote.
-  const [ask, setAsk] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [ask, setAsk] = useState<{ text: string; x: number; y: number; mid?: string } | null>(null);
   useEffect(() => {
     let tm = 0;
     const on = () => {
@@ -477,7 +497,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         if (!r.width && !r.height) return setAsk(null);
         // Above the selection (phones show their own menu there too, so prefer below on touch screens).
         const below = matchMedia("(pointer: coarse)").matches;
-        setAsk({ text: text.slice(0, 1500), x: Math.min(window.innerWidth - 90, Math.max(90, r.left + r.width / 2)), y: below ? r.bottom + 12 : r.top - 48 });
+        setAsk({ text: text.slice(0, 6000), mid: node.closest<HTMLElement>("[data-mid]")?.dataset.mid, x: Math.min(window.innerWidth - 120, Math.max(120, r.left + r.width / 2)), y: below ? r.bottom + 12 : r.top - 48 });
       }, 180);
     };
     document.addEventListener("selectionchange", on);
@@ -488,20 +508,27 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   }, []);
   const askFlex = () => {
     if (!ask) return;
-    const quote = ask.text.split("\n").map((l) => `> ${l}`).join("\n");
+    const quote = ask.text.slice(0, 1500).split("\n").map((l) => `> ${l}`).join("\n");
     setPrefill({ text: `${quote}\n\n`, n: Date.now() });
     window.getSelection()?.removeAllRanges();
     setAsk(null);
   };
+  const saveSel = () => {
+    if (!ask) return;
+    void saveSnippet(ask.text, ask.mid);
+    window.getSelection()?.removeAllRanges();
+    setAsk(null);
+  };
   const askButton = ask && (
-    <button
-      className="ask-flex"
-      style={{ left: ask.x, top: Math.max(8, ask.y) }}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={askFlex}
-    >
-      <IconQuote size={15} /> {t("askFlex")}
-    </button>
+    <div className="ask-flex" style={{ left: ask.x, top: Math.max(8, ask.y) }} onMouseDown={(e) => e.preventDefault()}>
+      <button onClick={askFlex}>
+        <IconQuote size={15} /> {t("askFlex")}
+      </button>
+      <span className="ask-sep" />
+      <button onClick={saveSel}>
+        <IconBookmark size={15} /> {t("saveSnippet")}
+      </button>
+    </div>
   );
   const tempBanner = isTemp && (
     <div className="temp-banner">

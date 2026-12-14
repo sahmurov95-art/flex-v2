@@ -46,6 +46,15 @@ create table if not exists conversations (
   updated_at timestamptz not null default now()
 );
 create index if not exists conversations_user_idx on conversations (user_id, updated_at desc);
+create table if not exists saved_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  conversation_id uuid references conversations(id) on delete set null,
+  message_id uuid,
+  text text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists saved_items_user_idx on saved_items (user_id, created_at desc);
 
 create table if not exists messages (
   id              uuid primary key default gen_random_uuid(),

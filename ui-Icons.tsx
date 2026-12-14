@@ -215,6 +215,7 @@ export const IconGhost = make(
   </>
 );
 export const IconTextSelect = make(<path d="M5 4h2M5 20h2M17 4h2M17 20h2M4 5v2M20 5v2M4 17v2M20 17v2M9 8h6M12 8v8" />);
+export const IconBookmark = make(<path d="M6 4h12v17l-6-4-6 4z" />);
 export const IconQuote = make(<path d="M7 7h4v4c0 3-2 5-4 6M14 7h4v4c0 3-2 5-4 6" />);
 export const IconWifiOff = make(<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.7M19 13a10 10 0 0 0-2.2-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.6 5M12 20h.01" />);
 export const IconKeyboard = make(

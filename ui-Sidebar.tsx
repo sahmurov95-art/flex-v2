@@ -9,7 +9,7 @@ import { useApp, useDismiss } from "./state";
 import { playSound } from "./lib-sound";
 import { isIosApp } from "./lib-native";
 import { FlexMark } from "./ui-Logo";
-import { IconArchive, IconCheck, IconChevronDown, IconClock, IconDownload, IconFile, IconFolder, IconGlobe, IconGrid, IconHelp, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconX, IconZap } from "./ui-Icons";
+import { IconArchive, IconBookmark, IconCheck, IconChevronDown, IconClock, IconDownload, IconFile, IconFolder, IconGlobe, IconGrid, IconHelp, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconX, IconZap } from "./ui-Icons";
 import { SORTED_LANGUAGES } from "./lib-i18n";
 
 interface Props {
@@ -212,6 +212,12 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             <IconGrid size={15} />
           </span>
           {t("library")}
+        </button>
+        <button className="nav-item" onClick={() => onNavigate("/saved")}>
+          <span className="new-dot ghost">
+            <IconBookmark size={15} />
+          </span>
+          {t("savedTitle")}
         </button>
         <button className="nav-item" onClick={() => onNavigate("/files")}>
           <span className="new-dot ghost">

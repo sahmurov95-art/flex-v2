@@ -11,7 +11,7 @@ import fs from "node:fs";
 import { pool } from "./server-db.ts";
 import { openBackup } from "./server-chatbackup.ts";
 
-const ORDER = ["users", "teams", "team_members", "projects", "project_files", "conversations", "messages", "memories", "payments", "gateway_orders", "crypto_orders", "finance_entries", "settings"];
+const ORDER = ["users", "teams", "team_members", "projects", "project_files", "conversations", "messages", "saved_items", "memories", "payments", "gateway_orders", "crypto_orders", "finance_entries", "settings"];
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 
 async function restoreFile(path: string) {
