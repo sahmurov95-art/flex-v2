@@ -1981,3 +1981,71 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .chip, .suggestion, .btn-secondary, .segmented, .ws-tabs, .lp-langbtn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .thread, .scroll { -webkit-overflow-scrolling: touch; }
 .msg { contain: layout style; }
+
+/* ===================== Flex buttons: brushed-steel identity + symmetric layout (2026-12-14) =====================
+   Our own look (not Claude's): the logo's brushed-steel metal. Glass buttons get a steel rim that catches light
+   (bright top-left, dark bottom-right); primary actions are a polished steel pill; pressing gives a soft squish
+   and a light sweep. Also fixes the sheet header: the glass rule's position:relative had pulled the close /
+   refresh buttons into the middle — they're back in the corners, same size, symmetric. */
+:root {
+  --steel: linear-gradient(160deg, #ffffff 0%, #e4e4df 30%, #b4b4ae 58%, #d9d9d3 78%, #f6f6f2 100%);
+  --steel-dark: linear-gradient(160deg, #55534f 0%, #2c2b29 45%, #1b1a19 70%, #3a3936 100%);
+  --steel-rim: linear-gradient(150deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.12) 38%, rgba(255,255,255,0.04) 60%, rgba(255,255,255,0.35) 100%);
+}
+[data-theme="light"] { --steel-rim: linear-gradient(150deg, rgba(255,255,255,1) 0%, rgba(0,0,0,0.06) 45%, rgba(0,0,0,0.16) 100%); }
+
+/* positioned buttons keep their own position */
+.sheet-x { position: absolute !important; width: 40px; height: 40px; }
+.sheet-x:active { transform: translateY(-50%) scale(0.92) !important; }
+.scroll-down { position: absolute !important; }
+.sheet-head { padding: 0 52px; }
+.sheet-head h3 { text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* symmetric round buttons: one size everywhere in the top bar */
+.topbar .icon-btn, .topbar .usage-ring { width: 44px; height: 44px; min-width: 44px; border-radius: 50%; display: grid; place-items: center; }
+
+/* steel rim (gradient border) on round glass buttons */
+.topbar .icon-btn::before, .round-btn::before, .model-btn::before, .mic-btn::before, .sheet-x::before, .scroll-down::before, .usage-ring::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--steel-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.topbar .icon-btn, .round-btn, .model-btn, .mic-btn, .sheet-x, .scroll-down, .usage-ring { border-color: transparent !important; }
+.topbar-pill .icon-btn::before { display: none; }
+
+/* primary: polished steel (dark themes) / gunmetal (light) with a light sweep on press */
+html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .send-btn:not(:disabled) {
+  background: var(--steel) !important; color: #141413 !important;
+  border: 1px solid rgba(255,255,255,0.85) !important;
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 5px rgba(0,0,0,0.18), 0 6px 22px rgba(0,0,0,0.45), 0 0 0 1px rgba(0,0,0,0.25) !important;
+}
+[data-theme="light"] .send-btn:not(:disabled), [data-theme="light"] .btn-primary { background: var(--steel-dark) !important; }
+.send-btn, .btn-primary { position: relative; overflow: hidden; }
+.send-btn:not(:disabled)::before, .btn-primary::before {
+  content: ""; position: absolute; top: -20%; bottom: -20%; width: 45%; left: -60%; pointer-events: none; z-index: 1;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.75), transparent); transform: skewX(-18deg); opacity: 0;
+}
+.send-btn:not(:disabled):active::before, .btn-primary:active::before { animation: steel-sweep 0.55s ease-out; }
+/* the send button "wakes up" with one sweep when you start typing */
+.send-btn:not(:disabled)::before { animation: steel-sweep 0.7s 0.05s ease-out 1; }
+@keyframes steel-sweep { 0% { left: -60%; opacity: 0; } 20% { opacity: 1; } 100% { left: 120%; opacity: 0; } }
+.send-btn:not(:disabled) { animation: steel-pop 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
+@keyframes steel-pop { from { transform: scale(0.86); } to { transform: scale(1); } }
+.btn-primary:active, .send-btn:not(:disabled):active { transform: scale(0.94); }
+
+/* lively: a gentle lift on hover (computers) and a crisp focus ring */
+@media (hover: hover) and (pointer: fine) {
+  .topbar .icon-btn:hover, .round-btn:hover, .model-btn:hover, .mic-btn:hover, .sheet-x:hover, .chip:hover, .suggestion:hover, .btn-secondary:hover {
+    box-shadow: inset 1.2px 1.2px 0 rgba(255,255,255,0.5), inset 0 0 16px rgba(255,255,255,0.08), 0 8px 24px rgba(0,0,0,0.36) !important;
+  }
+}
+.topbar .icon-btn:focus-visible, .round-btn:focus-visible, .send-btn:focus-visible, .btn-primary:focus-visible, .sheet-x:focus-visible {
+  outline: 2px solid rgba(255,255,255,0.6); outline-offset: 3px;
+}
+[data-theme="light"] .topbar .icon-btn:focus-visible, [data-theme="light"] .send-btn:focus-visible { outline-color: rgba(0,0,0,0.5); }
+@media (prefers-reduced-motion: reduce) { .send-btn::before, .btn-primary::before { animation: none !important; } .send-btn:not(:disabled) { animation: none; } }
+.topbar .usage-ring svg { inset: 0; margin: auto; }
+/* composer: +, mic and send are the same size circles; model pill matches their height */
+.composer .round-btn, .composer .mic-btn, .composer .send-btn { width: 38px !important; height: 38px !important; min-width: 38px; padding: 0 !important; border-radius: 50% !important; display: grid; place-items: center; }
+.composer .model-btn { height: 38px !important; border-radius: 999px !important; }
