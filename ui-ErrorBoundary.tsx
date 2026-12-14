@@ -1,3 +1,4 @@
+import { tNow } from "./lib-i18n";
 import { Component } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { reportError } from "./lib-errors";
@@ -17,12 +18,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
 
   render() {
     if (!this.state.error) return this.props.children;
-    const az = (document.documentElement.lang || "az").startsWith("az");
+    
     return (
       <div style={{ height: "100%", display: "grid", placeItems: "center", padding: 24, textAlign: "center" }}>
         <div style={{ maxWidth: 360 }}>
-          <h2 style={{ fontFamily: "var(--font-serif)", fontWeight: 400 }}>{az ? "Nəsə alınmadı" : "Something went wrong"}</h2>
-          <p className="faint" style={{ fontSize: 14 }}>{az ? "Bu ekranda xəta baş verdi. Səhifəni yeniləyin." : "This screen hit an error. Please reload."}</p>
+          <h2 style={{ fontFamily: "var(--font-serif)", fontWeight: 400 }}>{tNow("crashTitle")}</h2>
+          <p className="faint" style={{ fontSize: 14 }}>{tNow("crashText")}</p>
           <button
             className="btn btn-primary"
             onClick={() => {
@@ -30,7 +31,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
               location.reload();
             }}
           >
-            {az ? "Yenidən yüklə" : "Reload"}
+            {tNow("reload")}
           </button>
         </div>
       </div>

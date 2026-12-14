@@ -1,3 +1,4 @@
+import { localizeServer } from "./lib-i18n";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import type { Message } from "./lib-api";
@@ -67,7 +68,7 @@ export function ShareDialog({ conversationId, onClose }: { conversationId: strin
       <div className="sheet share-sheet" role="dialog" aria-modal="true" aria-label={t("share")} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" />
         <div className="sheet-head">
-          <button className="icon-btn sheet-x" onClick={onClose} aria-label="Bağla">
+          <button className="icon-btn sheet-x" onClick={onClose} aria-label={t("close")}>
             <IconX size={18} />
           </button>
           <h3>{t("shareTitle")}</h3>
@@ -113,7 +114,7 @@ export function SharedView({ shareId }: { shareId: string }) {
     fetch(`/api/share/${encodeURIComponent(shareId)}`)
       .then(async (r) => {
         const j = await r.json();
-        if (!r.ok) throw new Error(j.error || "Tapılmadı");
+        if (!r.ok) throw new Error(localizeServer(j.error) || t("notFoundShort"));
         setData(j);
         document.title = `${j.title} · Flex`;
       })

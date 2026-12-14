@@ -38,7 +38,7 @@ import { shareRouter } from "./server-share.ts";
 import { projectsRouter } from "./server-projects.ts";
 import { pushRouter } from "./server-push.ts";
 import { startTaskRunner, tasksRouter } from "./server-tasks.ts";
-import { i18nRouter } from "./server-i18n.ts";
+import { i18nRouter, warmTranslations } from "./server-i18n.ts";
 import { Marked } from "marked";
 import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
 
@@ -305,6 +305,8 @@ ${md.parse(doc.body[lang]) as string}
   attachLive(server);
   startTaskRunner();
   startGrowthJobs();
+  // Translate new UI strings for languages already in use (2 min after boot, in the background).
+  if (config.isProd) setTimeout(() => void warmTranslations(), 120_000);
   startAdminNotifyJobs();
 
   if (!config.isProd) {

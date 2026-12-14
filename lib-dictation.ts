@@ -1,3 +1,4 @@
+import { localizeServer } from "./lib-i18n";
 // Dictation (speech → text into the message box). Uses the browser's speech recognition when it exists
 // (live words while speaking); otherwise records audio and lets the server transcribe it.
 import { api } from "./lib-api";
@@ -64,7 +65,7 @@ function browserDictation(Ctor: new () => SR, lang: string, h: DictationHandlers
         return;
       }
     }
-    if (e?.error && e.error !== "no-speech" && e.error !== "aborted") h.onError("Səs tanınmadı. Yenidən cəhd edin.");
+    if (e?.error && e.error !== "no-speech" && e.error !== "aborted") h.onError(localizeServer("Səs tanınmadı. Yenidən cəhd edin."));
   };
   rec.onend = () => {
     if (!fallback) h.onState("idle");
@@ -99,7 +100,7 @@ function recorderDictation(lang: string, h: DictationHandlers) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
-      h.onError("Mikrofona icazə verilmədi.");
+      h.onError(localizeServer("Mikrofona icazə verilmədi."));
       h.onState("idle");
       return;
     }
@@ -113,11 +114,11 @@ function recorderDictation(lang: string, h: DictationHandlers) {
       h.onState("processing");
       try {
         const blob = new Blob(chunks, { type: recorder?.mimeType || type || "audio/mp4" });
-        if (blob.size > 7 * 1024 * 1024) throw new Error("Səs yazısı çox uzundur (maks. ~3 dəqiqə).");
+        if (blob.size > 7 * 1024 * 1024) throw new Error(localizeServer("Səs yazısı çox uzundur (maks. ~3 dəqiqə)."));
         const data = await new Promise<string>((ok, bad) => {
           const r = new FileReader();
           r.onload = () => ok(String(r.result).split(",")[1] ?? "");
-          r.onerror = () => bad(new Error("Oxunmadı"));
+          r.onerror = () => bad(new Error(localizeServer("Fayl oxunmadı.")));
           r.readAsDataURL(blob);
         });
         const res = await api<{ text: string }>("/transcribe", { method: "POST", body: { data, mimeType: blob.type, language: lang } });

@@ -143,22 +143,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
     let alive = true;
-    fetch(`/api/i18n/${encodeURIComponent(lang)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (!alive || !j?.dict) return;
-        registerDict(lang, j.dict);
-        if (j.complete)
+    let timer = 0;
+    // Show a cached (maybe older / partial) translation at once, then fetch. If the server's translation is
+    // still incomplete (AI busy), try again a few times so nothing stays in English.
+    try {
+      const old = JSON.parse(localStorage.getItem(key) || "null");
+      if (old?.dict) {
+        registerDict(lang, old.dict);
+        setDictTick((n) => n + 1);
+      }
+    } catch {
+      /* ignore */
+    }
+    const load = (attempt: number) => {
+      fetch(`/api/i18n/${encodeURIComponent(lang)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (!alive || !j?.dict) return;
+          registerDict(lang, j.dict);
           try {
-            localStorage.setItem(key, JSON.stringify({ v: config?.version ?? "dev", dict: j.dict }));
+            localStorage.setItem(key, JSON.stringify({ v: j.complete ? (config?.version ?? "dev") : "partial", dict: j.dict }));
           } catch {
             /* ignore */
           }
-        setDictTick((n) => n + 1);
-      })
-      .catch(() => {});
+          setDictTick((n) => n + 1);
+          if (!j.complete && attempt < 8) timer = window.setTimeout(() => load(attempt + 1), Math.min(120_000, 15_000 * 2 ** attempt));
+        })
+        .catch(() => {
+          if (alive && attempt < 8) timer = window.setTimeout(() => load(attempt + 1), 30_000);
+        });
+    };
+    load(0);
     return () => {
       alive = false;
+      window.clearTimeout(timer);
     };
   }, [lang, config?.version]);
 

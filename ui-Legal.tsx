@@ -1,3 +1,4 @@
+import { tNow } from "./lib-i18n";
 import { useEffect, useMemo, useState } from "react";
 import type { MouseEvent } from "react";
 import { useApp } from "./state";
@@ -74,7 +75,7 @@ export function LegalModal({ id, onClose }: { id: LegalId; onClose: () => void }
     <div className="preview" role="dialog" aria-modal="true">
       <div className="preview-bar">
         <span className="preview-title" />
-        <button className="icon-btn" onClick={onClose} aria-label="Close">
+        <button className="icon-btn" onClick={onClose} aria-label={tNow("close")}>
           <IconX size={20} />
         </button>
       </div>

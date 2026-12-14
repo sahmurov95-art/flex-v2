@@ -1,3 +1,4 @@
+import { localizeServer } from "./lib-i18n";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
@@ -57,11 +58,11 @@ export function PlansSection() {
       })
       .catch((e) => toast((e as Error).message));
     if (/[?&]failed=1/.test(location.hash)) {
-      toast("Ödəniş alınmadı. Kartdan pul çıxılmayıbsa, yenidən cəhd edin.");
+      toast(t("payFailed"));
       history.replaceState(null, "", "#/settings/credits");
     }
     if (/[?&]paid=1/.test(location.hash)) {
-      toast("Ödəniş qəbul edildi — planınız bir neçə saniyəyə aktivləşir");
+      toast(t("payOk"));
       history.replaceState(null, "", "#/settings/credits");
       // Webhook may arrive a moment later: refresh the profile twice.
       const refresh = () => api<{ user: typeof user }>("/auth/me").then((r) => r.user && setUser(r.user)).catch(() => {});
@@ -97,8 +98,8 @@ export function PlansSection() {
         </div>
         <div className="faint" style={{ fontSize: 13 }}>
           Plan: <strong style={{ color: "var(--text)" }}>{current?.name ?? "Pulsuz"}</strong>
-          {until ? ` · ${until} tarixinədək` : ""}
-          {current ? ` · hər ay ${current.monthlyCredits} kredit` : ""}
+          {until ? ` · ${t("planUntil", { d: until })}` : ""}
+          {current ? ` · ${t("planMonthlyCredits", { n: current.monthlyCredits })}` : ""}
         </div>
         {user?.planPortal && (
           <a
@@ -117,14 +118,14 @@ export function PlansSection() {
                 .catch(() => win?.close());
             }}
           >
-            Abunəliyi idarə et (kart, ləğv)
+            {t("manageSub")}
           </a>
         )}
       </div>
 
       {isIosApp() ? (
         // App Store 3.1.1: no outside purchase buttons or links inside the iPhone app.
-        <div className="tool-empty">Planlar və kreditlər flexmind.app saytında idarə olunur. Saytda aldığın plan tətbiqdə avtomatik işləyir.</div>
+        <div className="tool-empty">{t("plansOnWeb")}</div>
       ) : !cat ? (
         <div className="spinner" style={{ margin: 24 }} />
       ) : (
@@ -136,9 +137,9 @@ export function PlansSection() {
             </div>
           )}
           <div className="plan-toggle segmented">
-            <button className={!yearly ? "on" : ""} onClick={() => setYearly(false)}>Aylıq</button>
+            <button className={!yearly ? "on" : ""} onClick={() => setYearly(false)}>{t("billMonthly")}</button>
             <button className={yearly ? "on" : ""} onClick={() => setYearly(true)}>
-              İllik <span className="save">2 ay pulsuz</span>
+              {t("billYearly")} <span className="save">{t("twoMonthsFree")}</span>
             </button>
           </div>
 
@@ -152,9 +153,9 @@ export function PlansSection() {
                 : cat.providers.card && pl.purchasable && (!yearly || pl.year);
               return (
                 <div key={pl.id} className={`plan-card${pl.id === "plus" ? " featured" : ""}${isCurrent ? " current" : ""}`}>
-                  {pl.id === "plus" && <span className="plan-badge">Ən populyar</span>}
-                  <div className="plan-name">{pl.name}</div>
-                  <div className="faint plan-tag">{pl.tagline}</div>
+                  {pl.id === "plus" && <span className="plan-badge">{t("mostPopular")}</span>}
+                  <div className="plan-name">{localizeServer(pl.name)}</div>
+                  <div className="faint plan-tag">{localizeServer(pl.tagline)}</div>
                   <div className="plan-price">
                     {pl.id === "free" ? "$0" : method === "local" ? `${azn} ₼` : money(usd, azn, lang)}
                     {pl.id !== "free" && <span className="faint">/{yearly ? "il" : "ay"}</span>}
@@ -162,17 +163,17 @@ export function PlansSection() {
                   <ul>
                     {pl.features.map((f) => (
                       <li key={f}>
-                        <IconCheck size={14} /> {f}
+                        <IconCheck size={14} /> {localizeServer(f)}
                       </li>
                     ))}
                   </ul>
                   {isCurrent ? (
-                    <button className="btn btn-secondary" disabled>Hazırkı plan</button>
+                    <button className="btn btn-secondary" disabled>{t("currentPlan")}</button>
                   ) : pl.id === "free" ? (
                     <span />
                   ) : (
                     <button className="btn btn-primary" disabled={!canBuy || !!busy} onClick={() => buy("plan", pl.id)}>
-                      {busy === pl.id ? <span className="spinner xs" /> : canBuy ? `${pl.name}-a keç` : "Tezliklə"}
+                      {busy === pl.id ? <span className="spinner xs" /> : canBuy ? t("switchToPlan", { plan: pl.name }) : t("stSoon")}
                     </button>
                   )}
                 </div>
@@ -182,7 +183,7 @@ export function PlansSection() {
 
           {cat.packs.length > 0 && (
             <>
-              <div className="settings-label" style={{ marginTop: 26 }}>Əlavə kredit paketləri</div>
+              <div className="settings-label" style={{ marginTop: 26 }}>{t("extraPacks")}</div>
               <div className="pack-grid">
                 {cat.packs.map((pk) => (
                   <button
@@ -195,7 +196,7 @@ export function PlansSection() {
                       <IconZap size={16} /> {pk.credits}
                     </span>
                     <span className="faint">
-                      {method === "local" ? `${pk.priceAzn} ₼` : cat.providers.card && pk.purchasable ? money(pk.priceUsd, pk.priceAzn, lang) : "Tezliklə"}
+                      {method === "local" ? `${pk.priceAzn} ₼` : cat.providers.card && pk.purchasable ? money(pk.priceUsd, pk.priceAzn, lang) : t("stSoon")}
                     </span>
                   </button>
                 ))}
@@ -205,13 +206,11 @@ export function PlansSection() {
 
           {method === "local" && (
             <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }}>
-              Manatla ödəniş ({cat.gateways?.map((g) => g.label).join(" / ")}): Visa, Mastercard, bankın icazə verdiyi halda Apple Pay və Google Pay.
-              Avtomatik yenilənmə yoxdur — plan 1 ay / 1 il aktiv olur. Ödəniş təsdiqlənən kimi plan özü aktivləşir.
+              {t("aznNote", { g: cat.gateways?.map((g) => g.label).join(" / ") ?? "" })}
             </p>
           )}
           <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }}>
-            Kartla ödəniş: Visa, Mastercard, Apple Pay, Google Pay. Abunəliyi istənilən vaxt ləğv edə bilərsiniz — ödənilmiş müddətin sonunadək
-            istifadə davam edir. Yerli vergi əlavə oluna bilər; yekun məbləğ ödəniş səhifəsində görünür.
+            {t("cardNote")}
           </p>
         </>
       )}

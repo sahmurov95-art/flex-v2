@@ -1,3 +1,4 @@
+import { localizeServer } from "./lib-i18n";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "./lib-api";
@@ -133,16 +134,16 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
         <div className="plan-grid">
           {(plans ?? []).map((p) => (
             <div key={p.id} className={`plan-card${p.id === "plus" ? " featured" : ""}`}>
-              <div className="plan-name">{p.name}</div>
-              <div className="faint plan-tag">{p.tagline}</div>
+              <div className="plan-name">{localizeServer(p.name)}</div>
+              <div className="faint plan-tag">{localizeServer(p.tagline)}</div>
               <div className="plan-price">
                 {price(p)}
-                {p.id !== "free" && <span className="faint">/{lang === "az" ? "ay" : "mo"}</span>}
+                {p.id !== "free" && <span className="faint">/{t("perMonthShort")}</span>}
               </div>
               <ul>
                 {p.features.map((f) => (
                   <li key={f}>
-                    <IconCheck size={14} /> {f}
+                    <IconCheck size={14} /> {localizeServer(f)}
                   </li>
                 ))}
               </ul>
@@ -179,11 +180,11 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
       <footer className="lp-foot">
         <div className="lp-links">
           <a href={`/about${q}`}>{t("lpAbout")}</a>
-          <a href={`/terms${q}`}>{lang === "az" ? "İstifadə şərtləri" : "Terms"}</a>
-          <a href={`/privacy${q}`}>{lang === "az" ? "Məxfilik" : "Privacy"}</a>
-          <a href={`/refund-policy${q}`}>{lang === "az" ? "Geri qaytarma" : "Refunds"}</a>
-          <a href={`/acceptable-use${q}`}>{lang === "az" ? "İstifadə qaydaları" : "Acceptable use"}</a>
-          <a href={`/ai-notice${q}`}>{lang === "az" ? "AI bildirişi" : "AI notice"}</a>
+          <a href={`/terms${q}`}>{t("authTerms")}</a>
+          <a href={`/privacy${q}`}>{t("authPrivacy")}</a>
+          <a href={`/refund-policy${q}`}>{t("refundsTitle")}</a>
+          <a href={`/acceptable-use${q}`}>{t("aupTitle")}</a>
+          <a href={`/ai-notice${q}`}>{t("aiNoticeTitle")}</a>
           <a href="/" onClick={(e) => { e.preventDefault(); document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" }); }}>{t("lpContact")}</a>
         </div>
         <div className="faint">

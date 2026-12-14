@@ -1,3 +1,4 @@
+import { localizeServer } from "./lib-i18n";
 // Real-time voice: mic -> 16 kHz PCM16 -> server WebSocket -> Gemini Live -> 24 kHz PCM16 -> speakers.
 
 export type VoiceState = "connecting" | "listening" | "speaking" | "error" | "closed";
@@ -102,7 +103,7 @@ export class VoiceSession {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, voiceIsolation: true } as MediaTrackConstraints,
       });
     } catch {
-      this.h.onError("Mikrofona icazə verilmədi.");
+      this.h.onError(localizeServer("Mikrofona icazə verilmədi."));
       this.h.onState("error");
       return;
     }
@@ -152,7 +153,7 @@ export class VoiceSession {
     this.ws.onclose = () => {
       if (this.ws) this.h.onState("closed");
     };
-    this.ws.onerror = () => this.h.onError("Bağlantı xətası.");
+    this.ws.onerror = () => this.h.onError(localizeServer("Bağlantı xətası."));
   }
 
   private onFrame(frame: Float32Array) {
@@ -280,7 +281,7 @@ export class VoiceSession {
         if (msg.text) this.h.onTranscript("flex", msg.text);
         break;
       case "error":
-        this.h.onError(msg.error || "Xəta baş verdi.");
+        this.h.onError(localizeServer(msg.error || "Xəta baş verdi."));
         break;
     }
   }

@@ -25,7 +25,7 @@ export function SettingsModal({ onClose, onLogout }: { onClose: () => void; onLo
       <div className="modal" role="dialog" aria-modal="true" aria-label={t("settings")}>
         <div className="modal-head">
           <h2>{t("settings")}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Bağla">
+          <button className="icon-btn" onClick={onClose} aria-label={t("close")}>
             <IconX />
           </button>
         </div>

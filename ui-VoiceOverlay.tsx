@@ -1,3 +1,4 @@
+import { fromEn } from "./lib-i18n";
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import { session } from "./lib-api";
@@ -114,7 +115,7 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
     <div className={`voice${video || still ? " with-video" : ""}`} role="dialog" aria-modal="true" aria-label={t("voice")}>
       <div className="voice-top">
         <button className="voice-pick" onClick={() => setVoiceMenu((v) => !v)}>
-          <span className="vp-dot" /> {VOICES.find((v) => v.id === voice)?.name ?? voice} · {VOICES.find((v) => v.id === voice)?.[lang === "az" ? "az" : "en"]} ▾
+          <span className="vp-dot" /> {VOICES.find((v) => v.id === voice)?.name ?? voice} · {(() => { const v = VOICES.find((x) => x.id === voice); return v ? (lang === "az" ? v.az : fromEn(v.en, lang)) : ""; })()} ▾
         </button>
         {voiceMenu && (
           <div className="voice-menu">
@@ -133,7 +134,7 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
               >
                 <b>{v.name}</b>
                 <span>
-                  {v.gender === "f" ? "♀" : "♂"} {lang === "az" ? v.az : v.en}
+                  {v.gender === "f" ? "♀" : "♂"} {lang === "az" ? v.az : fromEn(v.en, lang)}
                 </span>
               </button>
             ))}
@@ -177,7 +178,7 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
       <div className="voice-controls">
         <button
           className={`big${muted ? " muted-on" : ""}`}
-          aria-label="Mikrofon"
+          aria-label={t("microphone")}
           onClick={() => {
             const m = !muted;
             setMuted(m);
@@ -222,7 +223,7 @@ export function VoiceOverlay({ onClose }: { onClose: () => void }) {
             <IconMonitor size={24} />
           </button>
         )}
-        <button className="big end" aria-label="Bitir" onClick={onClose}>
+        <button className="big end" aria-label={t("endCall")} onClick={onClose}>
           <IconX size={26} />
         </button>
       </div>

@@ -55,7 +55,7 @@ export function AuthScreen({
     <div className="auth">
       <div className="auth-card">
         {onBack && (
-          <button className="icon-btn auth-back" onClick={onBack} aria-label="Back">
+          <button className="icon-btn auth-back" onClick={onBack} aria-label={t("stBack")}>
             <IconArrowLeft size={18} />
           </button>
         )}

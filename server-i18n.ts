@@ -70,6 +70,33 @@ async function buildDict(lang: string): Promise<Dict | null> {
   return result;
 }
 
+/**
+ * After each deploy new UI strings appear. Translate them for every language people already use, in the
+ * background (one language at a time), so nobody sees English leftovers. Retries hourly while anything is missing.
+ */
+let warming = false;
+export async function warmTranslations(): Promise<void> {
+  if (warming) return;
+  warming = true;
+  try {
+    const rows = await q<{ key: string }>("select key from settings where key like 'i18n:%'");
+    let missingAny = false;
+    for (const { key } of rows) {
+      const lang = key.slice(5);
+      if (!LANGUAGES.some((l) => l.code === lang) || lang === "az" || lang === "en") continue;
+      if (memory.get(lang) && Object.keys(memory.get(lang)!).length === KEYS.length) continue;
+      const dict = await buildDict(lang);
+      if (dict && Object.keys(dict).length === KEYS.length) memory.set(lang, dict);
+      else missingAny = true;
+    }
+    if (missingAny) setTimeout(() => void warmTranslations(), 60 * 60_000);
+  } catch (e) {
+    console.warn("[i18n] warm:", (e as Error).message);
+  } finally {
+    warming = false;
+  }
+}
+
 export function i18nRouter(): Router {
   const r = express.Router();
   // Admin: throw away a language's cached translation so it is translated again (with the current rules).

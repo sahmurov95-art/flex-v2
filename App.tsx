@@ -523,7 +523,7 @@ export function App() {
       <main className="main" data-screen={route.name === "settings" ? `s-${route.section ?? ""}` : route.name}>
         <header className="topbar">
           {!sidebarOpen || isMobile() ? (
-            <button className="icon-btn badge-host" onClick={() => setSidebarOpen(true)} aria-label="Menyu">
+            <button className="icon-btn badge-host" onClick={() => setSidebarOpen(true)} aria-label={t("menu")}>
               <IconSidebar />
               <Badge n={inboxBadge} className="corner" />
             </button>
@@ -608,7 +608,7 @@ export function App() {
                   /* ignore */
                 }
               }}
-              aria-label="Bağla"
+              aria-label={t("close")}
             >
               <IconX size={14} />
             </button>
@@ -638,7 +638,7 @@ export function App() {
           <div className="announcement">
             <IconMegaphone size={16} />
             <span style={{ flex: 1 }}>{config.announcement}</span>
-            <button className="icon-btn sm" onClick={() => setHideAnnouncement(true)} aria-label="Bağla">
+            <button className="icon-btn sm" onClick={() => setHideAnnouncement(true)} aria-label={t("close")}>
               <IconX size={14} />
             </button>
           </div>

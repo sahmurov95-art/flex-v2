@@ -1,3 +1,4 @@
+import { fromEn } from "./lib-i18n";
 import type { TKey } from "./lib-i18n";
 import { getStyle, setStyle } from "./lib-ux";
 import type { AnswerStyle } from "./lib-ux";
@@ -157,7 +158,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
               ) : (
                 <FileChip name={attachment.name} mime={attachment.mimeType} />
               )}
-              <button onClick={() => setAttachment(null)} aria-label="Sil">
+              <button onClick={() => setAttachment(null)} aria-label={t("delete")}>
                 <IconX size={12} />
               </button>
             </div>
@@ -187,7 +188,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
 
         <div className="composer-bar">
           <div className="pop-anchor" ref={plusRef}>
-            <button className="round-btn" onClick={() => setPlusOpen((o) => !o)} aria-label="Əlavələr">
+            <button className="round-btn" onClick={() => setPlusOpen((o) => !o)} aria-label={t("attachMenu")}>
               <IconPlus size={18} />
             </button>
             {plusOpen && (
@@ -259,7 +260,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                     <option key={a}>{a}</option>
                   ))}
                 </select>
-                <button onClick={() => set({ mode: "chat" })} aria-label="Bağla">
+                <button onClick={() => set({ mode: "chat" })} aria-label={t("close")}>
                   <IconX size={14} />
                 </button>
               </span>
@@ -277,13 +278,13 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                 </select>
                 <select value={opts.videoEngine} onChange={(e) => set({ videoEngine: e.target.value })} aria-label={t("engine")}>
                   {config?.runwayVideo && (
-                    <option value="runway">Runway Gen-4.5{pricing?.runwayVideoCreditCost ? ` · ${pricing.runwayVideoCreditCost}` : " · ən güclü"}</option>
+                    <option value="runway">Runway Gen-4.5{pricing?.runwayVideoCreditCost ? ` · ${pricing.runwayVideoCreditCost}` : ` · ${t("strongest")}`}</option>
                   )}
                   <option value="cinema">Cinema 1080p{pricing ? ` · ${pricing.videoCreditCost}` : ""}</option>
                   <option value="motion">Motion</option>
                   <option value="fast">Fast 720p</option>
                 </select>
-                <button onClick={() => set({ mode: "chat" })} aria-label="Bağla">
+                <button onClick={() => set({ mode: "chat" })} aria-label={t("close")}>
                   <IconX size={14} />
                 </button>
               </span>
@@ -300,7 +301,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                 .map(([key, Icon, label]) => (
                   <span className="tag" key={key}>
                     <Icon size={14} /> {label}
-                    <button onClick={() => set({ [key]: false })} aria-label="Söndür">
+                    <button onClick={() => set({ [key]: false })} aria-label={t("turnOff")}>
                       <IconX size={14} />
                     </button>
                   </span>
@@ -401,7 +402,7 @@ function ModelSheet({
     ["flex-flash", t("modelFlash"), t("modelFlashDesc"), false],
     // Partner models appear only when the admin enabled them; paid plans only.
     ...(config?.partnerModels ?? []).map(
-      (m) => [m.key, m.label, lang === "az" ? m.desc.az : m.desc.en, locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro")] as const
+      (m) => [m.key, m.label, lang === "az" ? m.desc.az : fromEn(m.desc.en, lang), locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro")] as const
     ),
   ];
   const efforts = [
@@ -419,7 +420,7 @@ function ModelSheet({
       <div className="sheet" role="dialog" aria-modal="true" aria-label={t("modelSheetTitle")} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" />
         <div className="sheet-head">
-          <button className="icon-btn sheet-x" onClick={onClose} aria-label="Bağla">
+          <button className="icon-btn sheet-x" onClick={onClose} aria-label={t("close")}>
             <IconX size={18} />
           </button>
           <h3>{t("modelSheetTitle")}</h3>

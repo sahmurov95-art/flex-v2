@@ -1,3 +1,4 @@
+import { tNow } from "./lib-i18n";
 import { Marked } from "marked";
 import DOMPurify from "dompurify";
 import hljs from "highlight.js/lib/core";
@@ -56,11 +57,11 @@ function fileCard(text: string): string {
   const type = String(head.type || "").toLowerCase();
   const meta = FILE_META[type];
   const body = nl < 0 ? "" : text.slice(nl + 1).replace(/^---\s*\n/, "");
-  if (!meta) return `<div class="file-card pending"><span class="file-ico">${FILE_ICON}</span><span class="file-info"><b>Fayl hazırlanır…</b></span></div>`;
+  if (!meta) return `<div class="file-card pending"><span class="file-ico">${FILE_ICON}</span><span class="file-info"><b>${tNow("filePreparing")}</b></span></div>`;
   const name = String(head.name || "Flex").replace(/\.(docx|pdf|xlsx|pptx)$/i, "").slice(0, 80);
   const payload = encodeURIComponent(JSON.stringify({ type, name, content: body }));
   const lines = body.split("\n").filter((l) => l.trim()).length;
-  return `<div class="file-card" data-file="${payload}"><span class="file-ico" style="color:${meta.color}">${FILE_ICON}</span><span class="file-info"><b>${escape(name)}.${type}</b><span>${meta.label} · ${lines} sətir</span></span><button class="file-dl" data-download>${DL_ICON}<span>Yüklə</span></button></div>`;
+  return `<div class="file-card" data-file="${payload}"><span class="file-ico" style="color:${meta.color}">${FILE_ICON}</span><span class="file-info"><b>${escape(name)}.${type}</b><span>${meta.label} · ${tNow("fileLines", { n: lines })}</span></span><button class="file-dl" data-download>${DL_ICON}<span>${tNow("download")}</span></button></div>`;
 }
 
 /** True when the text between $…$ looks like math rather than prices ("$5 and $10"). */
@@ -116,7 +117,7 @@ const marked = new Marked({
         html = escape(text);
       }
       const previewable = language === "html" || language === "svg" || (language === "xml" && /<svg[\s>]/i.test(text));
-      const preview = previewable ? `<button class="code-copy" data-preview>${PLAY_ICON}<span>Önizlə</span></button>` : "";
+      const preview = previewable ? `<button class="code-copy" data-preview>${PLAY_ICON}<span>${tNow("previewBtn")}</span></button>` : "";
       return `<div class="code-block"><div class="code-head"><span>${escape(language || "code")}</span><span class="code-actions">${preview}<button class="code-copy" data-copy>${COPY_ICON}<span>Kopyala</span></button></span></div><pre><code class="hljs">${html}</code></pre></div>`;
     },
     link({ href, text }) {

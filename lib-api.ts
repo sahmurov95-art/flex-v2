@@ -1,3 +1,4 @@
+import { localizeServer } from "./lib-i18n";
 // Thin, typed client for the Flex server.
 
 export interface User {
@@ -117,7 +118,7 @@ async function handle<T>(res: Response): Promise<T> {
       session.clear();
       window.dispatchEvent(new Event("flex:logout"));
     }
-    throw new ApiError(res.status, data?.error || "Xəta baş verdi. Yenidən cəhd edin.", data?.code);
+    throw new ApiError(res.status, localizeServer(data?.error || "Xəta baş verdi. Yenidən cəhd edin."), data?.code);
   }
   return data as T;
 }
@@ -133,7 +134,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
-    throw new ApiError(0, "İnternet bağlantısını yoxlayın.");
+    throw new ApiError(0, localizeServer("İnternet bağlantısını yoxlayın."));
   }
   return handle<T>(res);
 }
@@ -154,7 +155,7 @@ export async function streamChat(body: object, onEvent: (e: ChatEvent) => void, 
     res = await fetch("/api/chat", { method: "POST", headers: headers(), body: JSON.stringify(body), signal });
   } catch (e) {
     if ((e as Error).name === "AbortError") return;
-    throw new ApiError(0, "İnternet bağlantısını yoxlayın.");
+    throw new ApiError(0, localizeServer("İnternet bağlantısını yoxlayın."));
   }
   if (!res.ok || !res.body) {
     await handle(res);
@@ -175,7 +176,9 @@ export async function streamChat(body: object, onEvent: (e: ChatEvent) => void, 
         for (const line of chunk.split("\n")) {
           if (!line.startsWith("data: ")) continue;
           try {
-            onEvent(JSON.parse(line.slice(6)));
+            const ev = JSON.parse(line.slice(6));
+            if (ev?.type === "error" && typeof ev.error === "string") ev.error = localizeServer(ev.error);
+            onEvent(ev);
           } catch {
             /* skip malformed */
           }
@@ -201,15 +204,15 @@ export function fileToAttachment(
     const isPdf = file.type === "application/pdf" || ext === "pdf";
     const isText = !isImage && !isPdf && (TEXT_EXT.includes(ext) || file.type.startsWith("text/"));
     if (!isImage && !isPdf && !isText)
-      return reject(new Error("Bu fayl növü dəstəklənmir. Şəkil, PDF və ya mətn/kod faylı seçin."));
-    if (file.size > 7 * 1024 * 1024) return reject(new Error("Fayl 7 MB-dan böyük olmamalıdır."));
+      return reject(new Error(localizeServer("Bu fayl növü dəstəklənmir. Şəkil, PDF və ya mətn/kod faylı seçin.")));
+    if (file.size > 7 * 1024 * 1024) return reject(new Error(localizeServer("Fayl 7 MB-dan böyük olmamalıdır.")));
     const mimeType = isImage ? file.type : isPdf ? "application/pdf" : "text/plain";
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result);
       resolve({ data: url.split(",")[1], mimeType, preview: isImage ? url : "", name: file.name, kind: isImage ? "image" : "file" });
     };
-    reader.onerror = () => reject(new Error("Fayl oxunmadı."));
+    reader.onerror = () => reject(new Error(localizeServer("Fayl oxunmadı.")));
     reader.readAsDataURL(file);
   });
 }

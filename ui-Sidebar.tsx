@@ -1,3 +1,4 @@
+import { tNow } from "./lib-i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as React from "react";
 import { Badge, useBadge } from "./lib-badge";
@@ -176,7 +177,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           <FlexMark size={26} />
           Flex
         </div>
-        <button className="icon-btn" onClick={onClose} aria-label="Paneli bağla">
+        <button className="icon-btn" onClick={onClose} aria-label={t("closeSidebar")}>
           <IconSidebar />
         </button>
       </div>
@@ -504,5 +505,5 @@ function SidebarResizer() {
       /* ignore */
     }
   };
-  return <div className="sb-resizer" onPointerDown={start} onDoubleClick={reset} role="separator" aria-orientation="vertical" aria-label="Menyunun eni" />;
+  return <div className="sb-resizer" onPointerDown={start} onDoubleClick={reset} role="separator" aria-orientation="vertical" aria-label={tNow("sidebarWidth")} />;
 }

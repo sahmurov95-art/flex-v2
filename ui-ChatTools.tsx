@@ -1,3 +1,4 @@
+import { localizeServer, tNow } from "./lib-i18n";
 /**
  * Chat header tools: usage ring (+ usage sheet), files in this chat (+ download all),
  * and the "⋯" menu (new chat, pin, find, outline, share, rename, project, archive, delete).
@@ -184,7 +185,7 @@ function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
     <>
       {u.adminPreview && <div className="usage-note">{t("usageAdminNote")}</div>}
       {warn && <div className="usage-warn">{warn}</div>}
-      <div className="usage-plan-head"><span>{t("usagePlan")}</span><b>{u.plan.name}</b></div>
+      <div className="usage-plan-head"><span>{t("usagePlan")}</span><b>{localizeServer(u.plan.name)}</b></div>
       <Bar label={t("usageToday")} p={dailyP} sub={`${u.daily.used} / ${u.daily.limit} ${t("usageMsgs")} · ${t("usageResetsIn")} ${resetIn(u.daily.resetAt)} (${fmt(u.daily.resetAt, false)})`} />
       <div className="sheet-label">{t("usageMonthly")}</div>
       <Bar label={t("usageCredits")} p={creditsP} sub={`${u.credits.left} ${t("usageLeft")} · ${t("usageRefill")} ${fmt(u.credits.refillAt, true)}`} />
@@ -193,7 +194,7 @@ function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
       {!isIosApp() && <button className="usage-upgrade" onClick={goUpgrade}>
         <IconPlus size={18} />
         <span>{u.plan.id === "free" ? t("upgrade") : t("usageBuy")}</span>
-        <span className="usage-plan">{u.plan.name}</span>
+        <span className="usage-plan">{localizeServer(u.plan.name)}</span>
       </button>}
     </>
   );
@@ -262,7 +263,7 @@ export function collectFiles(messages: Message[]): FileItem[] {
   for (const m of messages) {
     if (m.media_url && (m.kind === "image" || m.kind === "video")) {
       const n = m.kind === "image" ? ++img : ++vid;
-      out.push({ kind: "media", type: m.kind, url: m.media_url, ext: extOf(m.media_url, m.kind === "image" ? "png" : "mp4"), name: `${m.kind === "image" ? "Şəkil" : "Video"} ${n}` });
+      out.push({ kind: "media", type: m.kind, url: m.media_url, ext: extOf(m.media_url, m.kind === "image" ? "png" : "mp4"), name: `${tNow(m.kind === "image" ? "mediaImage" : "mediaVideo")} ${n}` });
     }
     const att = m.meta?.attachmentUrl;
     if (typeof att === "string" && att) {
@@ -271,7 +272,7 @@ export function collectFiles(messages: Message[]): FileItem[] {
     }
     if (m.role !== "assistant" || !m.content) continue;
     for (const mm of m.content.matchAll(/!\[[^\]]*\]\((\/[^)\s]+)\)/g)) {
-      out.push({ kind: "media", type: "image", url: mm[1], ext: extOf(mm[1], "png"), name: `Şəkil ${++img}` });
+      out.push({ kind: "media", type: "image", url: mm[1], ext: extOf(mm[1], "png"), name: `${tNow("mediaImage")} ${++img}` });
     }
     for (const b of m.content.matchAll(/```([\w+-]*)[^\n]*\n([\s\S]*?)```/g)) {
       const lang = (b[1] || "").toLowerCase();

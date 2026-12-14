@@ -1,3 +1,4 @@
+import { useApp } from "./state";
 import { useEffect, useState } from "react";
 import { IconX, IconRefresh } from "./ui-Icons";
 
@@ -7,6 +8,7 @@ import { IconX, IconRefresh } from "./ui-Icons";
  * Flex's session, cookies or storage, or navigate the app.
  */
 export function PreviewOverlay() {
+  const { t } = useApp();
   const [code, setCode] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
 
@@ -27,20 +29,20 @@ export function PreviewOverlay() {
     : code;
 
   return (
-    <div className="preview" role="dialog" aria-modal="true" aria-label="Önizləmə">
+    <div className="preview" role="dialog" aria-modal="true" aria-label={t("preview")}>
       <div className="preview-bar">
-        <span className="preview-title">Önizləmə</span>
-        <button className="icon-btn" onClick={() => setNonce((n) => n + 1)} aria-label="Yenidən işə sal" title="Yenidən işə sal">
+        <span className="preview-title">{t("preview")}</span>
+        <button className="icon-btn" onClick={() => setNonce((n) => n + 1)} aria-label={t("rerun")} title={t("rerun")}>
           <IconRefresh size={18} />
         </button>
-        <button className="icon-btn" onClick={() => setCode(null)} aria-label="Bağla">
+        <button className="icon-btn" onClick={() => setCode(null)} aria-label={t("close")}>
           <IconX size={20} />
         </button>
       </div>
       <iframe
         key={nonce}
         className="preview-frame"
-        title="Önizləmə"
+        title={t("preview")}
         sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock allow-popups"
         srcDoc={doc}
       />

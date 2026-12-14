@@ -1,3 +1,4 @@
+import { tNow } from "./lib-i18n";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
@@ -80,7 +81,7 @@ function Card({ item, onUse, compact }: { item: ShowcaseItem; onUse?: (item: Sho
         ) : (
           <img src={item.media_url} alt={item.prompt} loading="lazy" />
         )}
-        <span className="sc-tag">{item.kind === "video" ? "Video" : lang === "az" ? "Şəkil" : lang === "tr" ? "Görsel" : "Image"}</span>
+        <span className="sc-tag">{tNow(item.kind === "video" ? "mediaVideo" : "mediaImage")}</span>
       </div>
       {!compact && <figcaption className="sc-prompt">{item.prompt}</figcaption>}
       {onUse && (
@@ -105,7 +106,7 @@ export function ShowcaseGallery({ kind, onUse }: { kind: "image" | "video"; onUs
     ) : null;
   return (
     <div className="sc-wrap">
-      <div className="sc-title faint">Flex ilə yaradılıb</div>
+      <div className="sc-title faint">{tNow("madeWithFlex")}</div>
       <div className="sc-row">
         {items.map((it) => (
           <Card key={it.id} item={it} onUse={onUse} />
@@ -121,7 +122,7 @@ export function ShowcaseStrip({ title }: { title?: string } = {}) {
   if (!items?.length) return null;
   return (
     <div className="sc-wrap" style={{ marginTop: 26 }}>
-      <div className="settings-label">{title || "Flex ilə yaradılıb"}</div>
+      <div className="settings-label">{title || tNow("madeWithFlex")}</div>
       <div className="sc-row">
         {items.slice(0, 8).map((it) => (
           <Card key={it.id} item={it} />

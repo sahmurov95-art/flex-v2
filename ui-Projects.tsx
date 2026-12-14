@@ -1,3 +1,4 @@
+import { localizeServer } from "./lib-i18n";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { api, TEXT_EXT } from "./lib-api";
@@ -131,7 +132,7 @@ export function ProjectPage({ id, onNavigate, setTitle }: { id: string; onNaviga
   const upload = async (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
       if (file.size > 8 * 1024 * 1024) {
-        toast(`${file.name}: 8 MB-dan böyükdür`);
+        toast(t("fileTooBigN", { name: file.name, n: 8 }));
         continue;
       }
       setUploading((n) => n + 1);
@@ -139,7 +140,7 @@ export function ProjectPage({ id, onNavigate, setTitle }: { id: string; onNaviga
         const data = await new Promise<string>((res, rej) => {
           const r = new FileReader();
           r.onload = () => res(String(r.result).split(",")[1] ?? "");
-          r.onerror = () => rej(new Error("Fayl oxunmadı."));
+          r.onerror = () => rej(new Error(localizeServer("Fayl oxunmadı.")));
           r.readAsDataURL(file);
         });
         const r = await api<{ file: ProjectFile }>(`/projects/${id}/files`, { body: { name: file.name, mimeType: file.type || "application/octet-stream", data } });

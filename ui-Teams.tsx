@@ -68,7 +68,7 @@ export function TeamSection() {
           <li><IconCheck size={16} /> {t("teamPerk2")}</li>
           <li><IconCheck size={16} /> {t("teamPerk3")}</li>
         </ul>
-        <a className="btn btn-primary" href={`mailto:info@flexmind.app?subject=${encodeURIComponent("Flex komanda planı")}&body=${encodeURIComponent(`Şirkət:\nNəfər sayı:\nƏlaqə: ${user?.email ?? ""}\n`)}`}>
+        <a className="btn btn-primary" href={`mailto:info@flexmind.app?subject=${encodeURIComponent(t("teamMailSubject"))}&body=${encodeURIComponent(t("teamMailBody", { email: user?.email ?? "" }))}`}>
           {t("teamContact")}
         </a>
       </div>
@@ -123,7 +123,7 @@ export function TeamSection() {
         <>
           <div className="settings-label" style={{ marginTop: 20 }}>{t("teamInvite")}</div>
           <form className="team-invite" onSubmit={invite}>
-            <input className="input" type="email" required placeholder="ad@sirket.az" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="input" type="email" required placeholder={t("teamEmailPh")} value={email} onChange={(e) => setEmail(e.target.value)} />
             <button className="btn btn-primary" disabled={busy || !email}>
               <IconPlus size={16} /> {t("teamInviteBtn")}
             </button>

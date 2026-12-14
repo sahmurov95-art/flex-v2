@@ -1,3 +1,4 @@
+import { localizeServer } from "./lib-i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError, streamChat } from "./lib-api";
 import type { Message } from "./lib-api";
@@ -203,7 +204,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   const errorText = (e: unknown) => {
     if (e instanceof ApiError && e.code === "INSUFFICIENT_CREDITS") return `${t("outOfCredits")}. ${e.message}`;
-    return (e as Error).message || "Xəta baş verdi.";
+    return (e as Error).message || t("error");
   };
 
   // ---- Chat ----------------------------------------------------------------
@@ -354,7 +355,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         }
         if (s.status === "failed") {
           playSound("error");
-          patchLast((m) => ({ ...m, kind: "text", pending: false, error: s.error || "Video yaradılmadı." }));
+          patchLast((m) => ({ ...m, kind: "text", pending: false, error: localizeServer(s.error || "Video yaradılmadı.") }));
           api<{ user: { credits: number } }>("/auth/me").then((u) => setCredits(u.user.credits)).catch(() => {});
           return;
         }

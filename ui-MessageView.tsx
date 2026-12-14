@@ -1,3 +1,4 @@
+import { fromEn, tNow } from "./lib-i18n";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { MouseEvent } from "react";
@@ -161,7 +162,7 @@ async function downloadFile(btn: HTMLElement) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     if (label) label.textContent = "✓";
   } catch (err) {
-    if (label) label.textContent = "Xəta";
+    if (label) label.textContent = tNow("error");
     window.dispatchEvent(new CustomEvent("flex:toast", { detail: (err as Error).message }));
   } finally {
     delete btn.dataset.busy;
@@ -188,7 +189,7 @@ function onMarkdownClick(e: MouseEvent<HTMLDivElement>) {
     const label = btn.querySelector("span");
     if (label) {
       const prev = label.textContent;
-      label.textContent = "Kopyalandı ✓";
+      label.textContent = `${tNow("copied")} ✓`;
       btn.classList.add("copied");
       setTimeout(() => btn.classList.remove("copied"), 1500);
       setTimeout(() => (label.textContent = prev), 1500);
@@ -561,7 +562,7 @@ function RetryModelSheet({ current, onPick, onClose }: { current: string; onPick
     ...(paid
       ? (config?.partnerModels ?? [])
           .filter((p) => !p.proOnly || user?.isAdmin || user?.plan === "pro")
-          .map((p) => [p.key, p.label, lang === "az" ? p.desc.az : p.desc.en] as [string, string, string])
+          .map((p) => [p.key, p.label, lang === "az" ? p.desc.az : fromEn(p.desc.en, lang)] as [string, string, string])
       : []),
   ];
   return createPortal(
