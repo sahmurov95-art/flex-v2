@@ -2144,3 +2144,4 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .meter-cells i { display: block; height: 10px; border-radius: 3px; background: var(--bg-active); transition: background 0.5s var(--ease), box-shadow 0.5s var(--ease); }
 [data-theme="light"] .meter-cells i:not([style]) { background: rgba(0,0,0,0.07); }
 @media (prefers-reduced-motion: reduce) { .usage-ring.hot { animation: none; } }
+.sheet { overscroll-behavior: contain; }
