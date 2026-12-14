@@ -7,7 +7,7 @@ import { enhanceRendered, renderMarkdown } from "./lib-markdown";
 import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
+import { IconAlert, IconBulb, IconChevronDown, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
 import { canSpeak, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
@@ -364,7 +364,10 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
             ))}
           </div>
         )}
-        {waiting && !(Array.isArray(m.meta?.tools) && m.meta.tools.length) && (
+        {typeof m.meta?.thoughts === "string" && m.meta.thoughts.trim() && (
+          <ThoughtBlock text={m.meta.thoughts} ms={m.meta.thinkMs as number | undefined} live={!!m.pending && !m.content} />
+        )}
+        {waiting && !(Array.isArray(m.meta?.tools) && m.meta.tools.length) && !(typeof m.meta?.thoughts === "string" && m.meta.thoughts) && (
           <div className="thinking">
             <FlexMark size={18} className="think-mark" />
             <span className="shimmer">{t("thinking")}…</span>
@@ -508,3 +511,23 @@ export const MessageView = memo(
     a.onEdit === b.onEdit &&
     a.onFeedback === b.onFeedback
 );
+
+/** Claude-style "Thought for 8 s" — collapsed by default; while thinking it shows the latest line live. */
+function ThoughtBlock({ text, ms, live }: { text: string; ms?: number; live: boolean }) {
+  const { t } = useApp();
+  const [open, setOpen] = useState(false);
+  const secs = ms ? Math.max(1, Math.round(ms / 1000)) : 0;
+  // Gemini summaries start with a bold heading per step ("**Checking the facts**"); show the latest as the live label.
+  const heads = [...text.matchAll(/\*\*([^*]{3,80})\*\*/g)].map((x) => x[1].trim());
+  const label = live ? heads[heads.length - 1] || t("thinking") : secs ? t("thoughtFor", { s: String(secs) }) : t("thoughtDone");
+  return (
+    <div className={`thought${open ? " open" : ""}${live ? " live" : ""}`}>
+      <button className="thought-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        {live ? <FlexMark size={16} className="think-mark" /> : <IconBulb size={15} />}
+        <span className={live ? "shimmer" : ""}>{label}{live ? "…" : ""}</span>
+        <IconChevronDown size={14} className="thought-chev" />
+      </button>
+      {open && <div className="thought-body">{text.replace(/\*\*/g, "")}</div>}
+    </div>
+  );
+}

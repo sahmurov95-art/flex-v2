@@ -447,6 +447,10 @@ export function chatRouter(): Router {
       let full = "";
       const sources = new Map<string, string>();
       const toolsUsed: string[] = [];
+      // "Thought for 8 s": the model's thought summaries (Gemini includeThoughts) + how long it thought.
+      let thoughts = "";
+      let thinkStart = 0;
+      let thinkMs = 0;
       const proposals: Proposal[] = [];
       const tokens = { input: 0, output: 0 };
       let usedModel = model.id;
@@ -517,13 +521,16 @@ export function chatRouter(): Router {
                 config: {
                   abortSignal: abort.signal,
                   systemInstruction: instruction,
-                  ...(research || effort === "max"
-                    ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } }
-                    : effort === "deep"
-                      ? { thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } }
-                      : effort === "fast"
-                        ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-                        : {}),
+                  thinkingConfig: {
+                    includeThoughts: true,
+                    ...(research || effort === "max"
+                      ? { thinkingLevel: ThinkingLevel.XHIGH }
+                      : effort === "deep"
+                        ? { thinkingLevel: ThinkingLevel.HIGH }
+                        : effort === "fast"
+                          ? { thinkingLevel: ThinkingLevel.LOW }
+                          : {}),
+                  },
                   ...(research ? { tools: [{ googleSearch: {} }] } : {}),
                   ...(analyze ? { tools: [{ codeExecution: {} }] } : {}),
                   ...(toolkit ? { tools: [{ functionDeclarations: toolkit.declarations as any }] } : {}),
@@ -533,14 +540,24 @@ export function chatRouter(): Router {
               for await (const chunk of stream) {
                 if (chunk.usageMetadata) usage = chunk.usageMetadata;
                 if (abort.signal.aborted) break;
+                // Thought summaries come as parts marked `thought` (chunk.text leaves them out).
+                for (const p of chunk.candidates?.[0]?.content?.parts ?? []) {
+                  if (p.thought && p.text && thoughts.length < 6000) {
+                    if (!thinkStart) thinkStart = Date.now();
+                    thoughts += p.text;
+                    send({ type: "thought", text: p.text });
+                  }
+                }
                 const text = chunk.text;
                 if (text) {
+                  if (thinkStart && !thinkMs) thinkMs = Date.now() - thinkStart;
                   full += text;
                   send({ type: "delta", text });
                 }
                 // Keep the model's raw parts (incl. thought signatures) to send back with tool results.
                 for (const p of chunk.candidates?.[0]?.content?.parts ?? []) {
                   modelParts.push(p);
+                  if (p.thought) continue;
                   // Code execution: show the code, its output and any chart it drew, inline in the answer.
                   let extra = "";
                   if (p.executableCode?.code) extra = `\n\n\`\`\`python\n${p.executableCode.code.trim()}\n\`\`\`\n`;
@@ -606,6 +623,7 @@ export function chatRouter(): Router {
               model: partnerDone && partner ? partner.key : modelKey,
               ...(sourceList.length ? { sources: sourceList } : {}),
               ...(toolsUsed.length ? { tools: [...new Set(toolsUsed)] } : {}),
+              ...(thoughts.trim() ? { thoughts: thoughts.trim().slice(0, 6000), thinkMs: thinkMs || (thinkStart ? Date.now() - thinkStart : 0) } : {}),
               ...(proposals.length ? { proposals } : {}),
               ...(prevVersions.length ? { versions: prevVersions } : {}),
             },

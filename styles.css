@@ -1863,3 +1863,11 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 @media (max-width: 420px) { .lp-top select.lp-lang { max-width: 96px !important; } }
 .lp-langbtn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ice-border, var(--border)); background: var(--ice-bg, var(--bg-elev)); box-shadow: var(--ice-shadow, none); font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; flex: none; }
 .lp-langbtn select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+
+/* "Thought for 8 s" block */
+.thought { margin: 0 0 10px; }
+.thought-head { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 6px; margin-left: -6px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; }
+.thought-head:hover { background: var(--bg-hover); color: var(--text); }
+.thought-chev { transition: transform 0.2s ease; opacity: 0.7; }
+.thought.open .thought-chev { transform: rotate(180deg); }
+.thought-body { margin: 6px 0 4px; padding: 10px 14px; border-left: 2px solid var(--border-strong); color: var(--text-2); font-size: 14px; line-height: 1.6; white-space: pre-wrap; max-height: 320px; overflow: auto; animation: soft-in 0.2s ease both; }

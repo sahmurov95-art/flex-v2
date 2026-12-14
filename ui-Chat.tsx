@@ -249,6 +249,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           }
           else if (ev.type === "proposal")
             patchLast((m) => ({ ...m, meta: { ...m.meta, proposals: [...((m.meta.proposals as unknown[]) ?? []), ev.proposal] } }));
+          else if (ev.type === "thought")
+            patchLast((m) => ({
+              ...m,
+              meta: { ...m.meta, thoughts: String(m.meta.thoughts ?? "") + ev.text, thinkStartedAt: (m.meta.thinkStartedAt as number) ?? Date.now() },
+            }))
           else if (ev.type === "tool")
             patchLast((m) => ({ ...m, meta: { ...m.meta, tools: [...((m.meta.tools as string[]) ?? []), ev.label] } }));
           else if (ev.type === "delta") {
@@ -259,7 +264,13 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
                 flushRaf.current = 0;
                 const add = pendingText.current;
                 pendingText.current = "";
-                if (add) patchLast((m) => ({ ...m, content: m.content + add }));
+                if (add)
+                  patchLast((m) => ({
+                    ...m,
+                    content: m.content + add,
+                    // the answer started → thinking is over: freeze "Thought for N s"
+                    meta: m.meta.thinkStartedAt && !m.meta.thinkMs ? { ...m.meta, thinkMs: Date.now() - (m.meta.thinkStartedAt as number) } : m.meta,
+                  }));
               });
           }
           else if (ev.type === "done")
