@@ -7,7 +7,7 @@ import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconCheck, IconCode, IconPaperclip, IconGlobe, IconImage, IconMic, IconBranch, IconPencil, IconVideo } from "./ui-Icons";
 import type { PublicPlan } from "./ui-Plans";
-import { ShowcaseStrip } from "./ui-Showcase";
+import { ShowcaseStrip, useShowcase } from "./ui-Showcase";
 
 /** Public home page for visitors who are not signed in (also what Creem/Google reviewers see). */
 export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void }) {
@@ -51,13 +51,18 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
           <FlexMark size={26} /> Flex
         </a>
         <span style={{ flex: 1 }} />
-        <select className="input lang-select lp-lang" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t("sLanguage")}>
-          {LANGUAGES.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.name}
-            </option>
-          ))}
-        </select>
+        {/* Compact picker: globe + language code; the real (native) list opens on tap. */}
+        <label className="lp-langbtn" title={t("sLanguage")}>
+          <IconGlobe size={16} />
+          <span>{lang.split("-")[0].toUpperCase()}</span>
+          <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t("sLanguage")}>
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <button className="btn btn-ghost" onClick={() => onAuth("login")}>
           {t("lpLogin")}
         </button>
@@ -102,12 +107,7 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
       <section className="lp-section lp-modes">
         <h2>{t("lpModesTitle")}</h2>
         <p className="lp-sub">{t("lpModesText")}</p>
-        <div className="ws-tabs lp-ws" aria-hidden>
-          <span className="on"><IconPencil size={15} /> {t("wsText")}</span>
-          <span><IconImage size={15} /> {t("wsImage")}</span>
-          <span><IconVideo size={15} /> {t("wsVideo")}</span>
-          <span><IconCode size={15} /> {t("wsCode")}</span>
-        </div>
+        <ModesDemo />
       </section>
 
       <section className="lp-section">
@@ -125,9 +125,7 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
         </div>
       </section>
 
-      <section className="lp-section">
-        <ShowcaseStrip title={t("lpShowcase")} />
-      </section>
+      <LandingShowcase title={t("lpShowcase")} />
 
       <section className="lp-section" id="plans">
         <h2>{t("lpPricingTitle")}</h2>
@@ -249,5 +247,50 @@ function WhatsAppIcon() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3z" />
     </svg>
+  );
+}
+
+/** "One window, four modes": tap a mode → an example request and what Flex gives back (true, no fake results). */
+function ModesDemo() {
+  const { t } = useApp();
+  const [mode, setMode] = useState<"text" | "image" | "video" | "code">("text");
+  const modes = [
+    { id: "text", icon: IconPencil, label: t("wsText"), ask: t("lpDemoTextAsk"), get: t("lpDemoTextGet") },
+    { id: "image", icon: IconImage, label: t("wsImage"), ask: t("lpDemoImageAsk"), get: t("lpDemoImageGet") },
+    { id: "video", icon: IconVideo, label: t("wsVideo"), ask: t("lpDemoVideoAsk"), get: t("lpDemoVideoGet") },
+    { id: "code", icon: IconCode, label: t("wsCode"), ask: t("lpDemoCodeAsk"), get: t("lpDemoCodeGet") },
+  ] as const;
+  const cur = modes.find((m) => m.id === mode)!;
+  return (
+    <div className="lp-demo">
+      <div className="ws-tabs lp-ws" role="tablist">
+        {modes.map((m) => (
+          <button key={m.id} role="tab" aria-selected={mode === m.id} className={mode === m.id ? "on" : ""} onClick={() => setMode(m.id)}>
+            <m.icon size={15} /> {m.label}
+          </button>
+        ))}
+      </div>
+      <div className="lp-demo-card" key={mode}>
+        <div className="lp-demo-ask">{cur.ask}</div>
+        <div className="lp-demo-get">
+          <span className="lp-demo-mark"><FlexMark size={18} /></span>
+          <p>{cur.get}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Real examples made with Flex (chosen by the owner); the whole section hides while there are none. */
+function LandingShowcase({ title }: { title: string }) {
+  const items = useShowcase();
+  if (!items?.length) return null;
+  return (
+    <section className="lp-section">
+      <h2>{title}</h2>
+      <div className="lp-showcase">
+        <ShowcaseStrip title=" " />
+      </div>
+    </section>
   );
 }

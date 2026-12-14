@@ -1844,3 +1844,22 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .inbox-filter { margin: 0 0 12px; width: fit-content; }
 .badge.src-viv { background: color-mix(in srgb, #6f9bff 22%, transparent); color: #9fbcff; }
 [data-theme="light"] .badge.src-viv { color: #2f5fd0; }
+
+/* Landing — interactive modes demo, centred showcase, compact language picker */
+.lp-ws { pointer-events: auto; }
+.lp-ws button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 14px; color: var(--text-2); cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease; }
+.lp-ws button.on { background: var(--ice-bg, var(--bg-elev)); color: var(--text); box-shadow: var(--ice-shadow, var(--shadow)); }
+.lp-demo { max-width: 560px; margin: 0 auto; }
+.lp-demo-card { margin-top: 14px; padding: 18px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--bg-elev); text-align: left; display: grid; gap: 14px; animation: soft-in 0.3s ease both; }
+.lp-demo-ask { justify-self: end; max-width: 85%; padding: 10px 14px; border-radius: 18px 18px 6px 18px; background: var(--bg-user); font-size: 15px; line-height: 1.45; }
+.lp-demo-get { display: flex; gap: 10px; align-items: flex-start; }
+.lp-demo-get p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text); }
+.lp-demo-mark { flex: none; margin-top: 2px; }
+.lp-showcase { display: flex; justify-content: center; }
+.lp-showcase .sc-wrap { margin-top: 6px !important; }
+.lp-showcase .sc-wrap > .settings-label { display: none; }
+.lp-showcase .sc-row { justify-content: center; }
+.lp-top select.lp-lang { width: auto !important; min-width: 0; max-width: 118px !important; }
+@media (max-width: 420px) { .lp-top select.lp-lang { max-width: 96px !important; } }
+.lp-langbtn { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ice-border, var(--border)); background: var(--ice-bg, var(--bg-elev)); box-shadow: var(--ice-shadow, none); font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; flex: none; }
+.lp-langbtn select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
