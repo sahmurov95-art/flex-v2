@@ -68,7 +68,12 @@ function headline(u: Usage): number {
   const creditsUsed = u.credits.monthly > 0 ? pct(u.credits.monthly - Math.min(u.credits.left, u.credits.monthly), u.credits.monthly) : 0;
   return Math.max(pct(u.daily.used, u.daily.limit), creditsUsed);
 }
-const ringColor = (p: number) => (p >= 90 ? "#e5534b" : p >= 70 ? "#e0a030" : "var(--accent-2)");
+/** Flex "heat" colour: blue while there's plenty left → violet → magenta → red as it fills up. */
+export const heat = (p: number, alpha = 1) => {
+  const t = Math.max(0, Math.min(1, p / 100));
+  const h = 212 + 148 * t; // 212 blue … 360 red (through violet / magenta)
+  return `hsla(${Math.round(h % 360)}, ${Math.round(82 + 8 * t)}%, ${Math.round(62 - 6 * t)}%, ${alpha})`;
+};
 
 export function UsageRing({ tick }: { tick: number }) {
   const u = useUsage(tick);
@@ -76,24 +81,29 @@ export function UsageRing({ tick }: { tick: number }) {
   const load = useCallback(() => void loadUsage(), []);
   if (!u || u.unlimited) return null;
   const p = headline(u);
-  const r = 13;
-  const c = 2 * Math.PI * r;
+  // Our own dial: 24 short ticks around the ring; used ticks glow from blue to red.
+  const N = 24;
+  const on = Math.round((p / 100) * N);
   return (
     <>
-      <button className="usage-ring" onClick={() => setOpen(true)} aria-label={`${p}%`}>
-        <svg width="32" height="32" viewBox="0 0 32 32">
-          <circle cx="16" cy="16" r={r} fill="none" stroke="var(--border-strong)" strokeWidth="3" />
-          <circle
-            cx="16"
-            cy="16"
-            r={r}
-            fill="none"
-            stroke={ringColor(p)}
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeDasharray={`${(c * p) / 100} ${c}`}
-            transform="rotate(-90 16 16)"
-          />
+      <button className={`usage-ring${p >= 90 ? " hot" : ""}`} onClick={() => setOpen(true)} aria-label={`${p}%`} style={{ ["--heat" as string]: heat(p) }}>
+        <svg width="34" height="34" viewBox="0 0 34 34">
+          {Array.from({ length: N }, (_, i) => {
+            const a = (i / N) * Math.PI * 2 - Math.PI / 2;
+            const r1 = 12.2, r2 = 15.6;
+            return (
+              <line
+                key={i}
+                x1={17 + r1 * Math.cos(a)}
+                y1={17 + r1 * Math.sin(a)}
+                x2={17 + r2 * Math.cos(a)}
+                y2={17 + r2 * Math.sin(a)}
+                stroke={i < on ? heat(((i + 1) / N) * 100) : "var(--border-strong)"}
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+            );
+          })}
         </svg>
         <span>{p}</span>
       </button>
@@ -201,14 +211,19 @@ function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
 }
 
 function Bar({ label, p, sub }: { label: string; p: number; sub: string }) {
+  // Segmented "cells" meter: each lit cell takes the heat colour of its position, so the bar turns from blue to red as it fills.
+  const N = 20;
+  const lit = p > 0 ? Math.max(1, Math.round((p / 100) * N)) : 0;
   return (
-    <div className="usage-card">
+    <div className="usage-card flex-meter" style={{ ["--heat" as string]: heat(p) }}>
       <div className="usage-row">
         <b>{label}</b>
-        <span>{p}%</span>
+        <span className="meter-pct">{p}%</span>
       </div>
-      <div className="usage-track">
-        <div className="usage-fill" style={{ width: `${p}%`, background: ringColor(p) === "var(--accent-2)" ? "var(--accent-grad)" : ringColor(p) }} />
+      <div className="meter-cells" role="meter" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}>
+        {Array.from({ length: N }, (_, i) => (
+          <i key={i} style={i < lit ? { background: heat(((i + 1) / N) * 100), boxShadow: `0 0 8px ${heat(((i + 1) / N) * 100, 0.45)}` } : undefined} />
+        ))}
       </div>
       <div className="usage-sub">{sub}</div>
     </div>

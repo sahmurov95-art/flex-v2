@@ -2059,8 +2059,8 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
   --accent-2: #a78bfa;
   --accent-grad: linear-gradient(90deg, #6d28d9 0%, #8b5cf6 55%, #c4b5fd 100%);
 }
-.usage-track, .proj-meter { background: rgba(139, 92, 246, 0.14) !important; }
-.proj-meter span { background: var(--accent-grad) !important; }
+.proj-meter { background: var(--bg-active) !important; }
+.proj-meter span { background: linear-gradient(90deg, hsl(212,82%,62%), hsl(270,85%,62%)) !important; }
 .thinking .shimmer { background: linear-gradient(90deg, var(--text-3) 0%, #b79cff 50%, var(--text-3) 100%) !important; background-size: 200% 100% !important; -webkit-background-clip: text !important; background-clip: text !important; }
 .media-pending { background: linear-gradient(110deg, var(--bg-elev) 30%, rgba(139, 92, 246, 0.16) 50%, var(--bg-elev) 70%) !important; background-size: 200% 100% !important; }
 /* thin purple loading line at the top while an answer is being written */
@@ -2128,3 +2128,19 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .saved-skel { height: 160px; border-radius: 18px; background: var(--bg-elev); opacity: 0.6; margin-top: 12px; }
 .msg.jump-hl { animation: jump-hl 2.4s ease-out; border-radius: 16px; }
 @keyframes jump-hl { 0%, 35% { background: rgba(139, 92, 246, 0.16); box-shadow: 0 0 0 8px rgba(139, 92, 246, 0.16); } 100% { background: transparent; box-shadow: 0 0 0 8px transparent; } }
+
+/* ===================== Usage meters — Flex "heat" design (2026-12-15) =====================
+   Blue when there is plenty left, through violet/magenta to red as it fills. Ring = tick dial, bars = cells. */
+.usage-ring svg, .topbar .usage-ring svg { position: absolute !important; inset: 0 !important; margin: auto !important; transform: none !important; width: 34px; height: 34px; }
+.usage-ring svg line { transition: stroke 0.5s var(--ease); }
+.usage-ring > span { color: var(--text); font-size: 10.5px; font-weight: 700; }
+.usage-ring.hot > span { color: var(--heat); }
+.usage-ring.hot { animation: heat-pulse 2.4s ease-in-out infinite; }
+@keyframes heat-pulse { 0%, 100% { box-shadow: var(--lg-shadow); } 50% { box-shadow: var(--lg-shadow), 0 0 14px -2px var(--heat); } }
+.flex-meter { background: linear-gradient(160deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01)) !important; border: 1px solid var(--border) !important; border-radius: 22px !important; }
+[data-theme="light"] .flex-meter { background: #fff !important; }
+.flex-meter .meter-pct { font-weight: 700; color: var(--heat); font-variant-numeric: tabular-nums; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--heat) 14%, transparent); }
+.meter-cells { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 12px 0 10px; }
+.meter-cells i { display: block; height: 10px; border-radius: 3px; background: var(--bg-active); transition: background 0.5s var(--ease), box-shadow 0.5s var(--ease); }
+[data-theme="light"] .meter-cells i:not([style]) { background: rgba(0,0,0,0.07); }
+@media (prefers-reduced-motion: reduce) { .usage-ring.hot { animation: none; } }
