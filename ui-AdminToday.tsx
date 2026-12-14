@@ -35,16 +35,16 @@ export function AdminToday({ newToday, users, onNavigate }: { newToday: number; 
   const weekS = week.reduce((n, d) => n + d.signups, 0);
 
   // Download a backup (accounts, plans, payments, teams, settings, finance — no chats or passwords).
-  const backup = async () => {
+  const backup = async (kind: "" | "chats" = "") => {
     setSaving(true);
     try {
       const t = session.token;
-      const r = await fetch("/api/admin/backup", { headers: t ? { Authorization: `Bearer ${t}` } : {} });
+      const r = await fetch(kind ? "/api/admin/backup/chats" : "/api/admin/backup", { headers: t ? { Authorization: `Bearer ${t}` } : {} });
       if (!r.ok) throw new Error(String(r.status));
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement("a");
       a.href = url;
-      a.download = `flex-backup-${new Date().toISOString().slice(0, 10)}.json.gz`;
+      a.download = kind ? `flex-chats-${new Date().toISOString().slice(0, 10)}.flexbk` : `flex-backup-${new Date().toISOString().slice(0, 10)}.json.gz`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch {
@@ -96,10 +96,14 @@ export function AdminToday({ newToday, users, onNavigate }: { newToday: number; 
           <p className="growth-note">Kukisiz, anonim sayılır: botlar sayılmır.</p>
         </div>
       )}
-      <button className="btn btn-secondary backup-btn" disabled={saving} onClick={backup}>
+      <button className="btn btn-secondary backup-btn" disabled={saving} onClick={() => backup()}>
         {saving ? <span className="spinner xs" /> : "⬇︎"} Ehtiyat nüsxəni yüklə
       </button>
       <p className="growth-note">Hesablar, planlar, ödənişlər, komandalar, ayarlar və maliyyə (söhbətlər və parollar daxil deyil). Hər gecə avtomatik admin e-poçtuna da göndərilir.</p>
+      <button className="btn btn-secondary backup-btn" disabled={saving} onClick={() => backup("chats")}>
+        {saving ? <span className="spinner xs" /> : "⬇︎"} Söhbət nüsxəsini yüklə
+      </button>
+      <p className="growth-note">Söhbətlər, layihələr və fayllar — şifrələnmiş (yalnız Railway-dəki BACKUP_KEY ilə açılır). Hər bazar ertəsi ~03:00 admin e-poçtuna da göndərilir. Şəkil və videolar daxil deyil.</p>
     </div>
   );
 }

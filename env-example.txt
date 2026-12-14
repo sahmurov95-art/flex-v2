@@ -7,6 +7,8 @@ GEMINI_API_KEY=
 
 # Ən azı 32 simvol təsadüfi mətn. Yaratmaq üçün: openssl rand -hex 32
 AUTH_SESSION_SECRET=
+# Optional: key for the encrypted weekly chat backup (any long random text). If empty, AUTH_SESSION_SECRET is used.
+BACKUP_KEY=
 
 # Saytın tam ünvanı (sonunda / olmadan)
 APP_URL=https://flex.example.com

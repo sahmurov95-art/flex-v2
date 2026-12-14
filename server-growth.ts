@@ -21,6 +21,7 @@ import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { actionMail, emailConfigured, sendEmail } from "./server-email.ts";
+import { buildChatBackup, emailChatBackup } from "./server-chatbackup.ts";
 
 // ---- Language the user's app is in (for e-mails) ------------------------------------------------
 
@@ -204,6 +205,20 @@ export function growthRouter(): Router {
     })
   );
 
+  // Admin: download the encrypted chat backup now.
+  r.get(
+    "/admin/backup/chats",
+    requireUser,
+    requireAdmin,
+    ah(async (_req, res) => {
+      const { file, name } = await buildChatBackup();
+      res.setHeader("Content-Type", "application/octet-stream");
+      res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+      res.setHeader("Cache-Control", "no-store");
+      res.send(file);
+    })
+  );
+
   // Poster frame for a video (public like the video itself; cached in the database after the first request).
   r.get(
     "/media/:id/poster",
@@ -243,6 +258,8 @@ export function startGrowthJobs() {
     if (config.isProd && now.getUTCHours() === 23 && lastBackupDay !== day) {
       lastBackupDay = day;
       emailBackup().catch((e) => console.warn("[backup]", (e as Error).message));
+      // Sunday 23:00 UTC = Monday ~03:00 Baku: weekly encrypted chat backup.
+      if (now.getUTCDay() === 0) emailChatBackup().catch((e) => console.warn("[chat-backup]", (e as Error).message));
     }
   }, 60 * 60_000);
 }
