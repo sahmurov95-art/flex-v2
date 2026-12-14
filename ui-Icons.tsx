@@ -93,6 +93,7 @@ export const IconArrowDown = make(<path d="M12 5v14M6 13l6 6 6-6" />);
 export const IconPencil = make(<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />);
 export const IconX = make(<path d="M6 6l12 12M18 6L6 18" />);
 export const IconChevronDown = make(<path d="M6 9l6 6 6-6" />);
+export const IconSwap = make(<path d="M7 7h11l-3-3M17 17H6l3 3" />);
 export const IconSidebar = make(
   <>
     <rect x="3" y="4" width="18" height="16" rx="3" />

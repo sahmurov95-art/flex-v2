@@ -7,7 +7,7 @@ import { enhanceRendered, renderMarkdown } from "./lib-markdown";
 import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconBulb, IconChevronDown, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
+import { IconAlert, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
 import { canSpeak, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
@@ -212,7 +212,7 @@ interface Props {
   m: Message;
   isLast: boolean;
   streaming: boolean;
-  onRetry?: () => void;
+  onRetry?: (model?: string) => void;
   /** Edit & resend a user message (only offered for saved chat messages). */
   onEdit?: (m: Message, text: string) => void;
   onFeedback?: (m: Message, value: 1 | -1 | 0) => void;
@@ -317,6 +317,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
   const speaking = useSpeaking(m.id);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
+  const [pickModel, setPickModel] = useState(false);
   const press = useLongPress(() => !m.pending && m.kind === "text" && m.content && setMenu(true));
   // Earlier answers kept on "regenerate": ‹ 1/2 › switches between them (null = latest).
   const versions = (Array.isArray(m.meta?.versions) ? m.meta.versions : []) as Array<{ content: string; meta?: { sources?: { url: string; title: string }[] } }>;
@@ -348,7 +349,12 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
             ...("share" in navigator
               ? [{ icon: <IconShare size={18} />, label: t("share"), run: () => void navigator.share({ text: shownContent }).catch(() => {}) }]
               : []),
-            ...(isLast && onRetry ? [{ icon: <IconRefresh size={18} />, label: t("retry"), run: onRetry }] : []),
+            ...(isLast && onRetry
+              ? [
+                  { icon: <IconRefresh size={18} />, label: t("retry"), run: () => onRetry() },
+                  { icon: <IconSwap size={18} />, label: t("retryOtherModel"), run: () => setPickModel(true) },
+                ]
+              : []),
             { icon: <IconTextSelect size={18} />, label: t("selectText"), run: () => selectAllIn(bodyRef.current) },
           ]}
         />
@@ -489,9 +495,17 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
               </>
             )}
             {isLast && onRetry && (
-              <button className="icon-btn sm" aria-label={t("retry")} title={t("retry")} onClick={onRetry}>
-                <IconRefresh size={16} />
-              </button>
+              <>
+                <button className="icon-btn sm" aria-label={t("retry")} title={t("retry")} onClick={() => onRetry()}>
+                  <IconRefresh size={16} />
+                </button>
+                <button className="icon-btn sm" aria-label={t("retryOtherModel")} title={t("retryOtherModel")} onClick={() => setPickModel(true)}>
+                  <IconSwap size={16} />
+                </button>
+              </>
+            )}
+            {pickModel && onRetry && (
+              <RetryModelSheet current={(m.meta?.model as string) || ""} onPick={(k) => onRetry(k)} onClose={() => setPickModel(false)} />
             )}
           </div>
         )}
@@ -529,5 +543,55 @@ function ThoughtBlock({ text, ms, live }: { text: string; ms?: number; live: boo
       </button>
       {open && <div className="thought-body">{text.replace(/\*\*/g, "")}</div>}
     </div>
+  );
+}
+
+/** "Retry with another model": Flex models + partner models the plan allows (the server checks again). */
+function RetryModelSheet({ current, onPick, onClose }: { current: string; onPick: (key: string) => void; onClose: () => void }) {
+  const { t, config, lang, user } = useApp();
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  const paid = !!user && (user.isAdmin || user.plan !== "free");
+  const list: Array<[string, string, string]> = [
+    ["flex-flash", t("modelFlash"), t("modelFlashDesc")],
+    ...(paid ? ([["flex-pro", t("modelPro"), t("modelProDesc")]] as Array<[string, string, string]>) : []),
+    ...(paid
+      ? (config?.partnerModels ?? [])
+          .filter((p) => !p.proOnly || user?.isAdmin || user?.plan === "pro")
+          .map((p) => [p.key, p.label, lang === "az" ? p.desc.az : p.desc.en] as [string, string, string])
+      : []),
+  ];
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={t("retryOtherModel")} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" />
+        <div className="sheet-head">
+          <strong>{t("retryOtherModel")}</strong>
+        </div>
+        <div className="sheet-group">
+          {list.map(([key, label, desc]) => (
+            <button
+              key={key}
+              className="sheet-row"
+              onClick={() => {
+                onClose();
+                onPick(key);
+              }}
+            >
+              <span className="sheet-text">
+                <span className="sheet-title">{label}</span>
+                <span className="sheet-desc">{desc}</span>
+              </span>
+              {current === key && <IconCheck size={20} className="check" />}
+            </button>
+          ))}
+        </div>
+        {!paid && <p className="faint" style={{ fontSize: 13, margin: "10px 4px 0" }}>{t("retryOtherModelPaid")}</p>}
+      </div>
+    </div>,
+    document.body
   );
 }

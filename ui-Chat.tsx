@@ -218,7 +218,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           ...body,
           conversationId: convRef.current,
           projectId: convRef.current ? undefined : projectId ?? undefined,
-          model: opts.model,
+          model: (body.model as string | undefined) ?? opts.model,
           think: opts.think,
           effort: opts.effort,
           research: opts.research,
@@ -402,14 +402,14 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       });
   };
 
-  const retry = () => {
+  const retry = (model?: string) => {
     if (busy) return;
     setMessages((list) => {
       const copy = list.slice();
       if (copy[copy.length - 1]?.role === "assistant") copy.pop();
       return [...copy, { id: localId(), role: "assistant", kind: "text", content: "", media_url: null, meta: {}, pending: true }];
     });
-    runChat({ regenerate: true });
+    runChat({ regenerate: true, ...(model ? { model } : {}) });
   };
 
   const editMessage = (m: Message, text: string) => {
@@ -436,7 +436,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   // Stable callbacks (always call the latest version) so memoised messages don't re-render on every token.
   const handlers = useRef({ retry, editMessage, feedback });
   handlers.current = { retry, editMessage, feedback };
-  const onRetry = useCallback(() => handlers.current.retry(), []);
+  const onRetry = useCallback((model?: string) => handlers.current.retry(model), []);
   const onEdit = useCallback((m: Message, text: string) => handlers.current.editMessage(m, text), []);
   const onFeedback = useCallback((m: Message, v: 1 | -1 | 0) => handlers.current.feedback(m, v), []);
 
