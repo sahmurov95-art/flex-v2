@@ -1649,7 +1649,13 @@ html[data-text="l"] .thread-inner { font-size: 18.5px; }
 @media (pointer: coarse) {
   .msg-body, .msg-user .bubble { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .msg-body.selecting, .msg-body.selecting *, .msg-user.selecting .bubble { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
-  .msg-body .code-block, .msg-body .code-block * { -webkit-user-select: text; user-select: text; }
+}
+/* App feel on phones: no text selection / "Copy" bubble / link preview anywhere in the interface —
+   only in fields you type into, and in a message after its menu → "Select text" (copy buttons still work). */
+@media (pointer: coarse) {
+  html, body, #root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  a, img, button { -webkit-touch-callout: none; -webkit-user-drag: none; }
+  input, textarea, select, [contenteditable="true"], [contenteditable=""] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 }
 
 /* "Ask Flex" about the selected text */
