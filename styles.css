@@ -22,20 +22,20 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1b1724;
-  --bg-sidebar: #15121d;
-  --bg-elev: #262033;
+  --bg: #1c1c1e;
+  --bg-sidebar: #161618;
+  --bg-elev: #28282b;
   --bg-hover: rgba(255, 255, 255, 0.05);
   --bg-active: rgba(255, 255, 255, 0.08);
-  --bg-user: #120f19;
-  --bg-code: #14111b;
-  --border: rgba(206, 192, 255, 0.12);
-  --border-strong: rgba(206, 192, 255, 0.22);
-  --text: #f7f4ff;
-  --text-2: #c3bcd6;
-  --text-3: #8c85a2;
-  --primary: #f4f1ff;
-  --primary-text: #1b1724;
+  --bg-user: #111113;
+  --bg-code: #141416;
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.19);
+  --text: #f5f5f7;
+  --text-2: #bdbdc3;
+  --text-3: #87878e;
+  --primary: #f5f5f7;
+  --primary-text: #1c1c1e;
   --metal: linear-gradient(160deg, #ffffff 0%, #c9c9c4 38%, #8d8d88 60%, #e9e9e4 100%);
   --danger: #f28b82;
   --success: #81c995;
@@ -45,25 +45,25 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #faf8ff;
-  --bg-sidebar: #f2eefb;
+  --bg: #fafafa;
+  --bg-sidebar: #f2f2f4;
   --bg-elev: #ffffff;
-  --bg-hover: rgba(45, 25, 90, 0.05);
-  --bg-active: rgba(45, 25, 90, 0.08);
-  --bg-user: #ebe5fa;
-  --bg-code: #f5f2fc;
-  --border: rgba(45, 25, 90, 0.12);
-  --border-strong: rgba(45, 25, 90, 0.22);
-  --text: #1d1729;
-  --text-2: #5a5370;
-  --text-3: #8a83a0;
-  --primary: #6d3fe0;
+  --bg-hover: rgba(0, 0, 0, 0.05);
+  --bg-active: rgba(0, 0, 0, 0.08);
+  --bg-user: #ececef;
+  --bg-code: #f4f4f6;
+  --border: rgba(0, 0, 0, 0.10);
+  --border-strong: rgba(0, 0, 0, 0.19);
+  --text: #1c1c1e;
+  --text-2: #58585f;
+  --text-3: #8a8a91;
+  --primary: #1c1c1e;
   --primary-text: #ffffff;
   --metal: linear-gradient(160deg, #6b6b66 0%, #2b2b28 45%, #8d8d88 70%, #3a3a37 100%);
   --danger: #c5221f;
   --success: #188038;
-  --shadow: 0 1px 2px rgba(45, 25, 90, 0.06), 0 6px 20px rgba(45, 25, 90, 0.06);
-  --shadow-pop: 0 12px 40px rgba(45, 25, 90, 0.14);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.06);
+  --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.14);
 }
 
 * { box-sizing: border-box; }
@@ -598,10 +598,10 @@ a.file-chip:hover { background: var(--bg-hover); }
 .theme-preview .tp-line { height: 6px; border-radius: 3px; }
 .theme-preview .tp-line.short { width: 60%; }
 .theme-preview .tp-input { height: 14px; border-radius: 6px; margin-top: 8px; }
-.theme-preview.light { background: #faf8ff; } .theme-preview.light .tp-side { background: #efeafa; } .theme-preview.light .tp-line { background: #d9d7ce; } .theme-preview.light .tp-input { background: #fff; border: 1px solid #e2e0d8; }
-.theme-preview.dark { background: #1b1724; } .theme-preview.dark .tp-side { background: #15121d; } .theme-preview.dark .tp-line { background: #4a4945; } .theme-preview.dark .tp-input { background: #30302e; border: 1px solid #44433f; }
+.theme-preview.light { background: #fafafa; } .theme-preview.light .tp-side { background: #efeff1; } .theme-preview.light .tp-line { background: #d9d7ce; } .theme-preview.light .tp-input { background: #fff; border: 1px solid #e2e0d8; }
+.theme-preview.dark { background: #1c1c1e; } .theme-preview.dark .tp-side { background: #161618; } .theme-preview.dark .tp-line { background: #4a4945; } .theme-preview.dark .tp-input { background: #30302e; border: 1px solid #44433f; }
 .theme-preview.black { background: #000; } .theme-preview.black .tp-side { background: #000; border-right: 1px solid #1c1c1c; } .theme-preview.black .tp-line { background: #3a3a3a; } .theme-preview.black .tp-input { background: #161616; border: 1px solid #2a2a2a; }
-.theme-preview.system { background: linear-gradient(90deg, #faf8ff 50%, #1b1724 50%); } .theme-preview.system .tp-side { background: linear-gradient(90deg, #f0eee6, #f0eee6); } .theme-preview.system .tp-line { background: #8c8a83; } .theme-preview.system .tp-input { background: linear-gradient(90deg, #fff 50%, #30302e 50%); }
+.theme-preview.system { background: linear-gradient(90deg, #fafafa 50%, #1c1c1e 50%); } .theme-preview.system .tp-side { background: linear-gradient(90deg, #f0eee6, #f0eee6); } .theme-preview.system .tp-line { background: #8c8a83; } .theme-preview.system .tp-input { background: linear-gradient(90deg, #fff 50%, #30302e 50%); }
 
 .credit-hero { display: grid; justify-items: start; gap: 8px; padding: 22px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: linear-gradient(160deg, var(--bg-elev), var(--bg-sidebar)); }
 .credit-amount { display: flex; align-items: center; gap: 8px; font-size: 40px; font-weight: 600; letter-spacing: -0.03em; margin-bottom: 6px; }
@@ -1068,7 +1068,7 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
    Springy presses, lifted surfaces, soft glows and staggered entrances.
    Only transform/opacity/box-shadow animate, so it stays smooth on phones. */
 :root { --spring: cubic-bezier(0.34, 1.56, 0.64, 1); --glow: 0 0 0 1px var(--border-strong), 0 8px 28px rgba(0, 0, 0, 0.28); }
-[data-theme="light"] { --glow: 0 0 0 1px var(--border-strong), 0 8px 24px rgba(45, 25, 90, 0.10); }
+[data-theme="light"] { --glow: 0 0 0 1px var(--border-strong), 0 8px 24px rgba(0, 0, 0, 0.10); }
 
 /* Every tappable thing answers the finger. */
 .btn, .icon-btn, .chip, .nav-item, .settings-nav-item, .segmented button, .send-btn, .today-tile, .admin-tabs button {
@@ -1781,9 +1781,9 @@ html[data-text="l"] { -webkit-text-size-adjust: 115%; text-size-adjust: 115%; }
 html[data-oled] {
   --bg: #000000;
   --bg-sidebar: #000000;
-  --bg-elev: #15111d;
-  --bg-user: #1a1524;
-  --bg-code: #0d0a12;
+  --bg-elev: #161618;
+  --bg-user: #1c1c1e;
+  --bg-code: #0e0e10;
   --border: rgba(255, 255, 255, 0.11);
   --border-strong: rgba(255, 255, 255, 0.2);
 }
@@ -2051,30 +2051,55 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .composer .model-btn { height: 38px !important; border-radius: 999px !important; }
 
 
-/* ===================== Flex purple (2026-12-14) =====================
-   Our own colour instead of Claude's warm greys: purple-tinted night / lavender light, violet primary actions. */
+/* ===================== Flex colours v2 (2026-12-14) =====================
+   Neutral graphite / white surfaces (no tint). Purple only on progress: loading bars, limit bars & ring,
+   the "thinking" shimmer and media-loading cards. Buttons are steel with livelier motion. */
 :root {
   --accent: #8b5cf6;
   --accent-2: #a78bfa;
-  --accent-grad: linear-gradient(150deg, #b197fc 0%, #8b5cf6 45%, #6d28d9 100%);
-  --accent-glow: 0 6px 22px rgba(124, 58, 237, 0.45);
-  --steel-rim: linear-gradient(150deg, rgba(225,212,255,0.8) 0%, rgba(190,170,255,0.14) 38%, rgba(160,140,255,0.05) 60%, rgba(200,180,255,0.4) 100%);
+  --accent-grad: linear-gradient(90deg, #6d28d9 0%, #8b5cf6 55%, #c4b5fd 100%);
 }
-[data-theme="light"] { --steel-rim: linear-gradient(150deg, #ffffff 0%, rgba(80,40,160,0.08) 45%, rgba(80,40,160,0.2) 100%); }
-html .btn-primary, html .send-btn:not(:disabled),
-html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .send-btn:not(:disabled),
-[data-theme="light"] .send-btn:not(:disabled), [data-theme="light"] .btn-primary {
-  background: var(--accent-grad) !important; color: #fff !important;
-  border: 1px solid rgba(255,255,255,0.28) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -2px 6px rgba(40,0,90,0.3), var(--accent-glow) !important;
+.usage-track, .proj-meter { background: rgba(139, 92, 246, 0.14) !important; }
+.proj-meter span { background: var(--accent-grad) !important; }
+.thinking .shimmer { background: linear-gradient(90deg, var(--text-3) 0%, #b79cff 50%, var(--text-3) 100%) !important; background-size: 200% 100% !important; -webkit-background-clip: text !important; background-clip: text !important; }
+.media-pending { background: linear-gradient(110deg, var(--bg-elev) 30%, rgba(139, 92, 246, 0.16) 50%, var(--bg-elev) 70%) !important; background-size: 200% 100% !important; }
+/* thin purple loading line at the top while an answer is being written */
+.thinking { position: relative; }
+.thinking::after {
+  content: ""; position: absolute; left: 28px; bottom: -6px; height: 2px; width: 130px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #8b5cf6, #c4b5fd, transparent); background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
 }
-.topbar .icon-btn:focus-visible, .round-btn:focus-visible, .send-btn:focus-visible, .btn-primary:focus-visible, .sheet-x:focus-visible { outline-color: var(--accent-2) !important; }
-.segmented button.on, .ws-tabs .on, .lp-ws button.on { box-shadow: inset 0 0 0 1px rgba(167,139,250,0.45), 0 2px 8px rgba(0,0,0,0.25) !important; }
-a { color: inherit; }
-.md a, .msg a { color: var(--accent-2); }
-[data-theme="light"] .md a, [data-theme="light"] .msg a { color: #6d28d9; }
-::selection { background: rgba(139, 92, 246, 0.35); }
-.mic-btn.on { background: #e5484d !important; }
+
+/* ---- livelier buttons (not Claude-like): steel glass + motion ---- */
+.round-btn > svg, .send-btn > svg, .mic-btn > svg, .topbar .icon-btn > svg, .sheet-x > svg { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .round-btn:hover > svg { transform: rotate(90deg); }
+  .send-btn:not(:disabled):hover > svg { transform: translateY(-2px); }
+  .mic-btn:hover > svg, .topbar .icon-btn:hover > svg { transform: scale(1.12); }
+  .sheet-x:hover > svg { transform: rotate(90deg); }
+}
+.send-btn:not(:disabled):active > svg { transform: translateY(-3px) scale(0.95); }
+.round-btn:active > svg, .sheet-x:active > svg { transform: rotate(90deg) scale(0.92); }
+/* a soft light ring that expands when you tap a round button */
+.topbar .icon-btn, .round-btn, .mic-btn, .send-btn, .sheet-x { overflow: visible; }
+.topbar .icon-btn:active::after, .round-btn:active::after, .mic-btn:active::after, .sheet-x:active::after {
+  background: radial-gradient(circle, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 70%) !important;
+  animation: tap-ring 0.45s ease-out;
+}
+@keyframes tap-ring { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+[data-theme="light"] .topbar .icon-btn:active::after, [data-theme="light"] .round-btn:active::after { background: radial-gradient(circle, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0) 70%) !important; }
+/* chips/suggestions lift a little when pressed in, and slide in on the home screen */
+.suggestion { animation: chip-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.suggestion:nth-child(2) { animation-delay: 0.05s; } .suggestion:nth-child(3) { animation-delay: 0.1s; } .suggestion:nth-child(4) { animation-delay: 0.15s; }
+@keyframes chip-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .suggestion { animation: none; } .round-btn > svg, .send-btn > svg { transition: none; } }
+
+/* ---- own look for the greeting: clean sans, metallic text (Claude uses a serif here) ---- */
+.welcome-title { font-family: var(--font-sans) !important; font-weight: 650 !important; letter-spacing: -0.035em !important; }
+.welcome-title > span {
+  background: linear-gradient(180deg, var(--text) 30%, color-mix(in srgb, var(--text) 55%, transparent) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
 
 /* icons dead-centre in every round button */
 .topbar .icon-btn, .round-btn, .mic-btn, .send-btn, .sheet-x, .scroll-down, .usage-ring, .icon-btn {

@@ -59,7 +59,7 @@ function applyTheme(theme: Theme) {
   else delete document.documentElement.dataset.oled;
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
     m.removeAttribute("media");
-    m.content = resolved === "light" ? "#FAF8FF" : resolved === "black" ? "#000000" : "#1B1724";
+    m.content = resolved === "light" ? "#FAFAFA" : resolved === "black" ? "#000000" : "#1C1C1E";
   });
   // Launch screen (iPhone home-screen app) follows Flex's theme too — see index.html and server-index.ts.
   try {

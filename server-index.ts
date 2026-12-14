@@ -49,8 +49,8 @@ const ROOT_ASSETS = ["og-image.png", "favicon.svg", "manifest.webmanifest", "ico
 const NOT_FOUND_HTML = `<!doctype html><html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>404 · Flex</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg">
 <style>
-:root{color-scheme:light dark;--bg:#faf8ff;--text:#1d1729;--muted:#736c88;--btn:#6d3fe0;--btnt:#ffffff}
-@media(prefers-color-scheme:dark){:root{--bg:#1b1724;--text:#f7f4ff;--muted:#a59fba;--btn:#8b5cf6;--btnt:#ffffff}}
+:root{color-scheme:light dark;--bg:#fafafa;--text:#1c1c1e;--muted:#6e6e75;--btn:#1c1c1e;--btnt:#ffffff}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--text:#f5f5f7;--muted:#a0a0a7;--btn:#f5f5f7;--btnt:#1c1c1e}}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
 .code{font:400 96px/1 Georgia,"Source Serif 4",serif;letter-spacing:-0.03em;margin:18px 0 6px;opacity:.9}
 p{color:var(--muted);margin:6px 0}
@@ -253,7 +253,7 @@ async function main() {
 <title>${title} · ${LEGAL.product}</title><link rel="icon" href="/favicon.svg"><link rel="canonical" href="${baseUrl(req)}/pricing${en ? "?lang=en" : ""}">
 <meta name="description" content="${en ? "Flex plans and prices: Free, Plus and Pro, plus one-time credit packs." : "Flex planları və qiymətləri: Free, Plus, Pro və birdəfəlik kredit paketləri."}">
 <style>
-:root{color-scheme:light dark;--bg:#faf8ff;--text:#1d1729;--muted:#736c88;--border:#e6e0f5}
+:root{color-scheme:light dark;--bg:#fafafa;--text:#1c1c1e;--muted:#6e6e75;--border:#e5e5e8}
 @media(prefers-color-scheme:dark){:root{--bg:#262624;--text:#f5f4ef;--muted:#a6a39a;--border:#3a3936}}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
 main{max-width:760px;margin:0 auto;padding:28px 20px 64px}
@@ -280,7 +280,7 @@ ${md.parse(body) as string}
 <link rel="canonical" href="${baseUrl(req)}/${doc.id}${lang === "en" ? "?lang=en" : ""}"><meta name="description" content="${esc(doc.summary[lang])}">
 ${doc.id === "about" ? await seoTag() : ""}
 <style>
-:root{color-scheme:light dark;--bg:#faf8ff;--text:#1d1729;--muted:#736c88;--border:#e6e0f5}
+:root{color-scheme:light dark;--bg:#fafafa;--text:#1c1c1e;--muted:#6e6e75;--border:#e5e5e8}
 @media(prefers-color-scheme:dark){:root{--bg:#262624;--text:#f5f4ef;--muted:#a6a39a;--border:#3a3936}}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
 main{max-width:720px;margin:0 auto;padding:28px 20px 64px}
