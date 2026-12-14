@@ -1,3 +1,4 @@
+import { deliverFile } from "./lib-files";
 import { fromEn, tNow } from "./lib-i18n";
 import { saveSnippet } from "./lib-saved";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -153,14 +154,7 @@ async function downloadFile(btn: HTMLElement) {
       body: JSON.stringify({ type, name, content }),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-    const url = URL.createObjectURL(await r.blob());
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${name}.${type}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    await deliverFile(await r.blob(), `${name}.${type}`);
     if (label) label.textContent = "✓";
   } catch (err) {
     if (label) label.textContent = tNow("error");

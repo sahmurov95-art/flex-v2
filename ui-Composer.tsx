@@ -1,3 +1,4 @@
+import { openViewer } from "./lib-files";
 import { fromEn } from "./lib-i18n";
 import type { TKey } from "./lib-i18n";
 import { getStyle, setStyle } from "./lib-ux";
@@ -368,7 +369,16 @@ export function FileChip({ name, mime, href }: { name: string; mime?: string; hr
     </>
   );
   return href ? (
-    <a className="file-chip" href={href} target="_blank" rel="noreferrer">
+    <a
+      className="file-chip"
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(e) => {
+        e.preventDefault();
+        openViewer({ url: href, name, mime });
+      }}
+    >
       {inner}
     </a>
   ) : (

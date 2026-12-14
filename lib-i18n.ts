@@ -838,6 +838,8 @@ const az = {
   savedSearch: "Saxlananlarda axtar",
   savedNoChat: "Silinmiş söhbət",
   srv147: "Yadda saxlananların limiti dolub. Köhnələrdən bəzilərini sil.",
+  fvNoPreview: "Bu faylın önizləməsi yoxdur. Paylaş və ya telefona yadda saxla.",
+  fvShareSave: "Paylaş / Yadda saxla",
 };
 
 type Dict = typeof az;
@@ -1613,6 +1615,8 @@ const en: Dict = {
   savedSearch: "Search saved",
   savedNoChat: "Deleted chat",
   srv147: "You've reached the limit of saved items. Delete some older ones.",
+  fvNoPreview: "This file can't be previewed. Share it or save it to your phone.",
+  fvShareSave: "Share / Save",
 };
 
 export type TKey = keyof Dict;

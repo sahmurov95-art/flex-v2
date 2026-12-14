@@ -1,3 +1,4 @@
+import { deliverFile } from "./lib-files";
 import { useEffect, useState } from "react";
 import { api, session } from "./lib-api";
 import { useApp } from "./state";
@@ -80,12 +81,7 @@ export function FinancePanel() {
   const exportCsv = async () => {
     const r = await fetch(`/api/finance/export.csv?kind=${kind}&year=${year}&n=${n}`, { headers: { Authorization: `Bearer ${session.token ?? ""}` } });
     if (!r.ok) return toast("Yüklənmədi");
-    const url = URL.createObjectURL(await r.blob());
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `flex-maliyye-${rep?.period.from ?? year}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    await deliverFile(await r.blob(), `flex-maliyye-${rep?.period.from ?? year}.csv`);
   };
 
   return (

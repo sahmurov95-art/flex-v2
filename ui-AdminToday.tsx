@@ -1,3 +1,4 @@
+import { deliverFile } from "./lib-files";
 import { useEffect, useState } from "react";
 import { api, session } from "./lib-api";
 import { IconAlert, IconChat, IconUser, IconWallet } from "./ui-Icons";
@@ -41,12 +42,7 @@ export function AdminToday({ newToday, users, onNavigate }: { newToday: number; 
       const t = session.token;
       const r = await fetch(kind ? "/api/admin/backup/chats" : "/api/admin/backup", { headers: t ? { Authorization: `Bearer ${t}` } : {} });
       if (!r.ok) throw new Error(String(r.status));
-      const url = URL.createObjectURL(await r.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = kind ? `flex-chats-${new Date().toISOString().slice(0, 10)}.flexbk` : `flex-backup-${new Date().toISOString().slice(0, 10)}.json.gz`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      await deliverFile(await r.blob(), kind ? `flex-chats-${new Date().toISOString().slice(0, 10)}.flexbk` : `flex-backup-${new Date().toISOString().slice(0, 10)}.json.gz`);
     } catch {
       alert("Ehtiyat nüsxə yüklənmədi.");
     } finally {

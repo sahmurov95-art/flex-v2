@@ -1,3 +1,4 @@
+import { deliverFile, openViewer } from "./lib-files";
 import { localizeServer, tNow } from "./lib-i18n";
 /**
  * Chat header tools: usage ring (+ usage sheet), files in this chat (+ download all),
@@ -332,14 +333,7 @@ async function fileBlob(f: FileItem): Promise<Blob> {
 }
 
 function saveBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 15_000);
+  void deliverFile(blob, filename); // phones: Flex's own viewer / share sheet — never a dead-end tab
 }
 
 const fileName = (f: FileItem) => `${f.name.replace(/[\\/:*?"<>|]+/g, "-")}.${f.ext}`;
@@ -357,7 +351,7 @@ export function FilesSheet({ conversationId, onClose }: { conversationId: string
   const open = async (f: FileItem, i: number) => {
     if (f.kind === "media" || f.kind === "upload") {
       if (f.kind === "media" || /^(png|jpe?g|webp|gif|mp4|webm|pdf)$/.test(f.ext)) {
-        window.open(f.url, "_blank", "noopener");
+        openViewer({ url: f.url, name: fileName(f) });
         return;
       }
     }
@@ -477,7 +471,7 @@ export function AllFilesPage({ onNavigate }: { onNavigate: (path: string) => voi
 
   const open = async (f: ListedFile, i: number) => {
     if (f.kind === "upload" && /^(png|jpe?g|webp|gif|mp4|webm|pdf)$/.test(f.ext)) {
-      window.open(f.url, "_blank", "noopener");
+      openViewer({ url: f.url, name: fileName(f) });
       return;
     }
     setBusy(String(i));
@@ -884,27 +878,7 @@ function transcript(messages: Message[], you: string): Array<{ who: string; text
 
 /** Save (or share, on phones) a file. */
 async function saveFile(name: string, type: string, data: string) {
-  const blob = new Blob([data], { type });
-  const file = new File([blob], name, { type });
-  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-  if (matchMedia("(pointer: coarse)").matches && nav.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: name });
-      return;
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    a.remove();
-    URL.revokeObjectURL(url);
-  }, 10_000);
+  await deliverFile(new Blob([data], { type }), name);
 }
 
 async function exportMarkdown(title: string, messages: Message[], you: string) {

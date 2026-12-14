@@ -1,3 +1,4 @@
+import { deliverFile } from "./lib-files";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
@@ -50,12 +51,7 @@ export function KnowledgePanel() {
       const token = localStorage.getItem("flex.token") || "";
       const r = await fetch("/api/knowledge/admin/training.jsonl", { headers: { Authorization: `Bearer ${token}` } });
       if (!r.ok) throw new Error("Yüklənmədi.");
-      const url = URL.createObjectURL(await r.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `flex-training-${new Date().toISOString().slice(0, 10)}.jsonl`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      await deliverFile(await r.blob(), `flex-training-${new Date().toISOString().slice(0, 10)}.jsonl`);
     } catch (e) {
       fail(e);
     }

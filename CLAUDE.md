@@ -63,6 +63,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 - Never call React hooks after an early return (caused the Asistent black screen).
 - DOMPurify drops attribute values containing `-->` → URI-encode `data-*` payloads (mermaid, flexfile).
 - Swipe nav (`lib-swipe.ts` + App `parentOf`/`fwdStack`): right = back on every non-chat screen (in a chat it opens the sidebar), left = forward. Add horizontally scrolling containers to `IGNORE`.
+- Files must never open in a new tab / <a download> on phones — the iPhone home-screen app opens same-site _blank links and blob downloads INSIDE the app with no way back. Use `lib-files.ts`: `deliverFile(blob,name)` (computer → download; phone → `ui-FileViewer` preview for image/video/audio/pdf/text, share sheet for others), `openViewer({url|blob,name,page})`; `installFileLinks()` (main.tsx) catches same-site target=_blank links globally. Viewer closes with ✕, Esc, pull-down (it is a .sheet) and the back gesture (pushState/popstate).
 - Phone browsers can't share their screen live (no getDisplayMedia on iOS/Android). Voice mode has a "send screenshot" button instead (`VoiceSession.sendImage`). Real live phone-screen sharing needs the native app (ReplayKit / MediaProjection).
 
 ## Still to do (owner)
@@ -100,6 +101,7 @@ Staff roles (owner asked 2026-12-10, build when the first employee is hired): Ad
 - 2026-12-09 (evening): temporary chats, read aloud, long-press menu, ask-about-selection, answer styles, offline bar, text size, shortcuts dialog, haptics; fixed user-message copy bug.
 - 2026-12-09 (night): faster first visit (lazy landing/auth/chat), ghost button in the top bar, voice change by voice command.
 - 2026-12-09 (late night): Vi voice fixes in flex-voice.js (tap-unlocked playback context + separate mic context), voice output leveling, viviinn travel recommendation, calm motion (no 'pop' on active states), admin tabs gliding pill + sliding content, app-wide text size on phones.
+- 2026-12-15: in-app file viewer — files/pages never trap the home-screen app (✕, back gesture, pull down, share/save).
 - 2026-12-15: pull any sheet down from anywhere to close (follows finger, flick closes, spring back).
 - 2026-12-15: own usage meters — heat colours (blue → red), tick-dial ring, cell bars.
 - 2026-12-15: app opens straight in the chosen theme (server-set data-theme, inline black/light colours).

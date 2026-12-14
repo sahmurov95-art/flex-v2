@@ -1,3 +1,4 @@
+import { deliverFile } from "./lib-files";
 import { applyTextSize, getTextSize } from "./lib-ux";
 import type { TextSize } from "./lib-ux";
 import { SORTED_LANGUAGES } from "./lib-i18n";
@@ -567,12 +568,7 @@ function PrivacySection({ onNavigate }: { onNavigate: (h: string) => void }) {
                 const token = localStorage.getItem("flex.token") || "";
                 const r = await fetch("/api/export", { headers: { Authorization: `Bearer ${token}` } });
                 if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Error");
-                const url = URL.createObjectURL(await r.blob());
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `flex-data-${new Date().toISOString().slice(0, 10)}.json`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                await deliverFile(await r.blob(), `flex-data-${new Date().toISOString().slice(0, 10)}.json`);
               } catch (e) {
                 toast((e as Error).message);
               } finally {

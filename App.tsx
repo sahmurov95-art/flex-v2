@@ -1,3 +1,4 @@
+import { FileViewer } from "./ui-FileViewer";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Badge, useBadge, watchBadge } from "./lib-badge";
 import { useSwipeNavigation } from "./lib-swipe";
@@ -692,6 +693,7 @@ export function App() {
         {onboarding && <Onboarding onDone={() => setOnboarding(false)} />}
       </Suspense>
       <PreviewOverlay />
+      <FileViewer />
     </div>
   );
 }
