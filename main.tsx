@@ -1,4 +1,5 @@
 import { applyTextSize } from "./lib-ux";
+import { applySidebarWidth } from "./ui-Sidebar";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { AppProvider } from "./state";
@@ -120,3 +121,4 @@ fontsReady.then(() =>
 })();
 
 applyTextSize();
+applySidebarWidth();

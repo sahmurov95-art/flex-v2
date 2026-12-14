@@ -1871,3 +1871,14 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .thought-chev { transition: transform 0.2s ease; opacity: 0.7; }
 .thought.open .thought-chev { transform: rotate(180deg); }
 .thought-body { margin: 6px 0 4px; padding: 10px 14px; border-left: 2px solid var(--border-strong); color: var(--text-2); font-size: 14px; line-height: 1.6; white-space: pre-wrap; max-height: 320px; overflow: auto; animation: soft-in 0.2s ease both; }
+
+/* Computers: drag the sidebar edge to resize */
+.sidebar { position: relative; }
+.sb-resizer { display: none; }
+@media (min-width: 821px) and (pointer: fine) {
+  .sb-resizer { display: block; position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: col-resize; z-index: 5; }
+  .sb-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background-color 0.15s ease; }
+  .sb-resizer:hover::after, html.sb-resizing .sb-resizer::after { background: var(--border-strong); }
+  html.sb-resizing, html.sb-resizing * { cursor: col-resize !important; user-select: none !important; }
+  html.sb-resizing .sidebar { transition: none; }
+}

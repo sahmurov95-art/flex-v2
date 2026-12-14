@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type * as React from "react";
 import { Badge, useBadge } from "./lib-badge";
 import { api } from "./lib-api";
 import { prefetchChat } from "./lib-chatcache";
@@ -169,6 +170,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
 
   return (
     <aside className="sidebar">
+      <SidebarResizer />
       <div className="sidebar-head">
         <div className="brand">
           <FlexMark size={26} />
@@ -449,4 +451,58 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
       )}
     </aside>
   );
+}
+
+const SB_KEY = "flex.sidebarW";
+const SB_MIN = 220;
+const SB_MAX = 460;
+const SB_DEFAULT = 288;
+
+/** Remembered width (computers only). */
+export function applySidebarWidth() {
+  try {
+    const w = Number(localStorage.getItem(SB_KEY));
+    if (w >= SB_MIN && w <= SB_MAX) document.documentElement.style.setProperty("--sidebar-w", `${w}px`);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+/** Drag the sidebar's right edge to resize it (like Claude on a computer); double-click resets. */
+function SidebarResizer() {
+  const start = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    document.documentElement.classList.add("sb-resizing");
+    const move = (ev: PointerEvent) => {
+      const w = Math.round(Math.min(SB_MAX, Math.max(SB_MIN, ev.clientX)));
+      document.documentElement.style.setProperty("--sidebar-w", `${w}px`);
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      document.documentElement.classList.remove("sb-resizing");
+      const w = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-w")) || SB_DEFAULT;
+      try {
+        localStorage.setItem(SB_KEY, String(w));
+      } catch {
+        /* ignore */
+      }
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
+  const reset = () => {
+    document.documentElement.style.setProperty("--sidebar-w", `${SB_DEFAULT}px`);
+    try {
+      localStorage.removeItem(SB_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
+  return <div className="sb-resizer" onPointerDown={start} onDoubleClick={reset} role="separator" aria-orientation="vertical" aria-label="Menyunun eni" />;
 }
