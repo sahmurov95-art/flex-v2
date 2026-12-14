@@ -68,7 +68,7 @@ function headline(u: Usage): number {
   const creditsUsed = u.credits.monthly > 0 ? pct(u.credits.monthly - Math.min(u.credits.left, u.credits.monthly), u.credits.monthly) : 0;
   return Math.max(pct(u.daily.used, u.daily.limit), creditsUsed);
 }
-const ringColor = (p: number) => (p >= 90 ? "#e5534b" : p >= 70 ? "#e0a030" : "var(--text-2)");
+const ringColor = (p: number) => (p >= 90 ? "#e5534b" : p >= 70 ? "#e0a030" : "var(--accent-2)");
 
 export function UsageRing({ tick }: { tick: number }) {
   const u = useUsage(tick);
@@ -208,7 +208,7 @@ function Bar({ label, p, sub }: { label: string; p: number; sub: string }) {
         <span>{p}%</span>
       </div>
       <div className="usage-track">
-        <div className="usage-fill" style={{ width: `${p}%`, background: ringColor(p) === "var(--text-2)" ? "var(--text)" : ringColor(p) }} />
+        <div className="usage-fill" style={{ width: `${p}%`, background: ringColor(p) === "var(--accent-2)" ? "var(--accent-grad)" : ringColor(p) }} />
       </div>
       <div className="usage-sub">{sub}</div>
     </div>
@@ -908,7 +908,7 @@ async function exportPdf(title: string, messages: Message[], you: string) {
     .join("");
   const html = `<!doctype html><html lang="${document.documentElement.lang || "az"}"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{font:15px/1.6 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f1e1d;max-width:720px;margin:32px auto;padding:0 20px}
+<style>body{font:15px/1.6 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1d1729;max-width:720px;margin:32px auto;padding:0 20px}
 h1{font-size:24px;margin:0 0 4px}.date{color:#8a8780;font-size:13px;margin-bottom:24px}h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#8a8780;margin:0 0 6px}
 section{padding:14px 0;border-top:1px solid #e8e6df;break-inside:avoid-page}section.me div{background:#f4f3ee;border-radius:12px;padding:10px 14px}
 pre{background:#f6f6f4;border-radius:8px;padding:10px;overflow:auto;white-space:pre-wrap;font-size:13px}code{font-size:13px}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:4px 8px}

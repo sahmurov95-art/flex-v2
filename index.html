@@ -21,8 +21,8 @@
     <meta name="twitter:title" content="Flex — AI video, images, code and research in one place" />
     <meta name="twitter:description" content="Create video and images, build with code, research and talk by voice — one AI workspace. Start free." />
     <meta name="twitter:image" content="https://flexmind.app/og-image.png" />
-    <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1B1724" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#FAF8FF" media="(prefers-color-scheme: light)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <!-- Opaque status bar (iOS 26: "black-translucent" leaves an unpaintable strip at the bottom). "default" takes the theme colour. -->
@@ -36,8 +36,8 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
     <!-- Paint the app colour immediately (no white flash while the app starts). -->
     <style>
-      html, body { background: #262624; }
-      html[data-theme="light"], html[data-theme="light"] body { background: #FAF9F5; }
+      html, body { background: #1B1724; }
+      html[data-theme="light"], html[data-theme="light"] body { background: #FAF8FF; }
     </style>
     <!-- iPhone home-screen launch screen in the app colour. -->
     <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash-440x956@3-dark.png" />
@@ -69,7 +69,7 @@
         if (t === "black") document.documentElement.dataset.oled = "1";
         // Status bar follows the chosen theme, not just the phone's setting.
         var tc = document.querySelectorAll('meta[name="theme-color"]');
-        for (var i = 0; i < tc.length; i++) { tc[i].removeAttribute("media"); tc[i].content = t === "light" ? "#FAF9F5" : t === "black" ? "#000000" : "#262624"; }
+        for (var i = 0; i < tc.length; i++) { tc[i].removeAttribute("media"); tc[i].content = t === "light" ? "#FAF8FF" : t === "black" ? "#000000" : "#1B1724"; }
         // iPhone picks the launch screen by the PHONE's light/dark setting, not Flex's theme.
         // Point every launch image at the theme chosen in Flex, so a dark Flex on a light phone opens dark (no white flash).
         var sp = document.querySelectorAll('link[rel="apple-touch-startup-image"]');

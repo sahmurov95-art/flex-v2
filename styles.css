@@ -22,20 +22,20 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #262624;
-  --bg-sidebar: #1f1e1d;
-  --bg-elev: #30302e;
+  --bg: #1b1724;
+  --bg-sidebar: #15121d;
+  --bg-elev: #262033;
   --bg-hover: rgba(255, 255, 255, 0.05);
   --bg-active: rgba(255, 255, 255, 0.08);
-  --bg-user: #141413;
-  --bg-code: #1a1a19;
-  --border: rgba(222, 220, 209, 0.12);
-  --border-strong: rgba(222, 220, 209, 0.22);
-  --text: #faf9f5;
-  --text-2: #c2c0b6;
-  --text-3: #8f8d85;
-  --primary: #f4f3ee;
-  --primary-text: #1a1a19;
+  --bg-user: #120f19;
+  --bg-code: #14111b;
+  --border: rgba(206, 192, 255, 0.12);
+  --border-strong: rgba(206, 192, 255, 0.22);
+  --text: #f7f4ff;
+  --text-2: #c3bcd6;
+  --text-3: #8c85a2;
+  --primary: #f4f1ff;
+  --primary-text: #1b1724;
   --metal: linear-gradient(160deg, #ffffff 0%, #c9c9c4 38%, #8d8d88 60%, #e9e9e4 100%);
   --danger: #f28b82;
   --success: #81c995;
@@ -45,25 +45,25 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #faf9f5;
-  --bg-sidebar: #f3f2ec;
+  --bg: #faf8ff;
+  --bg-sidebar: #f2eefb;
   --bg-elev: #ffffff;
-  --bg-hover: rgba(31, 30, 29, 0.05);
-  --bg-active: rgba(31, 30, 29, 0.08);
-  --bg-user: #eeece2;
-  --bg-code: #f5f4ef;
-  --border: rgba(31, 30, 29, 0.12);
-  --border-strong: rgba(31, 30, 29, 0.22);
-  --text: #1f1e1d;
-  --text-2: #5c5b55;
-  --text-3: #8a8981;
-  --primary: #1f1e1d;
-  --primary-text: #faf9f5;
+  --bg-hover: rgba(45, 25, 90, 0.05);
+  --bg-active: rgba(45, 25, 90, 0.08);
+  --bg-user: #ebe5fa;
+  --bg-code: #f5f2fc;
+  --border: rgba(45, 25, 90, 0.12);
+  --border-strong: rgba(45, 25, 90, 0.22);
+  --text: #1d1729;
+  --text-2: #5a5370;
+  --text-3: #8a83a0;
+  --primary: #6d3fe0;
+  --primary-text: #ffffff;
   --metal: linear-gradient(160deg, #6b6b66 0%, #2b2b28 45%, #8d8d88 70%, #3a3a37 100%);
   --danger: #c5221f;
   --success: #188038;
-  --shadow: 0 1px 2px rgba(31, 30, 29, 0.06), 0 6px 20px rgba(31, 30, 29, 0.06);
-  --shadow-pop: 0 12px 40px rgba(31, 30, 29, 0.14);
+  --shadow: 0 1px 2px rgba(45, 25, 90, 0.06), 0 6px 20px rgba(45, 25, 90, 0.06);
+  --shadow-pop: 0 12px 40px rgba(45, 25, 90, 0.14);
 }
 
 * { box-sizing: border-box; }
@@ -598,10 +598,10 @@ a.file-chip:hover { background: var(--bg-hover); }
 .theme-preview .tp-line { height: 6px; border-radius: 3px; }
 .theme-preview .tp-line.short { width: 60%; }
 .theme-preview .tp-input { height: 14px; border-radius: 6px; margin-top: 8px; }
-.theme-preview.light { background: #faf9f5; } .theme-preview.light .tp-side { background: #f0eee6; } .theme-preview.light .tp-line { background: #d9d7ce; } .theme-preview.light .tp-input { background: #fff; border: 1px solid #e2e0d8; }
-.theme-preview.dark { background: #262624; } .theme-preview.dark .tp-side { background: #1f1e1d; } .theme-preview.dark .tp-line { background: #4a4945; } .theme-preview.dark .tp-input { background: #30302e; border: 1px solid #44433f; }
+.theme-preview.light { background: #faf8ff; } .theme-preview.light .tp-side { background: #efeafa; } .theme-preview.light .tp-line { background: #d9d7ce; } .theme-preview.light .tp-input { background: #fff; border: 1px solid #e2e0d8; }
+.theme-preview.dark { background: #1b1724; } .theme-preview.dark .tp-side { background: #15121d; } .theme-preview.dark .tp-line { background: #4a4945; } .theme-preview.dark .tp-input { background: #30302e; border: 1px solid #44433f; }
 .theme-preview.black { background: #000; } .theme-preview.black .tp-side { background: #000; border-right: 1px solid #1c1c1c; } .theme-preview.black .tp-line { background: #3a3a3a; } .theme-preview.black .tp-input { background: #161616; border: 1px solid #2a2a2a; }
-.theme-preview.system { background: linear-gradient(90deg, #faf9f5 50%, #262624 50%); } .theme-preview.system .tp-side { background: linear-gradient(90deg, #f0eee6, #f0eee6); } .theme-preview.system .tp-line { background: #8c8a83; } .theme-preview.system .tp-input { background: linear-gradient(90deg, #fff 50%, #30302e 50%); }
+.theme-preview.system { background: linear-gradient(90deg, #faf8ff 50%, #1b1724 50%); } .theme-preview.system .tp-side { background: linear-gradient(90deg, #f0eee6, #f0eee6); } .theme-preview.system .tp-line { background: #8c8a83; } .theme-preview.system .tp-input { background: linear-gradient(90deg, #fff 50%, #30302e 50%); }
 
 .credit-hero { display: grid; justify-items: start; gap: 8px; padding: 22px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: linear-gradient(160deg, var(--bg-elev), var(--bg-sidebar)); }
 .credit-amount { display: flex; align-items: center; gap: 8px; font-size: 40px; font-weight: 600; letter-spacing: -0.03em; margin-bottom: 6px; }
@@ -1068,7 +1068,7 @@ html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(
    Springy presses, lifted surfaces, soft glows and staggered entrances.
    Only transform/opacity/box-shadow animate, so it stays smooth on phones. */
 :root { --spring: cubic-bezier(0.34, 1.56, 0.64, 1); --glow: 0 0 0 1px var(--border-strong), 0 8px 28px rgba(0, 0, 0, 0.28); }
-[data-theme="light"] { --glow: 0 0 0 1px var(--border-strong), 0 8px 24px rgba(31, 30, 29, 0.10); }
+[data-theme="light"] { --glow: 0 0 0 1px var(--border-strong), 0 8px 24px rgba(45, 25, 90, 0.10); }
 
 /* Every tappable thing answers the finger. */
 .btn, .icon-btn, .chip, .nav-item, .settings-nav-item, .segmented button, .send-btn, .today-tile, .admin-tabs button {
@@ -1781,9 +1781,9 @@ html[data-text="l"] { -webkit-text-size-adjust: 115%; text-size-adjust: 115%; }
 html[data-oled] {
   --bg: #000000;
   --bg-sidebar: #000000;
-  --bg-elev: #161616;
-  --bg-user: #1c1c1e;
-  --bg-code: #0e0e0e;
+  --bg-elev: #15111d;
+  --bg-user: #1a1524;
+  --bg-code: #0d0a12;
   --border: rgba(255, 255, 255, 0.11);
   --border-strong: rgba(255, 255, 255, 0.2);
 }
@@ -2049,3 +2049,36 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 /* composer: +, mic and send are the same size circles; model pill matches their height */
 .composer .round-btn, .composer .mic-btn, .composer .send-btn { width: 38px !important; height: 38px !important; min-width: 38px; padding: 0 !important; border-radius: 50% !important; display: grid; place-items: center; }
 .composer .model-btn { height: 38px !important; border-radius: 999px !important; }
+
+
+/* ===================== Flex purple (2026-12-14) =====================
+   Our own colour instead of Claude's warm greys: purple-tinted night / lavender light, violet primary actions. */
+:root {
+  --accent: #8b5cf6;
+  --accent-2: #a78bfa;
+  --accent-grad: linear-gradient(150deg, #b197fc 0%, #8b5cf6 45%, #6d28d9 100%);
+  --accent-glow: 0 6px 22px rgba(124, 58, 237, 0.45);
+  --steel-rim: linear-gradient(150deg, rgba(225,212,255,0.8) 0%, rgba(190,170,255,0.14) 38%, rgba(160,140,255,0.05) 60%, rgba(200,180,255,0.4) 100%);
+}
+[data-theme="light"] { --steel-rim: linear-gradient(150deg, #ffffff 0%, rgba(80,40,160,0.08) 45%, rgba(80,40,160,0.2) 100%); }
+html .btn-primary, html .send-btn:not(:disabled),
+html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .send-btn:not(:disabled),
+[data-theme="light"] .send-btn:not(:disabled), [data-theme="light"] .btn-primary {
+  background: var(--accent-grad) !important; color: #fff !important;
+  border: 1px solid rgba(255,255,255,0.28) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -2px 6px rgba(40,0,90,0.3), var(--accent-glow) !important;
+}
+.topbar .icon-btn:focus-visible, .round-btn:focus-visible, .send-btn:focus-visible, .btn-primary:focus-visible, .sheet-x:focus-visible { outline-color: var(--accent-2) !important; }
+.segmented button.on, .ws-tabs .on, .lp-ws button.on { box-shadow: inset 0 0 0 1px rgba(167,139,250,0.45), 0 2px 8px rgba(0,0,0,0.25) !important; }
+a { color: inherit; }
+.md a, .msg a { color: var(--accent-2); }
+[data-theme="light"] .md a, [data-theme="light"] .msg a { color: #6d28d9; }
+::selection { background: rgba(139, 92, 246, 0.35); }
+.mic-btn.on { background: #e5484d !important; }
+
+/* icons dead-centre in every round button */
+.topbar .icon-btn, .round-btn, .mic-btn, .send-btn, .sheet-x, .scroll-down, .usage-ring, .icon-btn {
+  display: inline-grid; place-items: center; padding: 0; line-height: 0;
+}
+.topbar .icon-btn > svg, .round-btn > svg, .mic-btn > svg, .send-btn > svg, .sheet-x > svg, .scroll-down > svg, .icon-btn > svg { display: block; margin: 0; flex: none; }
+.usage-ring > span { position: absolute; inset: 0; display: grid; place-items: center; line-height: 1; }
