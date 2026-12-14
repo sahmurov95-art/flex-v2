@@ -337,8 +337,13 @@ export function attachLive(server: http.Server): void {
         const language = LANGUAGE_NAMES[msg.language ?? ""] ?? "Azerbaijani";
         const systemInstruction =
           `You are Flex, a warm, intelligent and concise real-time voice assistant.\n` +
-          `LANGUAGE (strict): always speak ${language}. The speech recognizer sometimes mishears ${language} as a similar language (e.g. Turkish, Russian, English) — that is NOT a request to switch: keep answering in ${language}. ` +
-          `Switch language ONLY when the user clearly asks for it (e.g. "speak English", "rusca danış"), and then stay in that language until asked again. Never mix languages in one answer.\n` +
+          `LANGUAGE: start in ${language}. In every turn, notice which language the user is actually speaking and answer in THAT language ` +
+          `(Azerbaijani, Turkish, Russian, English, …) — if they switch to another language with a full, clear sentence, switch with them and stay there. ` +
+          `Azerbaijani and Turkish sound alike: listen for Azerbaijani words (e.g. "nədir", "necəsən", "mən", "deyirəm", "olar") and don't mistake one for the other. ` +
+          `A short, unclear or misheard fragment is NOT a language change — keep the current language. Never mix languages in one answer.\n` +
+          `LISTENING: answer only the person who is talking to you (the nearest, clearest voice). Ignore background sounds — TV, music, ` +
+          `other people's conversations nearby. If what you heard is clearly background talk not addressed to you, stay silent instead of answering it. ` +
+          `Wait until the user has finished their thought; when they stop, answer promptly.\n` +
           `The user can turn on their camera or share their screen; you then receive live image frames. When frames arrive, ` +
           `look at them carefully and answer about what you actually see (objects, text, code, errors, places). Never claim to see ` +
           `something when no frames have arrived; if asked, tell them to tap the camera or screen button. ` +

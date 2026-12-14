@@ -71,6 +71,15 @@ export class VoiceSession {
   private playEndedAt = 0; // when Flex last stopped talking (echo tail)
   private loudMs = 0; // how long you've been clearly talking over Flex
   private bargeIn = false; // you interrupted → mic open until Flex stops
+  // Speaker focus (see focusGate): background noise floor, the main speaker's level, and a short look-ahead
+  // delay line so word beginnings aren't cut when the gate opens.
+  private floor = 0.003;
+  private smooth = 0; // ~30 ms smoothed level (single noisy frames don't open the gate)
+  private voiceLvl = 0;
+  private frameNo = 0;
+  private lastVoiced = -1e9;
+  private quietFrames = 0;
+  private delay: { f: Float32Array; n: number; rms: number }[] = [];
   private ready = false;
   muted = false;
   private video: MediaStream | null = null;
@@ -89,7 +98,8 @@ export class VoiceSession {
     setAudioSession("auto");
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        // voiceIsolation: browsers that support it (Chrome) keep the nearest voice and drop the rest; others ignore it.
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, voiceIsolation: true } as MediaTrackConstraints,
       });
     } catch {
       this.h.onError("Mikrofona icazə verilmədi.");
@@ -125,7 +135,14 @@ export class VoiceSession {
 
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.node = new AudioWorkletNode(this.ctx, "flex-capture");
-    src.connect(this.node);
+    // Voice band only (≈90 Hz – 7.5 kHz): cuts rumble, hum, wind and hiss before the speaker gate.
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 90;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 7500;
+    src.connect(hp).connect(lp).connect(this.node);
     this.node.port.onmessage = (e: MessageEvent<Float32Array>) => this.onFrame(e.data);
 
     const proto = location.protocol === "https:" ? "wss" : "ws";
@@ -161,10 +178,49 @@ export class VoiceSession {
       if (this.loudMs >= 250) this.bargeIn = true;
       else gated = true;
     }
-    if (gated) {
-      frame = new Float32Array(frame.length); // silence keeps the stream (and the model's timing) steady
-      this.inGain = 1;
-    } else if (rms > 0.004) {
+    if (gated) frame = new Float32Array(frame.length); // silence keeps the stream (and the model's timing) steady
+    this.focusGate(frame, gated ? 0 : rms);
+  }
+
+  /**
+   * Speaker focus. Flex listens to the person talking TO it — the nearest, loudest voice — not the TV, music or
+   * people talking in the background. It learns the room's background level (noise floor) and the main speaker's
+   * level; frames well below the speaker (distant voices, background) reach the model as silence. So when YOU stop
+   * talking the model hears silence even in a noisy room, notices the end of your turn and answers right away.
+   * A ~150 ms look-ahead keeps the first syllable; a ~450 ms hangover keeps word endings and short pauses.
+   */
+  private focusGate(frame: Float32Array, rms: number) {
+    const sr = this.ctx!.sampleRate;
+    const per = frame.length / sr; // seconds per frame
+    const LOOK = Math.ceil(0.15 / per);
+    const HANG = Math.ceil(0.45 / per);
+    const n = this.frameNo++;
+    // Noise floor: follows quiet moments quickly, rises only slowly (speech can't drag it up).
+    // The first ~1.5 s calibrate faster to the room.
+    const sm = (this.smooth += (rms - this.smooth) * 0.12);
+    if (rms > 0) this.floor += (sm - this.floor) * (sm < this.floor ? 0.05 : n * per < 1.5 ? 0.01 : 0.0006);
+    this.floor = Math.max(0.0005, this.floor);
+    const voiced = rms > 0 && sm > Math.max(0.006, this.floor * 3, this.voiceLvl * 0.35);
+    if (voiced) {
+      this.lastVoiced = n;
+      this.quietFrames = 0;
+      this.voiceLvl = this.voiceLvl ? this.voiceLvl + (sm - this.voiceLvl) * 0.02 : sm;
+    } else if (++this.quietFrames * per > 4) {
+      this.voiceLvl *= 0.9995; // nobody near for a while → slowly accept a new / farther speaker
+    }
+    this.delay.push({ f: frame, n, rms });
+    while (this.delay.length > LOOK) {
+      const head = this.delay.shift()!;
+      const open = this.lastVoiced >= head.n - HANG; // a voiced frame within [head − hangover, head + look-ahead]
+      this.emit(open ? head.f : new Float32Array(head.f.length), open ? head.rms : 0);
+    }
+  }
+
+  /** Mic gain + 16 kHz PCM batches to the server. */
+  private emit(frame: Float32Array, rms: number) {
+    if (!this.ctx) return;
+    if (rms === 0) this.inGain = 1;
+    else if (rms > 0.004) {
       const want = Math.max(1, Math.min(4, 0.07 / rms));
       this.inGain += (want - this.inGain) * (want < this.inGain ? 0.3 : 0.04); // fast down, slow up
     } else if (this.inGain < 1) this.inGain = 1;
