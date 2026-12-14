@@ -607,12 +607,14 @@ export function ChatMenu({
   const [mode, setMode] = useState<"menu" | "rename" | "project">("menu");
   const [name, setName] = useState("");
   const [projects, setProjects] = useState<{ id: string; name: string }[] | null>(null);
+  const [msgs, setMsgs] = useState<Message[]>([]);
 
   useEffect(() => {
-    api<{ conversation: ConvInfo }>(`/conversations/${conversationId}`)
+    api<{ conversation: ConvInfo; messages?: Message[] }>(`/conversations/${conversationId}`)
       .then((r) => {
         setInfo(r.conversation);
         setName(r.conversation.title);
+        setMsgs(r.messages ?? []);
       })
       .catch(() => {});
   }, [conversationId]);
@@ -729,6 +731,16 @@ export function ChatMenu({
         <Item icon={<IconSearch size={20} />} label={t("findInChat")} onClick={() => (onClose(), onFind())} />
         <Item icon={<IconListIcon />} label={t("outline")} onClick={() => (onClose(), onOutline())} />
         <Item icon={<IconShare size={20} />} label={t("share")} onClick={() => (onClose(), onShare())} />
+        <Item
+          icon={<IconDownload size={20} />}
+          label={t("exportMd")}
+          onClick={() => (onClose(), exportMarkdown(info?.title || "Flex", msgs, t("you")).catch((e) => toast((e as Error).message)))}
+        />
+        <Item
+          icon={<IconFileIcon />}
+          label={t("exportPdf")}
+          onClick={() => (onClose(), exportPdf(info?.title || "Flex", msgs, t("you")).catch((e) => toast((e as Error).message)))}
+        />
         <Item icon={<IconPencil size={20} />} label={t("rename")} onClick={() => setMode("rename")} />
         <Item icon={<IconFolder size={20} />} label={t("addToProject")} onClick={openProjects} />
         <Item icon={<IconArchive size={20} />} label={t("archive")} onClick={() => patch({ archived: true }, t("archivedDone")).then(onDeleted)} />
@@ -759,3 +771,84 @@ export const IconMore = () => (
     <circle cx="19" cy="12" r="1.7" />
   </svg>
 );
+
+const IconFileIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+    <path d="M14 3v5h5M9 13h6M9 17h4" />
+  </svg>
+);
+
+const exportName = (title: string, ext: string) => `${(title || "Flex").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Flex"}.${ext}`;
+
+/** Text answers and the user's turns; generated media become links. */
+function transcript(messages: Message[], you: string): Array<{ who: string; text: string }> {
+  return messages
+    .filter((m) => !m.pending)
+    .map((m) => {
+      const media = m.media_url ? `\n\n${m.kind === "video" ? "🎬" : "🖼"} ${new URL(m.media_url, location.origin).href}` : "";
+      return { who: m.role === "user" ? you : "Flex", text: `${m.content || ""}${media}`.trim() };
+    })
+    .filter((x) => x.text);
+}
+
+/** Save (or share, on phones) a file. */
+async function saveFile(name: string, type: string, data: string) {
+  const blob = new Blob([data], { type });
+  const file = new File([blob], name, { type });
+  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+  if (matchMedia("(pointer: coarse)").matches && nav.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: name });
+      return;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 10_000);
+}
+
+async function exportMarkdown(title: string, messages: Message[], you: string) {
+  const body = transcript(messages, you)
+    .map((x) => `### ${x.who}\n\n${x.text}`)
+    .join("\n\n---\n\n");
+  await saveFile(exportName(title, "md"), "text/markdown", `# ${title}\n\n${body}\n`);
+}
+
+/** A clean printable page → the system print dialog ("Save as PDF" / Share → Save to Files on iPhone). */
+async function exportPdf(title: string, messages: Message[], you: string) {
+  const { renderMarkdown } = await import("./lib-markdown");
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const rows = transcript(messages, you)
+    .map((x) => `<section class="${x.who === "Flex" ? "ai" : "me"}"><h3>${esc(x.who)}</h3><div>${x.who === "Flex" ? renderMarkdown(x.text) : esc(x.text).replace(/\n/g, "<br>")}</div></section>`)
+    .join("");
+  const html = `<!doctype html><html lang="${document.documentElement.lang || "az"}"><head><meta charset="utf-8"><title>${esc(title)}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:15px/1.6 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f1e1d;max-width:720px;margin:32px auto;padding:0 20px}
+h1{font-size:24px;margin:0 0 4px}.date{color:#8a8780;font-size:13px;margin-bottom:24px}h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#8a8780;margin:0 0 6px}
+section{padding:14px 0;border-top:1px solid #e8e6df;break-inside:avoid-page}section.me div{background:#f4f3ee;border-radius:12px;padding:10px 14px}
+pre{background:#f6f6f4;border-radius:8px;padding:10px;overflow:auto;white-space:pre-wrap;font-size:13px}code{font-size:13px}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:4px 8px}
+button,.code-actions{display:none!important}@media print{body{margin:0}}</style></head>
+<body><h1>${esc(title)}</h1><div class="date">Flex · ${new Date().toLocaleString()}</div>${rows}</body></html>`;
+  // A hidden frame keeps the app as it is; its print dialog saves the PDF.
+  const frame = document.createElement("iframe");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument!;
+  doc.open();
+  doc.write(html);
+  doc.close();
+  await new Promise((r) => setTimeout(r, 400));
+  frame.contentWindow!.focus();
+  frame.contentWindow!.print();
+  setTimeout(() => frame.remove(), 60_000);
+}
