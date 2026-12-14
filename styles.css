@@ -1962,3 +1962,22 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 14px rgba(0,0,0,0.18) !important;
 }
 [data-theme="light"] .send-btn::after, [data-theme="light"] .btn-primary::after { background: radial-gradient(120% 80% at 28% 0%, rgba(255,255,255,0.22), rgba(255,255,255,0) 58%); }
+
+/* ===================== Usage page + composer banner (2026-12-14) ===================== */
+.usage-page { max-width: 560px; }
+.usage-intro { margin: 0 4px 6px; color: var(--text-2); font-size: 14.5px; line-height: 1.45; }
+.usage-plan-head { display: flex; justify-content: space-between; align-items: center; margin: 12px 6px 0; font-size: 14px; color: var(--text-2); }
+.usage-plan-head b { color: var(--text); }
+.usage-note { margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: var(--bg-sidebar); border: 1px dashed var(--border-strong); font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
+.usage-skel { height: 180px; border-radius: 20px; background: var(--bg-sidebar); opacity: 0.6; }
+.usage-fill { transition: width 0.6s var(--ease); }
+.usage-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; box-sizing: border-box; width: min(calc(100% - 28px), 760px); margin: 0 auto 8px; padding: 9px 14px; border-radius: 14px; font-size: 13.5px; color: var(--text-2); background: rgba(224, 160, 48, 0.1); border: 1px solid rgba(224, 160, 48, 0.28); animation: rise 0.25s var(--ease); }
+.usage-banner.out { background: rgba(229, 83, 75, 0.1); border-color: rgba(229, 83, 75, 0.3); color: var(--text); }
+.usage-banner a { flex: none; font-weight: 600; color: var(--text); text-decoration: none; }
+
+/* ===================== Smoothness: blur only where content scrolls behind (2026-12-14) =====================
+   backdrop-filter is costly on phones; in-page chips/buttons sit on a flat background, so the
+   gradient fill alone looks the same there and scrolling stays at 120 fps. */
+.chip, .suggestion, .btn-secondary, .segmented, .ws-tabs, .lp-langbtn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.thread, .scroll { -webkit-overflow-scrolling: touch; }
+.msg { contain: layout style; }

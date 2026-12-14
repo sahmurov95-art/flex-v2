@@ -22,6 +22,7 @@ import { LegalSection } from "./ui-Legal";
 import { ConnectorsSection } from "./ui-Connectors";
 import { CostsSection } from "./ui-Costs";
 import { PlansSection } from "./ui-Plans";
+import { UsageSection } from "./ui-ChatTools";
 import { AdminPlans } from "./ui-AdminPlans";
 import { SupportInbox } from "./ui-Inbox";
 import { ContactForm } from "./ui-Landing";
@@ -49,6 +50,7 @@ import {
   IconUsers,
   IconWallet,
   IconZap,
+  IconChart,
 } from "./ui-Icons";
 
 import type { SettingsSection } from "./lib-routes";
@@ -62,6 +64,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "personalization", label: "stPersonal", icon: IconSliders },
   { id: "account", label: "stAccount", icon: IconLock },
   { id: "credits", label: "stCredits", icon: IconCard },
+  { id: "usage", label: "stUsage", icon: IconChart },
   { id: "connectors", label: "stConnectors", icon: IconPlug },
   { id: "privacy", label: "stPrivacy", icon: IconShield },
   { id: "legal", label: "stLegal", icon: IconScale },
@@ -164,6 +167,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
             {active === "personalization" && <PersonalizationSection />}
             {active === "account" && <AccountSection onLogout={onLogout} />}
             {active === "credits" && <PlansSection />}
+            {active === "usage" && <UsageSection />}
             {active === "connectors" && <ConnectorsSection />}
             {active === "privacy" && <PrivacySection onNavigate={onNavigate} />}
             {active === "legal" && <LegalSection />}

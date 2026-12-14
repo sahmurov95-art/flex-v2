@@ -29,6 +29,7 @@ import {
 interface Usage {
   plan: { id: string; name: string };
   unlimited: boolean;
+  adminPreview?: boolean;
   daily: { used: number; limit: number; resetAt: string };
   week: { used: number };
   credits: { left: number; monthly: number; refillAt: string };
@@ -36,6 +37,29 @@ interface Usage {
 }
 
 let usageCache: Usage | null = null;
+const usageSubs = new Set<(u: Usage) => void>();
+let usageLoading: Promise<void> | null = null;
+/** One shared fetch for the ring, the composer banner and Settings → Usage. */
+export function loadUsage(): Promise<void> {
+  if (usageLoading) return usageLoading;
+  usageLoading = api<Usage>("/billing/usage")
+    .then((r) => {
+      usageCache = r;
+      usageSubs.forEach((f) => f(r));
+    })
+    .catch(() => {})
+    .finally(() => (usageLoading = null));
+  return usageLoading;
+}
+function useUsage(tick = 0): Usage | null {
+  const [u, setU] = useState<Usage | null>(usageCache);
+  useEffect(() => {
+    usageSubs.add(setU);
+    return () => void usageSubs.delete(setU);
+  }, []);
+  useEffect(() => void loadUsage(), [tick]);
+  return u;
+}
 const pct = (used: number, limit: number) => (limit > 0 ? Math.min(100, Math.max(0, Math.round((used / limit) * 100))) : 0);
 /** The number shown in the ring: whichever limit is closest to running out. */
 function headline(u: Usage): number {
@@ -46,17 +70,9 @@ function headline(u: Usage): number {
 const ringColor = (p: number) => (p >= 90 ? "#e5534b" : p >= 70 ? "#e0a030" : "var(--text-2)");
 
 export function UsageRing({ tick }: { tick: number }) {
-  const [u, setU] = useState<Usage | null>(usageCache);
+  const u = useUsage(tick);
   const [open, setOpen] = useState(false);
-  const load = useCallback(() => {
-    api<Usage>("/billing/usage")
-      .then((r) => {
-        usageCache = r;
-        setU(r);
-      })
-      .catch(() => {});
-  }, []);
-  useEffect(load, [load, tick]);
+  const load = useCallback(() => void loadUsage(), []);
   if (!u || u.unlimited) return null;
   const p = headline(u);
   const r = 13;
@@ -86,15 +102,71 @@ export function UsageRing({ tick }: { tick: number }) {
 }
 
 function UsageSheet({ u, onReload, onClose }: { u: Usage; onReload: () => void; onClose: () => void }) {
-  const { t, lang } = useApp();
-  const fmt = (iso: string, withDay: boolean) => {
-    const d = new Date(iso);
-    const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    if (!withDay) return hm;
-    const az = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"];
-    const mon = lang === "az" ? az[d.getMonth()] : d.toLocaleString(lang, { month: "short" });
-    return `${d.getDate()} ${mon}, ${hm}`;
+  const { t } = useApp();
+  return (
+    <Sheet title={t("usage")} onClose={onClose} extra={<button className="sheet-x right" onClick={onReload} aria-label={t("refresh")}><IconRefresh size={18} /></button>}>
+      <UsagePanel u={u} onLeave={onClose} />
+    </Sheet>
+  );
+}
+
+const fmtTime = (iso: string, withDay: boolean, lang: string) => {
+  const d = new Date(iso);
+  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  if (!withDay) return hm;
+  const az = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"];
+  const mon = lang === "az" ? az[d.getMonth()] : d.toLocaleString(lang, { month: "short" });
+  return `${d.getDate()} ${mon}, ${hm}`;
+};
+/** "in 3 h 20 min" style countdown, like Claude's "Resets in …". */
+function useResetIn() {
+  const { t } = useApp();
+  return (iso: string) => {
+    const ms = Math.max(0, new Date(iso).getTime() - Date.now());
+    const h = Math.floor(ms / 3_600_000);
+    const m = Math.floor((ms % 3_600_000) / 60_000);
+    if (h >= 48) return `${Math.round(h / 24)} ${t("usageDays")}`;
+    return h > 0 ? `${h} ${t("usageHours")} ${m} ${t("usageMin")}` : `${Math.max(1, m)} ${t("usageMin")}`;
   };
+}
+
+/** Settings → Usage: always available (also for unlimited/admin accounts). */
+export function UsageSection() {
+  const { t } = useApp();
+  const u = useUsage();
+  useEffect(() => {
+    const id = window.setInterval(() => void loadUsage(), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  if (!u) return <div className="usage-skel" />;
+  return (
+    <div className="usage-page">
+      <p className="usage-intro">{t("usageIntro")}</p>
+      {u.unlimited ? <div className="usage-card"><b>{t("usageUnlimited")}</b></div> : <UsagePanel u={u} />}
+    </div>
+  );
+}
+
+/** Small strip above the composer once 80% of today's messages are used. */
+export function UsageBanner({ tick }: { tick: number }) {
+  const { t, lang } = useApp();
+  const u = useUsage(tick);
+  if (!u || u.unlimited || u.daily.limit <= 0) return null;
+  const left = Math.max(0, u.daily.limit - u.daily.used);
+  if (u.daily.used / u.daily.limit < 0.8) return null;
+  const when = fmtTime(u.daily.resetAt, false, lang);
+  return (
+    <div className={`usage-banner${left === 0 ? " out" : ""}`}>
+      <span>{left === 0 ? t("usageBannerOut").replace("{t}", when) : t("usageBannerLeft").replace("{n}", String(left)).replace("{t}", when)}</span>
+      {!isIosApp() && u.plan.id !== "pro" && <a href="#/settings/credits">{t("upgrade")}</a>}
+    </div>
+  );
+}
+
+function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
+  const { t, lang } = useApp();
+  const fmt = (iso: string, withDay: boolean) => fmtTime(iso, withDay, lang);
+  const resetIn = useResetIn();
   const dailyP = pct(u.daily.used, u.daily.limit);
   const creditsUsed = Math.max(0, u.credits.monthly - u.credits.left);
   const creditsP = u.credits.monthly > 0 ? pct(creditsUsed, u.credits.monthly) : 0;
@@ -105,13 +177,15 @@ function UsageSheet({ u, onReload, onClose }: { u: Usage; onReload: () => void; 
   const projected = u.daily.used + (u.daily.used / hoursGone) * hoursLeft;
   const warn = dailyP >= 100 ? t("usageOut") : projected >= u.daily.limit && u.daily.used >= 3 ? t("usageWarn") : null;
   const goUpgrade = () => {
-    onClose();
+    onLeave?.();
     location.hash = "/settings/credits";
   };
   return (
-    <Sheet title={t("usage")} onClose={onClose} extra={<button className="sheet-x right" onClick={onReload} aria-label={t("refresh")}><IconRefresh size={18} /></button>}>
+    <>
+      {u.adminPreview && <div className="usage-note">{t("usageAdminNote")}</div>}
       {warn && <div className="usage-warn">{warn}</div>}
-      <Bar label={t("usageToday")} p={dailyP} sub={`${u.daily.used} / ${u.daily.limit} ${t("usageMsgs")} · ${t("usageResets")} ${fmt(u.daily.resetAt, false)}`} />
+      <div className="usage-plan-head"><span>{t("usagePlan")}</span><b>{u.plan.name}</b></div>
+      <Bar label={t("usageToday")} p={dailyP} sub={`${u.daily.used} / ${u.daily.limit} ${t("usageMsgs")} · ${t("usageResetsIn")} ${resetIn(u.daily.resetAt)} (${fmt(u.daily.resetAt, false)})`} />
       <div className="sheet-label">{t("usageMonthly")}</div>
       <Bar label={t("usageCredits")} p={creditsP} sub={`${u.credits.left} ${t("usageLeft")} · ${t("usageRefill")} ${fmt(u.credits.refillAt, true)}`} />
       {u.voice.limit > 0 && <Bar label={t("usageVoice")} p={voiceP} sub={`${u.voice.used} / ${u.voice.limit} ${t("usageMin")} · ${t("usageResets")} ${fmt(u.voice.resetAt, true)}`} />}
@@ -121,7 +195,7 @@ function UsageSheet({ u, onReload, onClose }: { u: Usage; onReload: () => void; 
         <span>{u.plan.id === "free" ? t("upgrade") : t("usageBuy")}</span>
         <span className="usage-plan">{u.plan.name}</span>
       </button>}
-    </Sheet>
+    </>
   );
 }
 

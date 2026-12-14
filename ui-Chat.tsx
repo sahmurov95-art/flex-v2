@@ -6,6 +6,7 @@ import { ProjectChip } from "./ui-Projects";
 import { useApp } from "./state";
 import { playSound } from "./lib-sound";
 import { Composer } from "./ui-Composer";
+import { UsageBanner } from "./ui-ChatTools";
 import type { Attachment, ComposerOptions } from "./ui-Composer";
 import { MessageView } from "./ui-MessageView";
 import { cachedChat, loadChat, rememberChat } from "./lib-chatcache";
@@ -511,6 +512,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const firstName = (user?.name || "").split(" ")[0];
 
   const composer = (
+    <>
+    <UsageBanner tick={busy ? -1 : messages.length} />
     <Composer
       opts={opts}
       setOpts={setOpts}
@@ -522,6 +525,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       autoFocus
       prefill={prefill}
     />
+    </>
   );
 
   if (empty) {

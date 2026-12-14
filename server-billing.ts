@@ -360,11 +360,18 @@ export function billingRouter(): Router {
       const dayReset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
       const monthReset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
       const refilled = u.credits_refill_at ? new Date(u.credits_refill_at).getTime() : Date.now();
+      // Admin is never limited, but sees the Pro plan's real limits so the meter looks like a customer's.
+      const adminPreview = plan.dailyMessages >= 1_000_000 && isAdminEmail(u.email);
+      if (adminPreview) {
+        const pro = (await getBilling()).plans.find((p) => p.id === "pro");
+        if (pro) Object.assign(plan, { dailyMessages: pro.dailyMessages, voiceMinutes: pro.voiceMinutes, monthlyCredits: pro.monthlyCredits });
+      }
       const unlimited = plan.dailyMessages >= 1_000_000;
       res.setHeader("Cache-Control", "private, no-store");
       res.json({
         plan: { id: plan.id, name: plan.name },
         unlimited,
+        adminPreview,
         daily: { used: d?.n ?? 0, limit: plan.dailyMessages, resetAt: dayReset.toISOString() },
         week: { used: w?.n ?? 0 },
         credits: { left: u.credits + Number((u as { creem_credits?: number }).creem_credits ?? 0), monthly: plan.monthlyCredits, refillAt: new Date(refilled + 30 * 86_400_000).toISOString() },
