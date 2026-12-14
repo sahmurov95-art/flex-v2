@@ -1882,3 +1882,83 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
   html.sb-resizing, html.sb-resizing * { cursor: col-resize !important; user-select: none !important; }
   html.sb-resizing .sidebar { transition: none; }
 }
+
+/* ===================== Liquid glass (iOS 26 style) — every floating button (2026-12-14) =====================
+   Clear, blurred, with a bright rim light on the top-left edge, a soft inner glow and a lens-like sheen.
+   Applied to: top bar buttons, composer (+, model, mic, voice/send), chips & suggestions, secondary buttons,
+   sheet close, scroll-down, segmented tabs. Primary buttons are milky white glass. */
+:root {
+  --lg-fill: linear-gradient(145deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.05) 42%, rgba(255,255,255,0.09) 100%);
+  --lg-rim: rgba(255,255,255,0.2);
+  --lg-shadow:
+    inset 1.2px 1.2px 0 rgba(255,255,255,0.38),
+    inset -1px -1px 0 rgba(255,255,255,0.07),
+    inset 0 0 14px rgba(255,255,255,0.05),
+    0 6px 20px rgba(0,0,0,0.32),
+    0 1px 2px rgba(0,0,0,0.25);
+  --lg-blur: blur(18px) saturate(190%) brightness(1.06);
+}
+[data-theme="light"] {
+  --lg-fill: linear-gradient(145deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.6) 45%, rgba(255,255,255,0.78) 100%);
+  --lg-rim: rgba(0,0,0,0.07);
+  --lg-shadow:
+    inset 1.2px 1.2px 0 #fff,
+    inset -1px -1px 0 rgba(0,0,0,0.04),
+    0 6px 18px rgba(0,0,0,0.08),
+    0 1px 2px rgba(0,0,0,0.06);
+  --lg-blur: blur(18px) saturate(180%);
+}
+html[data-oled] { --lg-fill: linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0.07) 100%); }
+
+.topbar .icon-btn, .topbar-pill, .round-btn, .model-btn, .mic-btn, .send-btn, .chip, .suggestion, .btn-secondary,
+.sheet-x, .scroll-down, .segmented, .ws-tabs, .lp-langbtn, .usage-ring {
+  position: relative;
+  background: var(--lg-fill) !important;
+  border: 1px solid var(--lg-rim) !important;
+  box-shadow: var(--lg-shadow) !important;
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  isolation: isolate;
+  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.22s ease, background 0.22s ease;
+}
+/* lens sheen — a soft highlight that sits on the upper part of the glass */
+.topbar .icon-btn::after, .round-btn::after, .model-btn::after, .mic-btn::after, .send-btn::after, .chip::after, .suggestion::after,
+.btn-secondary::after, .sheet-x::after, .scroll-down::after, .lp-langbtn::after {
+  content: ""; position: absolute; inset: 1px; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(120% 80% at 28% 0%, rgba(255,255,255,0.22), rgba(255,255,255,0) 58%);
+}
+[data-theme="light"] .topbar .icon-btn::after, [data-theme="light"] .round-btn::after, [data-theme="light"] .chip::after,
+[data-theme="light"] .suggestion::after, [data-theme="light"] .btn-secondary::after { background: radial-gradient(120% 80% at 28% 0%, rgba(255,255,255,0.7), rgba(255,255,255,0) 60%); }
+.topbar .icon-btn { border-radius: 999px; }
+.topbar-pill .icon-btn { background: transparent !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.topbar-pill .icon-btn::after { display: none; }
+/* press: the glass squishes a little and the rim brightens, like iOS */
+.topbar .icon-btn:active, .round-btn:active, .model-btn:active, .mic-btn:active, .send-btn:active, .chip:active, .suggestion:active,
+.btn-secondary:active, .sheet-x:active, .scroll-down:active, .lp-langbtn:active {
+  transform: scale(0.94);
+  box-shadow: inset 1.5px 1.5px 0 rgba(255,255,255,0.55), inset 0 0 18px rgba(255,255,255,0.12), 0 2px 8px rgba(0,0,0,0.3) !important;
+}
+.scroll-down:active { transform: translateX(-50%) scale(0.94); }
+/* primary actions: milky white glass */
+html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .send-btn:not(:disabled) {
+  background: linear-gradient(160deg, rgba(255,255,255,0.98) 0%, rgba(236,236,232,0.92) 100%) !important;
+  color: #141413 !important;
+  border: 1px solid rgba(255,255,255,0.7) !important;
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 6px rgba(0,0,0,0.08), 0 6px 20px rgba(0,0,0,0.38) !important;
+}
+.send-btn:disabled { opacity: 0.55; }
+.mic-btn.on { background: #e5484d !important; color: #fff !important; border-color: rgba(255,255,255,0.3) !important; }
+.segmented button.on, .ws-tabs .on, .lp-ws button.on {
+  background: linear-gradient(145deg, rgba(255,255,255,0.22), rgba(255,255,255,0.08)) !important;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.4), 0 2px 8px rgba(0,0,0,0.25) !important;
+}
+[data-theme="light"] .segmented button.on, [data-theme="light"] .ws-tabs .on, [data-theme="light"] .lp-ws button.on { background: #fff !important; box-shadow: 0 1px 4px rgba(0,0,0,0.1) !important; }
+@media (prefers-reduced-transparency: reduce) {
+  .topbar .icon-btn, .topbar-pill, .round-btn, .model-btn, .mic-btn, .chip, .suggestion, .btn-secondary, .sheet-x, .scroll-down, .segmented { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg-elev) !important; }
+}
+[data-theme="light"] .send-btn:not(:disabled), [data-theme="light"] .btn-primary {
+  background: linear-gradient(160deg, #3a3936 0%, #1f1e1d 100%) !important; color: #fff !important;
+  border: 1px solid rgba(0,0,0,0.6) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 14px rgba(0,0,0,0.18) !important;
+}
+[data-theme="light"] .send-btn::after, [data-theme="light"] .btn-primary::after { background: radial-gradient(120% 80% at 28% 0%, rgba(255,255,255,0.22), rgba(255,255,255,0) 58%); }
