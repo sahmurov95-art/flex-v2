@@ -358,7 +358,13 @@ ${md.parse(doc.body[lang]) as string}
         // The app stores its own theme in a tiny "flex_theme" cookie, so we hand iOS only that theme's images.
         const theme = /(?:^|;\s*)flex_theme=(dark|light|black)\b/.exec(String(req.headers.cookie ?? ""))?.[1];
         let html = indexHtml.replace("<!--SEO-->", await seoTag().catch(() => ""));
-        if (theme) html = html.replace(/(splash-[^"]+)-(?:dark|light|black)\.png/g, `$1-${theme}.png`);
+        if (theme) {
+          html = html.replace(/(splash-[^"]+)-(?:dark|light|black)\.png/g, `$1-${theme}.png`);
+          // Open in the theme the user picked, from the very first frame.
+          html = html.replace('data-theme="dark">', theme === "black" ? 'data-theme="dark" data-oled="1">' : `data-theme="${theme}">`);
+          const tc = theme === "light" ? "#FAFAFA" : theme === "black" ? "#000000" : "#1C1C1E";
+          html = html.replace(/<meta name="theme-color" content="#[0-9A-Fa-f]{6}" media="[^"]*" \/>/g, `<meta name="theme-color" content="${tc}" />`);
+        }
         res.type("html").send(html);
       });
     }
