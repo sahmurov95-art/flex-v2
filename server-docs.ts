@@ -15,6 +15,7 @@ import { recordAiUsage } from "./server-costs.ts";
 import { planOf } from "./server-billing.ts";
 import { officeKind, parseOffice, translateOffice } from "./server-docparse.ts";
 import { renderFile } from "./server-files.ts";
+import { bulkGenerate } from "./server-bulk.ts";
 import { ah, HttpError, rateLimit, UUID_RE } from "./server-http.ts";
 
 export function docsRouter(): Router {
@@ -48,6 +49,16 @@ export function docsRouter(): Router {
   // ---- File conversion (Tools page) ----------------------------------------------------------------
   // Word / Excel / PowerPoint → PDF: the document's structure (headings, lists, tables, sheets, slides) is
   // rebuilt as a clean PDF. PDF → Word: text + tables are read by Gemini (works for scans too) into a .docx.
+  // Bulk generation: template + table rows → ZIP with one DOCX/PDF per row (server-bulk.ts).
+  r.post(
+    "/bulk",
+    rateLimit({ windowMs: 60_000, max: 6, key: (req) => `bulk:${(req as { user?: { id: string } }).user?.id ?? req.ip}` }),
+    ah(async (req, res) => {
+      const { zip, count } = await bulkGenerate(req.body ?? {});
+      res.status(200).set({ "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="flex-bulk.zip"', "X-Count": String(count) }).send(zip);
+    })
+  );
+
   r.post(
     "/convert",
     rateLimit({ windowMs: 60_000, max: 12, key: (req) => `convert:${req.ip}` }),

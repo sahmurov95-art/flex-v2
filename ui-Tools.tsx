@@ -13,7 +13,7 @@ import { deliverFile } from "./lib-files";
 import { localizeServer } from "./lib-i18n";
 import { IconX } from "./ui-Icons";
 
-type Tab = "convert" | "merge" | "split" | "sign";
+type Tab = "convert" | "merge" | "split" | "sign" | "bulk";
 
 const readBuf = (f: File) => f.arrayBuffer();
 const toB64 = (buf: ArrayBuffer) => {
@@ -72,6 +72,234 @@ function Drop({ accept, multiple, onFiles, label }: { accept: string; multiple?:
       <input ref={ref} type="file" hidden accept={accept} multiple={multiple} onChange={(e) => (onFiles(Array.from(e.target.files ?? [])), (e.target.value = ""))} />
       <span className="tl-drop-plus">+</span>
       <span>{label}</span>
+    </div>
+  );
+}
+
+/* ───────────────────────── Bulk (mail merge) ───────────────────────── */
+type Table = { headers: string[]; rows: string[][] };
+const BULK_MAX = 300;
+/** Same lenient key as the server (server-bulk.ts looseKey): "Şirkət adı" ≈ {{sirket_adi}}. */
+const looseKey = (s: string) =>
+  s.trim().replace(/[İIı]/g, "i").toLowerCase().replace(/[əä]/g, "e").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g")
+    .replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
+const placeholders = (text: string) => [...new Set([...text.matchAll(/\{\{\s*([^{}]{1,60}?)\s*\}\}/g)].map((m) => m[1].trim()))];
+
+/** CSV with quotes; delimiter guessed from the first line (; is common in Azerbaijani Excel exports). */
+function parseCsv(text: string): string[][] {
+  const src = text.replace(/^\uFEFF/, "");
+  const first = src.split(/\r?\n/, 1)[0] ?? "";
+  const d = [";", "\t", ","].map((c) => [c, first.split(c).length] as const).sort((a, b) => b[1] - a[1])[0][0];
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (q) {
+      if (ch === '"' && src[i + 1] === '"') (cell += '"'), i++;
+      else if (ch === '"') q = false;
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === d) row.push(cell), (cell = "");
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell), rows.push(row), (row = []), (cell = "");
+    } else cell += ch;
+  }
+  if (cell || row.length) row.push(cell), rows.push(row);
+  return rows.filter((r) => r.some((c) => c.trim()));
+}
+
+/** First worksheet of an .xlsx → rows of display strings (shared/inline strings, numbers, booleans; date columns by header name). */
+async function parseXlsx(buf: ArrayBuffer): Promise<string[][]> {
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(buf);
+  const xml = async (p: string) => {
+    const f = zip.file(p);
+    return f ? new DOMParser().parseFromString(await f.async("string"), "application/xml") : null;
+  };
+  const wb = await xml("xl/workbook.xml");
+  const rels = await xml("xl/_rels/workbook.xml.rels");
+  const rid = wb?.getElementsByTagName("sheet")[0]?.getAttribute("r:id");
+  let target = "worksheets/sheet1.xml";
+  for (const r of Array.from(rels?.getElementsByTagName("Relationship") ?? [])) if (r.getAttribute("Id") === rid) target = r.getAttribute("Target") ?? target;
+  const sheet = await xml(target.startsWith("/") ? target.slice(1) : `xl/${target}`);
+  const ss = await xml("xl/sharedStrings.xml");
+  const shared = Array.from(ss?.getElementsByTagName("si") ?? []).map((si) => Array.from(si.getElementsByTagName("t")).map((t) => t.textContent ?? "").join(""));
+  const colIdx = (ref: string) => [...(ref.match(/^[A-Z]+/)?.[0] ?? "A")].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+  const out: string[][] = [];
+  for (const r of Array.from(sheet?.getElementsByTagName("row") ?? [])) {
+    const row: string[] = [];
+    for (const c of Array.from(r.getElementsByTagName("c"))) {
+      const t = c.getAttribute("t");
+      const v = c.getElementsByTagName("v")[0]?.textContent ?? "";
+      const val =
+        t === "s" ? shared[Number(v)] ?? "" : t === "inlineStr" ? Array.from(c.getElementsByTagName("t")).map((x) => x.textContent ?? "").join("") : t === "b" ? (v === "1" ? "TRUE" : "FALSE") : v;
+      row[colIdx(c.getAttribute("r") ?? "A")] = val;
+    }
+    out.push(Array.from(row, (x) => x ?? ""));
+  }
+  const rows = out.filter((r) => r.some((c) => String(c).trim()));
+  // Excel stores dates as serial numbers: convert in columns whose header says date.
+  const head = rows[0] ?? [];
+  head.forEach((h, i) => {
+    if (!/tarix|date|дата|tarih/i.test(h)) return;
+    for (const r of rows.slice(1)) {
+      const n = Number(r[i]);
+      if (r[i] && Number.isFinite(n) && n > 20000 && n < 80000) {
+        const d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000);
+        r[i] = `${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.${d.getUTCFullYear()}`;
+      }
+    }
+  });
+  // Float noise from Excel (1500.0000000002) → tidy.
+  for (const r of rows.slice(1)) r.forEach((c, i) => { if (/^-?\d+\.\d{6,}$/.test(c)) r[i] = String(Math.round(Number(c) * 100) / 100); });
+  return rows;
+}
+
+/** Placeholders used in a .docx template (body, headers, footers; text joined per paragraph so split runs are found). */
+async function docxPlaceholders(buf: ArrayBuffer): Promise<string[]> {
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(buf);
+  let text = "";
+  for (const p of Object.keys(zip.files).filter((p) => /^word\/(document|header\d*|footer\d*)\.xml$/.test(p))) {
+    const xml = await zip.file(p)!.async("string");
+    text += (xml.match(/<w:p(?=[\s>])[\s\S]*?<\/w:p>/g) ?? []).map((para) => (para.match(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g) ?? []).map((t) => t.replace(/<[^>]+>/g, "")).join("")).join("\n");
+  }
+  return placeholders(text.replace(/&amp;/g, "&"));
+}
+
+function Bulk() {
+  const { t, toast } = useApp();
+  const [mode, setMode] = useState<"docx" | "text">("docx");
+  const [tpl, setTpl] = useState<File | null>(null);
+  const [tplVars, setTplVars] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [table, setTable] = useState<Table | null>(null);
+  const [tableName, setTableName] = useState("");
+  const [format, setFormat] = useState<"docx" | "pdf">("docx");
+  const [nameTpl, setNameTpl] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const vars = mode === "docx" ? tplVars : placeholders(text);
+  const keys = new Set((table?.headers ?? []).map(looseKey));
+  const missing = vars.filter((v) => !keys.has(looseKey(v)));
+  const ready = (mode === "docx" ? !!tpl : !!text.trim()) && !!table?.rows.length && vars.length > 0;
+
+  const pickTpl = async (f: File) => {
+    if (!/\.docx$/i.test(f.name)) return toast(t("blNeedDocx"));
+    try {
+      const v = await docxPlaceholders(await f.arrayBuffer());
+      setTpl(f);
+      setTplVars(v);
+      if (!v.length) toast(t("blNoVars"));
+    } catch {
+      toast(localizeServer("Faylı oxumaq alınmadı. Fayl zədələnib və ya şifrəlidir."));
+    }
+  };
+  const pickTable = async (f: File) => {
+    try {
+      const rows = /\.xlsx$/i.test(f.name) ? await parseXlsx(await f.arrayBuffer()) : parseCsv(await f.text());
+      if (rows.length < 2) return toast(localizeServer("Cədvəldə məlumat tapılmadı."));
+      const headers = rows[0].map((h, i) => String(h || `col${i + 1}`).trim());
+      const body = rows.slice(1).map((r) => headers.map((_, i) => String(r[i] ?? "")));
+      if (body.length > BULK_MAX) toast(t("blTooMany").replace("{n}", String(BULK_MAX)));
+      setTable({ headers, rows: body.slice(0, BULK_MAX) });
+      setTableName(f.name);
+      if (!nameTpl) setNameTpl(`{{${headers[0]}}}`);
+    } catch {
+      toast(localizeServer("Faylı oxumaq alınmadı. Fayl zədələnib və ya şifrəlidir."));
+    }
+  };
+
+  const run = async () => {
+    if (!ready || !table) return;
+    setBusy(true);
+    try {
+      const template = mode === "docx" ? { kind: "docx", data: toB64(await readBuf(tpl!)) } : { kind: "text", content: text };
+      const r = await fetch("/api/docs/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token ?? ""}` },
+        body: JSON.stringify({ format, template, headers: table.headers, rows: table.rows, nameTemplate: nameTpl }),
+      });
+      if (!r.ok) throw new Error(localizeServer((await r.json().catch(() => ({}))).error) || t("error"));
+      await deliverFile(await r.blob(), `${mode === "docx" && tpl ? baseName(tpl.name) : "Flex"} (${table.rows.length}).zip`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="tl-body">
+      <p className="tl-note">{t("blIntro")}</p>
+
+      <div className="tl-card">
+        <b className="bl-step">1 · {t("blStepTpl")}</b>
+        <div className="segmented tl-seg">
+          <button className={mode === "docx" ? "on" : ""} onClick={() => setMode("docx")}>{t("blTplWord")}</button>
+          <button className={mode === "text" ? "on" : ""} onClick={() => setMode("text")}>{t("blTplText")}</button>
+        </div>
+        {mode === "docx" ? (
+          !tpl ? (
+            <Drop accept=".docx" onFiles={(f) => f[0] && pickTpl(f[0])} label={t("blPickTpl")} />
+          ) : (
+            <div className="tl-file">
+              <b>{tpl.name}</b>
+              <button className="icon-btn sm" onClick={() => (setTpl(null), setTplVars([]))} aria-label={t("close")}><IconX size={15} /></button>
+            </div>
+          )
+        ) : (
+          <textarea className="input bl-text" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("blTextPh")} />
+        )}
+        {vars.length > 0 && (
+          <div className="bl-vars">
+            {vars.map((v) => (
+              <span key={v} className={`bl-var${table ? (missing.includes(v) ? " miss" : " ok") : ""}`}>{`{{${v}}}`}</span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="tl-card">
+        <b className="bl-step">2 · {t("blStepData")}</b>
+        {!table ? (
+          <Drop accept=".xlsx,.csv,.txt" onFiles={(f) => f[0] && pickTable(f[0])} label={t("blPickData")} />
+        ) : (
+          <>
+            <div className="tl-file">
+              <b>{tableName}</b>
+              <span>{t("blRows").replace("{n}", String(table.rows.length))}</span>
+              <button className="icon-btn sm" onClick={() => setTable(null)} aria-label={t("close")}><IconX size={15} /></button>
+            </div>
+            <div className="bl-table">
+              <table>
+                <thead><tr>{table.headers.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+                <tbody>{table.rows.slice(0, 4).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+              </table>
+            </div>
+          </>
+        )}
+        {table && missing.length > 0 && <p className="tl-note bl-warn">{t("blMissing").replace("{list}", missing.map((m) => `{{${m}}}`).join(", "))}</p>}
+      </div>
+
+      <div className="tl-card">
+        <b className="bl-step">3 · {t("blStepOut")}</b>
+        <div className="segmented tl-seg">
+          <button className={format === "docx" ? "on" : ""} onClick={() => setFormat("docx")}>Word (DOCX)</button>
+          <button className={format === "pdf" ? "on" : ""} onClick={() => setFormat("pdf")}>PDF</button>
+        </div>
+        <label className="tpl-field">
+          <span>{t("blFileName")}</span>
+          <input className="input" value={nameTpl} onChange={(e) => setNameTpl(e.target.value)} placeholder="{{sirket_adi}} — {{nomre}}" />
+        </label>
+        {format === "pdf" && mode === "docx" && <p className="tl-note">{t("blPdfNote")}</p>}
+        <div className="tl-actions">
+          <button className="btn btn-primary" disabled={!ready || busy} onClick={run}>
+            {busy ? <span className="spinner xs" /> : null} {t("blMake").replace("{n}", String(table?.rows.length ?? 0))}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -584,6 +812,7 @@ export function ToolsPage() {
     ["merge", t("tlMerge")],
     ["split", t("tlSplit")],
     ["sign", t("tlSign")],
+    ["bulk", t("blTab")],
   ];
   return (
     <div className="settings scroll">
@@ -596,7 +825,7 @@ export function ToolsPage() {
             </button>
           ))}
         </div>
-        {tab === "convert" ? <Convert /> : tab === "merge" ? <Merge /> : tab === "split" ? <Split /> : <Sign />}
+        {tab === "convert" ? <Convert /> : tab === "merge" ? <Merge /> : tab === "split" ? <Split /> : tab === "sign" ? <Sign /> : <Bulk />}
       </div>
     </div>
   );
