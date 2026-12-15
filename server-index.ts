@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import http from "http";
 import path from "path";
 import fs from "fs";
@@ -144,6 +145,17 @@ async function main() {
   app.use("/api/files", filesRouter());
   app.use("/api/saved", savedRouter());
   app.use("/api/docs", docsRouter());
+  // pdf.js worker (Tools → sign/stamp page previews). Served from node_modules, cached for a day.
+  app.get("/pdf.worker.mjs", (_req, res) => {
+    try {
+      const file = createRequire(import.meta.url).resolve("pdfjs-dist/build/pdf.worker.min.mjs");
+      res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=86400");
+      res.sendFile(file);
+    } catch {
+      res.status(404).end();
+    }
+  });
   app.use("/api/projects", projectsRouter());
   app.use("/api/push", pushRouter());
   app.use("/api/tasks", tasksRouter());

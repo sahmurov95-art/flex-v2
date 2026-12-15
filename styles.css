@@ -2228,3 +2228,30 @@ html.fv-open, html.fv-open body { overflow: hidden; }
 .file-card { flex-wrap: wrap; row-gap: 8px; }
 .file-card .file-info { flex: 1 1 150px; min-width: 150px; }
 .file-card .file-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===================== File tools (2026-12-15) ===================== */
+.tl-page-wrap { max-width: 760px; }
+.tl-tabs { margin: 6px 0 14px; display: flex; overflow-x: auto; }
+.tl-tabs button { flex: 1; white-space: nowrap; }
+.tl-body { display: grid; gap: 12px; }
+.tl-drop { display: grid; place-items: center; gap: 6px; padding: 36px 16px; border: 2px dashed var(--border-strong); border-radius: 22px; color: var(--text-2); text-align: center; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+.tl-drop.over, .tl-drop:hover { background: var(--bg-elev); border-color: #8b5cf6; }
+.tl-drop-plus { font-size: 30px; line-height: 1; color: var(--text); }
+.tl-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 20px; background: var(--bg-elev); }
+.tl-file { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tl-file b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.tl-file span { color: var(--text-3); font-size: 13px; white-space: nowrap; }
+.tl-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--bg-active); color: var(--text-2) !important; }
+.tl-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
+.tl-note { margin: 0; font-size: 13px; color: var(--text-3); line-height: 1.45; }
+.tl-seg { display: flex; }
+.tl-seg button { flex: 1; }
+.tl-sign-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-pager { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--text-2); font-size: 14px; }
+.tl-page { position: relative; width: 100%; max-width: 640px; margin: 0 auto; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,0.3); background: #fff; touch-action: none; }
+.tl-page canvas { display: block; }
+.tl-item { position: absolute; cursor: move; outline: 1.5px dashed rgba(139, 92, 246, 0.8); outline-offset: 2px; touch-action: none; }
+.tl-item img { display: block; width: 100%; pointer-events: none; }
+.tl-del { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: #e5484d; color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+.tl-size { position: absolute; right: -8px; bottom: -8px; width: 18px; height: 18px; border-radius: 50%; background: #8b5cf6; border: 2px solid #fff; cursor: nwse-resize; }
+.tl-pad { width: 100%; height: 220px; border-radius: 16px; background: #fff; touch-action: none; display: block; }

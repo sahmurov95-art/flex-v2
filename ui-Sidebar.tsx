@@ -214,6 +214,12 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           </span>
           {t("library")}
         </button>
+        <button className="nav-item" onClick={() => onNavigate("/tools")}>
+          <span className="new-dot ghost">
+            <IconFile size={15} />
+          </span>
+          {t("tlTitle")}
+        </button>
         <button className="nav-item" onClick={() => onNavigate("/saved")}>
           <span className="new-dot ghost">
             <IconBookmark size={15} />

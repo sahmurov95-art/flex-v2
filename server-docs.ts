@@ -13,7 +13,8 @@ import { one, q } from "./server-db.ts";
 import { ai } from "./server-ai.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { planOf } from "./server-billing.ts";
-import { officeKind, translateOffice } from "./server-docparse.ts";
+import { officeKind, parseOffice, translateOffice } from "./server-docparse.ts";
+import { renderFile } from "./server-files.ts";
 import { ah, HttpError, rateLimit, UUID_RE } from "./server-http.ts";
 
 export function docsRouter(): Router {
@@ -44,6 +45,65 @@ export function docsRouter(): Router {
       res.send(out);
     })
   );
+  // ---- File conversion (Tools page) ----------------------------------------------------------------
+  // Word / Excel / PowerPoint → PDF: the document's structure (headings, lists, tables, sheets, slides) is
+  // rebuilt as a clean PDF. PDF → Word: text + tables are read by Gemini (works for scans too) into a .docx.
+  r.post(
+    "/convert",
+    rateLimit({ windowMs: 60_000, max: 12, key: (req) => `convert:${req.ip}` }),
+    ah(async (req, res) => {
+      const name = String(req.body?.name ?? "file").slice(0, 160);
+      const to = String(req.body?.to ?? "");
+      const data = Buffer.from(String(req.body?.data ?? ""), "base64");
+      if (!data.length) throw new HttpError(400, "Fayl boşdur.");
+      if (data.length > 8 * 1024 * 1024) throw new HttpError(413, "Fayl 8 MB-dan böyükdür.");
+      const base = name.replace(/\.[a-z0-9]+$/i, "");
+      const office = officeKind(name, String(req.body?.mimeType ?? ""));
+      let out: Buffer;
+      let mime: string;
+      if (to === "pdf" && office) {
+        const md = await parseOffice(office, data).catch(() => "");
+        if (!md.trim()) throw new HttpError(422, "Faylı oxumaq alınmadı. Fayl zədələnib və ya şifrəlidir.");
+        out = await renderFile("pdf", base, md);
+        mime = "application/pdf";
+      } else if (to === "docx" && /\.pdf$/i.test(name)) {
+        await assertDailyMessages(req.user!);
+        const model = CHAT_MODELS["flex-flash"].id;
+        let md = "";
+        try {
+          const r2 = await ai().models.generateContent({
+            model,
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  { inlineData: { mimeType: "application/pdf", data: data.toString("base64") } },
+                  {
+                    text:
+                      "Convert this PDF to Markdown for a Word document. Keep ALL text in its original language and order, headings (#, ##), " +
+                      "lists, bold, and every table as a Markdown table. This is OCR too: read scanned pages. Put '---' between pages. No commentary.",
+                  },
+                ],
+              },
+            ],
+            config: { abortSignal: AbortSignal.timeout(180_000) },
+          });
+          const u = r2.usageMetadata;
+          recordAiUsage({ kind: "chat", model, input: u?.promptTokenCount ?? 0, output: u?.candidatesTokenCount ?? 0, userId: req.user!.id });
+          md = (r2.text ?? "").trim();
+        } catch {
+          throw new HttpError(502, "AI cavab vermədi. Bir az sonra yenidən cəhd edin.");
+        }
+        if (!md) throw new HttpError(422, "Faylda oxunacaq mətn tapılmadı.");
+        out = await renderFile("docx", base, md);
+        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      } else throw new HttpError(415, "Bu fayl növü dəstəklənmir.");
+      res.setHeader("Content-Type", mime);
+      res.setHeader("Cache-Control", "no-store");
+      res.send(out);
+    })
+  );
+
   // ---- Canvas (live document editor) ------------------------------------------------------------
   const KEY_RE = /^[\w:-]{1,120}$/;
 

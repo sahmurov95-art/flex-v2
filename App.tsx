@@ -37,6 +37,7 @@ const ChatMenu = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.C
 const OutlineSheet = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.OutlineSheet })));
 const FindBar = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.FindBar })));
 const UsageRing = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.UsageRing })));
+const ToolsPage = lazy(() => import("./ui-Tools").then((m) => ({ default: m.ToolsPage })));
 const SavedPage = lazy(() => import("./ui-Saved").then((m) => ({ default: m.SavedPage })));
 const AllFilesPage = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.AllFilesPage })));
 const LibraryPage = lazy(() => import("./ui-Library").then((m) => ({ default: m.LibraryPage })));
@@ -57,6 +58,7 @@ type Route =
   | { name: "library" }
   | { name: "files" }
   | { name: "saved" }
+  | { name: "tools" }
   | { name: "project"; id: string };
 
 function parseRoute(): Route {
@@ -65,6 +67,7 @@ function parseRoute(): Route {
   if (h === "/library") return { name: "library" };
   if (h === "/files") return { name: "files" };
   if (h === "/saved") return { name: "saved" };
+  if (h === "/tools") return { name: "tools" };
   const pm = h.match(/^\/p\/([0-9a-f-]{36})$/i);
   if (pm) return { name: "project", id: pm[1] };
   if (h === "/admin") return { name: "settings", section: "admin" };
@@ -301,6 +304,7 @@ export function App() {
       : r.name === "library" ? libFrom.current
       : r.name === "files" ? ""
       : r.name === "saved" ? ""
+      : r.name === "tools" ? ""
       : null;
   const swipeBack = () => {
     const parent = parentOf(route);
@@ -536,7 +540,7 @@ export function App() {
           ) : (
             <span style={{ width: 36 }} />
           )}
-          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" ? "" : title}</div>
+          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "tools" ? "" : title}</div>
           {route.name === "chat" && (
             <Suspense fallback={null}>
               <UsageRing tick={usageTick} />
@@ -653,6 +657,10 @@ export function App() {
         {route.name === "settings" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
             <Settings section={route.section} onNavigate={navigate} onLogout={logout} />
+          </Suspense>
+        ) : route.name === "tools" ? (
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <ToolsPage />
           </Suspense>
         ) : route.name === "saved" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
