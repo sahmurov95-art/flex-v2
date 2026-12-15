@@ -8,6 +8,7 @@ import express from "express";
 import type { Router } from "express";
 import { CHAT_MODELS, LANGUAGE_NAMES } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
+import type { AuthedRequest } from "./server-auth.ts";
 import { assertDailyMessages } from "./server-billing.ts";
 import { one, q } from "./server-db.ts";
 import { ai } from "./server-ai.ts";
@@ -16,6 +17,7 @@ import { planOf } from "./server-billing.ts";
 import { officeKind, parseOffice, translateOffice } from "./server-docparse.ts";
 import { renderFile } from "./server-files.ts";
 import { bulkGenerate } from "./server-bulk.ts";
+import { analyseFinance } from "./server-recon.ts";
 import { ah, HttpError, rateLimit, UUID_RE } from "./server-http.ts";
 
 export function docsRouter(): Router {
@@ -49,6 +51,16 @@ export function docsRouter(): Router {
   // ---- File conversion (Tools page) ----------------------------------------------------------------
   // Word / Excel / PowerPoint → PDF: the document's structure (headings, lists, tables, sheets, slides) is
   // rebuilt as a clean PDF. PDF → Word: text + tables are read by Gemini (works for scans too) into a .docx.
+  // Bank statements + e-invoices → extracted rows + code-computed reconciliation (server-recon.ts).
+  r.post(
+    "/recon",
+    rateLimit({ windowMs: 60_000, max: 4, key: (req) => `recon:${(req as { user?: { id: string } }).user?.id ?? req.ip}` }),
+    ah(async (req: AuthedRequest, res) => {
+      await assertDailyMessages(req.user!);
+      res.json(await analyseFinance(req.body ?? {}, req.user!.id));
+    })
+  );
+
   // Bulk generation: template + table rows → ZIP with one DOCX/PDF per row (server-bulk.ts).
   r.post(
     "/bulk",

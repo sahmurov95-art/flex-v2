@@ -13,7 +13,7 @@ import { deliverFile } from "./lib-files";
 import { localizeServer } from "./lib-i18n";
 import { IconX } from "./ui-Icons";
 
-type Tab = "convert" | "merge" | "split" | "sign" | "bulk";
+type Tab = "convert" | "merge" | "split" | "sign" | "bulk" | "recon";
 
 const readBuf = (f: File) => f.arrayBuffer();
 const toB64 = (buf: ArrayBuffer) => {
@@ -300,6 +300,267 @@ function Bulk() {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Reconciliation (bank + e-invoices) ───────────────────────── */
+type BankOp = { date: string; amount: number; counterparty: string; voen: string; purpose: string; doc: string; file: string };
+type Inv = { date: string; number: string; direction: "sales" | "purchase"; counterparty: string; voen: string; net: number; vat: number; total: number; file: string };
+type Recon = { ops: BankOp[]; invoices: Inv[]; matches: { invoice: number; ops: number[] }[]; freeOps: number[]; freeInv: number[] };
+
+/** 2360 → "2 360,00" (Azerbaijani accounting style, independent of the browser's locale data). */
+const money = (n: number) => {
+  const [i, d] = Math.abs(Math.round(n * 100) / 100).toFixed(2).split(".");
+  return `${n < 0 ? "−" : ""}${i.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${d}`;
+};
+const dmy = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join(".") : iso || "—");
+const cell = (s: string) => String(s ?? "").replace(/\|/g, "/").replace(/\s*\n\s*/g, " ").trim() || " ";
+const row = (cells: (string | number)[]) => `| ${cells.map((c) => cell(String(c))).join(" | ")} |`;
+const mdTable = (head: string[], rows: (string | number)[][]) => [row(head), `| ${head.map(() => "---").join(" | ")} |`, ...rows.map(row)].join("\n");
+const partyKey = (name: string, voen: string) => voen || name.toLowerCase().replace(/["'«»]/g, "").replace(/\s+/g, " ").trim();
+
+function reconTotals(r: Recon) {
+  const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
+  const inflow = sum(r.ops.filter((o) => o.amount > 0).map((o) => o.amount));
+  const outflow = sum(r.ops.filter((o) => o.amount < 0).map((o) => -o.amount));
+  const sales = r.invoices.filter((i) => i.direction === "sales");
+  const purch = r.invoices.filter((i) => i.direction === "purchase");
+  const paidInv = new Set(r.matches.map((m) => m.invoice));
+  const dates = [...r.ops.map((o) => o.date), ...r.invoices.map((i) => i.date)].filter(Boolean).sort();
+  return {
+    inflow, outflow, net: Math.round((inflow - outflow) * 100) / 100,
+    salesTotal: sum(sales.map((i) => i.total)), salesVat: sum(sales.map((i) => i.vat)),
+    purchTotal: sum(purch.map((i) => i.total)), purchVat: sum(purch.map((i) => i.vat)),
+    receivable: sum(r.invoices.map((i, k) => (i.direction === "sales" && !paidInv.has(k) ? i.total : 0))),
+    payable: sum(r.invoices.map((i, k) => (i.direction === "purchase" && !paidInv.has(k) ? i.total : 0))),
+    from: dates[0] ?? "", to: dates[dates.length - 1] ?? "",
+  };
+}
+
+function Recon() {
+  const { t, toast, lang } = useApp();
+  const [company, setCompany] = useState(() => localStorage.getItem("flex.rc.company") ?? "");
+  const [voen, setVoen] = useState(() => localStorage.getItem("flex.rc.voen") ?? "");
+  const [bank, setBank] = useState<File[]>([]);
+  const [invs, setInvs] = useState<File[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [res, setRes] = useState<Recon | null>(null);
+  const [party, setParty] = useState("");
+  const [opening, setOpening] = useState("0");
+
+  const analyse = async () => {
+    setBusy("analyse");
+    try {
+      try { localStorage.setItem("flex.rc.company", company); localStorage.setItem("flex.rc.voen", voen); } catch { /* */ }
+      const pack = async (fs: File[]) => Promise.all(fs.map(async (f) => ({ name: f.name, mimeType: f.type, data: toB64(await readBuf(f)) })));
+      const r = await fetch("/api/docs/recon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token ?? ""}` },
+        body: JSON.stringify({ company, companyVoen: voen, bank: await pack(bank), invoices: await pack(invs) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(localizeServer(j.error) || t("error"));
+      setRes(j as Recon);
+      window.dispatchEvent(new Event("flex:usage"));
+      if (!(j.ops?.length || j.invoices?.length)) toast(t("rcNothing"));
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const render = async (type: "xlsx" | "docx", name: string, content: string) => {
+    setBusy(type + name);
+    try {
+      const r = await fetch("/api/files/render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token ?? ""}` },
+        body: JSON.stringify({ type, name, content }),
+      });
+      if (!r.ok) throw new Error(localizeServer((await r.json().catch(() => ({}))).error) || t("error"));
+      await deliverFile(await r.blob(), `${name}.${type}`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const parties = (() => {
+    if (!res) return [] as { key: string; name: string; voen: string }[];
+    const m = new Map<string, { key: string; name: string; voen: string }>();
+    for (const x of [...res.invoices, ...res.ops]) {
+      if (!x.counterparty && !x.voen) continue;
+      const k = partyKey(x.counterparty, x.voen);
+      if (!m.has(k)) m.set(k, { key: k, name: x.counterparty || x.voen, voen: x.voen });
+    }
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+  })();
+
+  const excel = () => {
+    if (!res) return;
+    const T = reconTotals(res);
+    const invOfOp = new Map<number, number>();
+    const opOfInv = new Map<number, number>();
+    res.matches.forEach((m) => m.ops.forEach((o) => (invOfOp.set(o, m.invoice), opOfInv.set(m.invoice, o))));
+    const md = [
+      `### ${t("rcSheetSummary")}`,
+      mdTable([t("rcMetric"), "AZN"], [
+        [t("rcPeriod"), `${dmy(T.from)} – ${dmy(T.to)}`],
+        [t("rcIn"), T.inflow], [t("rcOut"), T.outflow], [t("rcNetFlow"), T.net],
+        [t("rcSales"), T.salesTotal], [t("rcSalesVat"), T.salesVat], [t("rcPurch"), T.purchTotal], [t("rcPurchVat"), T.purchVat],
+        [t("rcReceivable"), T.receivable], [t("rcPayable"), T.payable],
+        [t("rcMatched"), `${res.matches.length} / ${res.invoices.length}`],
+      ]),
+      `### ${t("rcSheetBank")}`,
+      mdTable([t("tpfDate"), t("rcParty"), "VÖEN", t("rcPurpose"), t("rcIn"), t("rcOut"), t("rcInvoiceCol")],
+        res.ops.map((o, j) => [dmy(o.date), o.counterparty, o.voen, o.purpose, o.amount > 0 ? o.amount : "", o.amount < 0 ? -o.amount : "", invOfOp.has(j) ? res.invoices[invOfOp.get(j)!].number : ""])),
+      `### ${t("rcSheetInvoices")}`,
+      mdTable([t("tpfDate"), "№", t("rcType"), t("rcParty"), "VÖEN", t("rcNet"), t("rcVat"), t("rcTotal"), t("rcPaidOn")],
+        res.invoices.map((i, k) => [dmy(i.date), i.number, i.direction === "sales" ? t("rcSale") : t("rcPurchase"), i.counterparty, i.voen, i.net, i.vat, i.total, opOfInv.has(k) ? dmy(res.ops[opOfInv.get(k)!].date) : t("rcUnpaid")])),
+      `### ${t("rcSheetIssues")}`,
+      mdTable([t("rcIssue"), t("tpfDate"), t("rcParty"), "AZN", t("rcDoc")], [
+        ...res.freeInv.map((k) => { const i = res.invoices[k]; return [i.direction === "sales" ? t("rcIssueRecv") : t("rcIssuePay"), dmy(i.date), i.counterparty, i.total, i.number]; }),
+        ...res.freeOps.map((j) => { const o = res.ops[j]; return [o.amount > 0 ? t("rcIssueIn") : t("rcIssueOut"), dmy(o.date), o.counterparty, Math.abs(o.amount), o.purpose]; }),
+      ]),
+    ].join("\n\n");
+    render("xlsx", t("rcReportName"), md);
+  };
+
+  const summary = () => {
+    if (!res) return;
+    const T = reconTotals(res);
+    const top = (sign: 1 | -1) => {
+      const m = new Map<string, { name: string; sum: number }>();
+      for (const o of res.ops) if (Math.sign(o.amount) === sign) {
+        const k = partyKey(o.counterparty, o.voen) || "—";
+        const e = m.get(k) ?? { name: o.counterparty || o.voen || "—", sum: 0 };
+        e.sum += Math.abs(o.amount);
+        m.set(k, e);
+      }
+      return [...m.values()].sort((a, b) => b.sum - a.sum).slice(0, 5).map((e) => [e.name, money(e.sum)]);
+    };
+    const md = [
+      `## {center} ${t("rcSummaryTitle").toLocaleUpperCase(lang === "az" ? "az" : undefined)}`,
+      `${company ? `**${company}**${voen ? ` (VÖEN ${voen})` : ""} · ` : ""}${t("rcPeriod")}: ${dmy(T.from)} – ${dmy(T.to)}`,
+      `### ${t("rcCash")}`,
+      mdTable([t("rcMetric"), "AZN"], [[t("rcIn"), money(T.inflow)], [t("rcOut"), money(T.outflow)], [`**${t("rcNetFlow")}**`, `**${money(T.net)}**`]]),
+      `### ${t("rcInvoicesH")}`,
+      mdTable([t("rcMetric"), "AZN"], [[t("rcSales"), money(T.salesTotal)], [t("rcSalesVat"), money(T.salesVat)], [t("rcPurch"), money(T.purchTotal)], [t("rcPurchVat"), money(T.purchVat)], [t("rcVatDiff"), money(T.salesVat - T.purchVat)]]),
+      t("rcVatNote"),
+      `### ${t("rcDebts")}`,
+      mdTable([t("rcMetric"), "AZN"], [[t("rcReceivable"), money(T.receivable)], [t("rcPayable"), money(T.payable)]]),
+      ...(top(1).length ? [`### ${t("rcTopIn")}`, mdTable([t("rcParty"), "AZN"], top(1))] : []),
+      ...(top(-1).length ? [`### ${t("rcTopOut")}`, mdTable([t("rcParty"), "AZN"], top(-1))] : []),
+      `### ${t("rcCheck")}`,
+      `- ${t("rcMatched")}: ${res.matches.length} / ${res.invoices.length}`,
+      `- ${t("rcIssueRecv")}: ${res.freeInv.filter((k) => res.invoices[k].direction === "sales").length}`,
+      `- ${t("rcIssuePay")}: ${res.freeInv.filter((k) => res.invoices[k].direction === "purchase").length}`,
+      `- ${t("rcIssueNoInv")}: ${res.freeOps.length}`,
+    ].join("\n\n");
+    render("docx", t("rcSummaryTitle"), md);
+  };
+
+  const act = () => {
+    if (!res || !party) return;
+    const p = parties.find((x) => x.key === party)!;
+    const rows: { date: string; doc: string; d: number; c: number }[] = [];
+    res.invoices.forEach((i) => {
+      if (partyKey(i.counterparty, i.voen) !== party && !(p.voen && i.voen === p.voen)) return;
+      rows.push({ date: i.date, doc: `${i.direction === "sales" ? t("rcActSaleDoc") : t("rcActPurchDoc")} № ${i.number}`, d: i.direction === "sales" ? i.total : 0, c: i.direction === "purchase" ? i.total : 0 });
+    });
+    res.ops.forEach((o) => {
+      if (partyKey(o.counterparty, o.voen) !== party && !(p.voen && o.voen === p.voen)) return;
+      rows.push({ date: o.date, doc: `${o.amount > 0 ? t("rcActPayIn") : t("rcActPayOut")}${o.doc ? ` № ${o.doc}` : ""}`, d: o.amount < 0 ? -o.amount : 0, c: o.amount > 0 ? o.amount : 0 });
+    });
+    rows.sort((a, b) => (a.date < b.date ? -1 : 1));
+    const open = Number(opening.replace(",", ".")) || 0;
+    const D = rows.reduce((a, r) => a + r.d, 0), C = rows.reduce((a, r) => a + r.c, 0);
+    const close = Math.round((open + D - C) * 100) / 100;
+    const A = company || "________", B = p.name;
+    const from = rows[0]?.date ?? "", to = rows[rows.length - 1]?.date ?? "";
+    const md = [
+      `## {center} ${t("rcActTitle")}`,
+      `{center} ${t("rcActPeriod").replace("{from}", dmy(from)).replace("{to}", dmy(to))}`,
+      t("rcActIntro").replace("{a}", `**${A}**${voen ? ` (VÖEN ${voen})` : ""}`).replace("{b}", `**${B}**${p.voen ? ` (VÖEN ${p.voen})` : ""}`),
+      mdTable([t("tpfDate"), t("rcDoc"), `${A}: ${t("rcDebit")}`, `${A}: ${t("rcCredit")}`, `${B}: ${t("rcDebit")}`, `${B}: ${t("rcCredit")}`], [
+        ["", `**${t("rcOpening")}**`, open > 0 ? money(open) : "", open < 0 ? money(-open) : "", "", ""],
+        ...rows.map((r) => [dmy(r.date), r.doc, r.d ? money(r.d) : "", r.c ? money(r.c) : "", "", ""]),
+        ["", `**${t("rcTurnover")}**`, `**${money(D)}**`, `**${money(C)}**`, "", ""],
+        ["", `**${t("rcClosing")}**`, close > 0 ? `**${money(close)}**` : "", close < 0 ? `**${money(-close)}**` : "", "", ""],
+      ]),
+      close === 0
+        ? t("rcActZero").replace("{date}", dmy(to))
+        : t("rcActDebt").replace("{date}", dmy(to)).replace("{who}", close > 0 ? B : A).replace("{whom}", close > 0 ? A : B).replace("{sum}", money(Math.abs(close))),
+      mdTable([A, B], [[`${t("rcSignDirector")}: ________`, `${t("rcSignDirector")}: ________`], [`${t("rcSignAccountant")}: ________`, `${t("rcSignAccountant")}: ________`], [t("rcStamp"), t("rcStamp")]]),
+    ].join("\n\n");
+    render("docx", `${t("rcActFile")} — ${B}`.slice(0, 70), md);
+  };
+
+  const T = res ? reconTotals(res) : null;
+  return (
+    <div className="tl-body">
+      <p className="tl-note">{t("rcIntro")}</p>
+      <div className="tl-card">
+        <label className="tpl-field"><span>{t("rcCompany")}</span><input className="input" value={company} onChange={(e) => setCompany(e.target.value)} /></label>
+        <label className="tpl-field"><span>{t("rcVoen")}</span><input className="input" inputMode="numeric" value={voen} onChange={(e) => setVoen(e.target.value.replace(/\D/g, "").slice(0, 10))} /></label>
+      </div>
+      {([["rcBank", bank, setBank], ["rcInvoices", invs, setInvs]] as const).map(([label, list, set]) => (
+        <div className="tl-card" key={label}>
+          <b className="bl-step">{t(label)}</b>
+          {list.map((f, i) => (
+            <div className="tl-file" key={f.name + i}>
+              <b>{f.name}</b>
+              <button className="icon-btn sm" onClick={() => set(list.filter((_, k) => k !== i))} aria-label={t("close")}><IconX size={15} /></button>
+            </div>
+          ))}
+          <Drop accept=".pdf,.xlsx,.csv,.xml,.txt,image/png,image/jpeg" multiple onFiles={(f) => set([...list, ...f].slice(0, 10))} label={t(label === "rcBank" ? "rcPickBank" : "rcPickInv")} />
+        </div>
+      ))}
+      <div className="tl-actions">
+        <button className="btn btn-primary" disabled={!!busy || (!bank.length && !invs.length)} onClick={analyse}>
+          {busy === "analyse" ? <span className="spinner xs" /> : null} {busy === "analyse" ? t("rcWorking") : t("rcAnalyse")}
+        </button>
+      </div>
+
+      {res && T && (
+        <>
+          <div className="rc-tiles">
+            {([["rcIn", T.inflow], ["rcOut", T.outflow], ["rcSales", T.salesTotal], ["rcPurch", T.purchTotal], ["rcReceivable", T.receivable], ["rcPayable", T.payable]] as const).map(([k, v]) => (
+              <div key={k} className="rc-tile"><span>{t(k)}</span><b>{money(v)} ₼</b></div>
+            ))}
+          </div>
+          <p className="tl-note">
+            {t("rcFound").replace("{ops}", String(res.ops.length)).replace("{inv}", String(res.invoices.length)).replace("{m}", String(res.matches.length))}
+          </p>
+          {(res.freeInv.length > 0 || res.freeOps.length > 0) && (
+            <div className="tl-card rc-issues">
+              <b className="bl-step">{t("rcSheetIssues")}</b>
+              {res.freeInv.slice(0, 8).map((k) => { const i = res.invoices[k]; return <div key={"i" + k} className="rc-issue"><span>{i.direction === "sales" ? t("rcIssueRecv") : t("rcIssuePay")}</span><span>{dmy(i.date)} · {i.counterparty} · № {i.number}</span><b>{money(i.total)}</b></div>; })}
+              {res.freeOps.slice(0, 8).map((j) => { const o = res.ops[j]; return <div key={"o" + j} className="rc-issue"><span>{t("rcIssueNoInv")}</span><span>{dmy(o.date)} · {o.counterparty || o.purpose}</span><b>{money(o.amount)}</b></div>; })}
+              {res.freeInv.length + res.freeOps.length > 16 && <p className="tl-note">{t("rcMoreInExcel")}</p>}
+            </div>
+          )}
+          <div className="tl-actions">
+            <button className="btn btn-secondary" disabled={!!busy} onClick={excel}>{t("rcExcel")}</button>
+            <button className="btn btn-secondary" disabled={!!busy} onClick={summary}>{t("rcSummaryBtn")}</button>
+          </div>
+          <div className="tl-card">
+            <b className="bl-step">{t("rcActTitleShort")}</b>
+            <select className="input" value={party} onChange={(e) => setParty(e.target.value)}>
+              <option value="">{t("rcPickParty")}</option>
+              {parties.map((p) => <option key={p.key} value={p.key}>{p.name}{p.voen ? ` (${p.voen})` : ""}</option>)}
+            </select>
+            <label className="tpl-field"><span>{t("rcOpeningField")}</span><input className="input" inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} /></label>
+            <div className="tl-actions">
+              <button className="btn btn-primary" disabled={!party || !!busy} onClick={act}>{t("rcMakeAct")}</button>
+            </div>
+          </div>
+          <p className="tl-note">{t("rcDisclaimer")}</p>
+        </>
+      )}
     </div>
   );
 }
@@ -813,6 +1074,7 @@ export function ToolsPage() {
     ["split", t("tlSplit")],
     ["sign", t("tlSign")],
     ["bulk", t("blTab")],
+    ["recon", t("rcTab")],
   ];
   return (
     <div className="settings scroll">
@@ -825,7 +1087,7 @@ export function ToolsPage() {
             </button>
           ))}
         </div>
-        {tab === "convert" ? <Convert /> : tab === "merge" ? <Merge /> : tab === "split" ? <Split /> : tab === "sign" ? <Sign /> : <Bulk />}
+        {tab === "convert" ? <Convert /> : tab === "merge" ? <Merge /> : tab === "split" ? <Split /> : tab === "sign" ? <Sign /> : tab === "bulk" ? <Bulk /> : <Recon />}
       </div>
     </div>
   );
