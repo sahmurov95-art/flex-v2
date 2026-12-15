@@ -427,6 +427,24 @@ create table if not exists settings (
   key   text primary key,
   value jsonb not null
 );
+-- Company knowledge base ("Baza"): price lists, standard contracts, product info used by chats via RAG.
+create table if not exists kb_files (
+  id         uuid primary key default gen_random_uuid(),
+  owner_id   uuid not null references users(id) on delete cascade,
+  team_id    uuid references teams(id) on delete cascade,
+  category   text not null default 'other',
+  name       text not null,
+  mime       text not null default '',
+  size       integer not null default 0,
+  content    text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists kb_files_owner_idx on kb_files (owner_id) where team_id is null;
+create index if not exists kb_files_team_idx on kb_files (team_id);
+alter table doc_chunks add column if not exists kb_file_id uuid references kb_files(id) on delete cascade;
+alter table doc_chunks add column if not exists kb_scope text;
+create index if not exists doc_chunks_kb_idx on doc_chunks (kb_scope) where kb_scope is not null;
+alter table users add column if not exists kb_use boolean not null default true;
 `;
 
 export async function migrate(): Promise<void> {

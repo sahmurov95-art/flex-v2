@@ -39,6 +39,7 @@ const FindBar = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.Fi
 const UsageRing = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.UsageRing })));
 const ToolsPage = lazy(() => import("./ui-Tools").then((m) => ({ default: m.ToolsPage })));
 const TemplatesPage = lazy(() => import("./ui-Templates").then((m) => ({ default: m.TemplatesPage })));
+const BasePage = lazy(() => import("./ui-Base").then((m) => ({ default: m.BasePage })));
 const SavedPage = lazy(() => import("./ui-Saved").then((m) => ({ default: m.SavedPage })));
 const AllFilesPage = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.AllFilesPage })));
 const LibraryPage = lazy(() => import("./ui-Library").then((m) => ({ default: m.LibraryPage })));
@@ -60,6 +61,7 @@ type Route =
   | { name: "files" }
   | { name: "saved" }
   | { name: "templates" }
+  | { name: "base" }
   | { name: "tools" }
   | { name: "project"; id: string };
 
@@ -70,6 +72,7 @@ function parseRoute(): Route {
   if (h === "/files") return { name: "files" };
   if (h === "/saved") return { name: "saved" };
   if (h === "/templates") return { name: "templates" };
+  if (h === "/base") return { name: "base" };
   if (h === "/tools") return { name: "tools" };
   const pm = h.match(/^\/p\/([0-9a-f-]{36})$/i);
   if (pm) return { name: "project", id: pm[1] };
@@ -308,6 +311,7 @@ export function App() {
       : r.name === "files" ? ""
       : r.name === "saved" ? ""
       : r.name === "templates" ? ""
+      : r.name === "base" ? ""
       : r.name === "tools" ? ""
       : null;
   const swipeBack = () => {
@@ -665,6 +669,10 @@ export function App() {
         ) : route.name === "tools" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
             <ToolsPage />
+          </Suspense>
+        ) : route.name === "base" ? (
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <BasePage onNavigate={navigate} />
           </Suspense>
         ) : route.name === "templates" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>

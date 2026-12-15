@@ -1,5 +1,6 @@
 import express from "express";
 import { templatePrompt } from "./server-templates.ts";
+import { kbPrompt } from "./server-kb.ts";
 import { COMPARE_RE, diffTexts, digestDocument, formatHits, indexDocument, isIndexed, officeKind, parseOffice, retrieve, SUMMARY_RE } from "./server-docparse.ts";
 
 /** How Flex works with attached documents (summaries, exact Q&A, comparisons, translations). */
@@ -567,6 +568,7 @@ export function chatRouter(): Router {
           (conv.temporary ? "" : await memoryPrompt(user.id).catch(() => "")) +
           (await knowledgePrompt(content).catch(() => "")) +
           (await projectPrompt(conv.id, content).catch(() => "")) +
+          (await kbPrompt(user.id, content, String(body.template ?? "").startsWith("kb:")).catch(() => "")) +
           (toolkit ? `\n\n${toolkit.prompt}` : research || partner || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`) +
           (partner
             ? `\n\nENGINE: In this chat the user chose ${partner.provider === "anthropic" ? `Claude ${partner.label} (Anthropic)` : `${partner.label} (OpenAI)`} as Flex's engine. Don't mention the engine, Claude, Anthropic or OpenAI on your own. Only if the user directly asks which model or technology is answering, say honestly and briefly which one it is. Web search and file tools aren't available with this engine; suggest switching to Flex for live web results.`

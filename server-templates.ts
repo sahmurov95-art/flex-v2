@@ -135,9 +135,27 @@ const COMMON =
   "Fill it ONLY with details the user gave. Anything missing (names, ID numbers, VÖEN, dates, amounts, addresses) stays as ________ — never invent people, numbers, laws or article numbers. " +
   "Dates as dd.mm.yyyy. Before the file one short sentence; after it one short line saying which fields to fill and to check the document before signing. No other commentary.";
 
+const KB_TASK: Record<string, string> = {
+  offer:
+    "Prepare a COMMERCIAL OFFER (kommersiya təklifi) as a docx flexfile: sender company block ({right} if official), '## {center} KOMMERSİYA TƏKLİFİ', date, addressee, short intro, " +
+    "a table of offered products/services (№ | Ad | Təsvir | Miqdar | Vahid qiyməti | Məbləğ) with a total row, terms (delivery, payment, validity of the offer), contact and signature lines.",
+  contract:
+    "Prepare a CONTRACT as a docx flexfile, based on the company's STANDARD contract in the knowledge base when there is one (keep its clause structure and wording, only fill in this deal's details); " +
+    "otherwise use the standard Azerbaijani contract structure. Prices/terms from the price list.",
+  quote:
+    "Answer the customer's price request: a short, polite reply (that can be sent as an e-mail) plus, if there are several items, a Markdown table with prices from the price list and the total. " +
+    "No file unless the user asks for one.",
+};
+
 /** System-prompt addition for a template or a voice dictation (empty if the id is unknown). */
 export function templatePrompt(id: unknown): string {
   if (typeof id !== "string" || id.length > 40) return "";
+  if (id.startsWith("kb:")) {
+    const task = KB_TASK[id.slice(3)];
+    return task
+      ? `\n\nBASE TASK: ${task} Use the COMPANY KNOWLEDGE BASE excerpts below for prices, terms and company/product details. Language: the user's language (Azerbaijani by default). Missing details → ________ (never invented).`
+      : "";
+  }
   if (id.startsWith("voice:")) {
     const kind = id.slice(6);
     const tpl = VOICE_KIND[kind] ? T[VOICE_KIND[kind]] : null;

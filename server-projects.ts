@@ -30,7 +30,7 @@ interface ProjectRow {
 
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|ya?ml|xml|html?|css|js|jsx|ts|tsx|py|java|kt|swift|go|rs|rb|php|c|cc|cpp|h|hpp|cs|sql|sh|ini|toml|env|log)$/i;
 
-async function extractText(name: string, mime: string, data: Buffer, userId: string): Promise<string> {
+export async function extractText(name: string, mime: string, data: Buffer, userId: string): Promise<string> {
   if (mime.startsWith("text/") || mime === "application/json" || TEXT_EXT.test(name)) return data.toString("utf8");
   const office = officeKind(name, mime);
   if (office) return parseOffice(office, data); // Word, Excel (every sheet), PowerPoint (slides + notes)

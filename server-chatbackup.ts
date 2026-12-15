@@ -59,6 +59,7 @@ const CHAT_TABLES: Array<[string, string]> = [
   ["conversations", "select * from conversations where temporary = false"],
   ["messages", "select m.* from messages m join conversations c on c.id = m.conversation_id where c.temporary = false"],
   ["saved_items", "select * from saved_items"],
+  ["kb_files", "select * from kb_files"],
 ];
 
 /** Pages through big tables so memory stays small. */

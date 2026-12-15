@@ -235,7 +235,7 @@ async function embed(texts: string[], task: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QU
   }
 }
 
-export type DocScope = { mediaId?: string; projectFileId?: string; projectId?: string | null; userId: string };
+export type DocScope = { mediaId?: string; projectFileId?: string; projectId?: string | null; kbFileId?: string; kbScope?: string; userId: string };
 
 export async function isIndexed(s: { mediaId?: string; projectFileId?: string }): Promise<boolean> {
   const [r] = s.mediaId
@@ -255,23 +255,24 @@ export async function indexDocument(scope: DocScope, name: string, text: string)
   );
   if (scope.mediaId) await q("delete from doc_chunks where media_id = $1", [scope.mediaId]);
   if (scope.projectFileId) await q("delete from doc_chunks where project_file_id = $1", [scope.projectFileId]);
+  if (scope.kbFileId) await q("delete from doc_chunks where kb_file_id = $1", [scope.kbFileId]);
   for (let i = 0; i < chunks.length; i += 200) {
     const part = chunks.slice(i, i + 200);
     const vals: unknown[] = [];
     const rows = part.map((c, j) => {
       const b = vals.length;
-      vals.push(scope.userId, scope.mediaId ?? null, scope.projectFileId ?? null, scope.projectId ?? null, name, i + j, c.label, c.content, vecs[i + j]);
-      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9})`;
+      vals.push(scope.userId, scope.mediaId ?? null, scope.projectFileId ?? null, scope.projectId ?? null, name, i + j, c.label, c.content, vecs[i + j], scope.kbFileId ?? null, scope.kbScope ?? null);
+      return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}, $${b + 10}, $${b + 11})`;
     });
     await q(
-      `insert into doc_chunks (user_id, media_id, project_file_id, project_id, doc_name, idx, label, content, embedding) values ${rows.join(", ")}`,
+      `insert into doc_chunks (user_id, media_id, project_file_id, project_id, doc_name, idx, label, content, embedding, kb_file_id, kb_scope) values ${rows.join(", ")}`,
       vals
     );
   }
   return chunks.length;
 }
 
-const ftsQuery = (question: string) => {
+export const ftsQuery = (question: string) => {
   const words = [...new Set(question.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}._-]*/gu) ?? [])].filter((w) => w.length > 1).slice(0, 16);
   return words.map((w) => `${w.replace(/[^\p{L}\p{N}]/gu, "")}:*`).filter((w) => w.length > 2).join(" | ");
 };
@@ -289,14 +290,14 @@ type Hit = { doc_name: string; idx: number; label: string; content: string };
 
 /** Best chunks for a question within one or more documents / a whole project. */
 export async function retrieve(
-  scope: { mediaIds?: string[]; projectId?: string },
+  scope: { mediaIds?: string[]; projectId?: string; kbScopes?: string[] },
   question: string,
-  opts: { k?: number; maxChars?: number; userId?: string } = {}
+  opts: { k?: number; maxChars?: number; userId?: string; noFallback?: boolean } = {}
 ): Promise<Hit[]> {
   const k = opts.k ?? 10;
   const maxChars = opts.maxChars ?? 40_000;
-  const where = scope.projectId ? "project_id = $1" : "media_id = any($1::uuid[])";
-  const arg = scope.projectId ?? scope.mediaIds ?? [];
+  const where = scope.kbScopes ? "kb_scope = any($1::text[])" : scope.projectId ? "project_id = $1" : "media_id = any($1::uuid[])";
+  const arg = scope.kbScopes ?? scope.projectId ?? scope.mediaIds ?? [];
   const rank = new Map<number, number>();
   const add = (ids: number[]) => ids.forEach((id, i) => rank.set(id, (rank.get(id) ?? 0) + 1 / (60 + i)));
 
@@ -315,7 +316,7 @@ export async function retrieve(
     add(scored.map((r) => r.id));
   }
   let ids = [...rank.entries()].sort((a, b) => b[1] - a[1]).slice(0, k).map(([id]) => id);
-  if (!ids.length) {
+  if (!ids.length && !opts.noFallback) {
     // Nothing matched (e.g. "summarise this"): start of each document.
     const first = await q<{ id: number }>(`select id from doc_chunks where ${where} order by doc_name, idx limit $2`, [arg, k]);
     ids = first.map((r) => Number(r.id));

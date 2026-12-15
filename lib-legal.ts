@@ -227,6 +227,7 @@ const privacy: LegalDoc = {
 - Göndərdiyiniz mesajlar, fayllar və şəkillər.
 - Yaradılan cavablar, şəkillər və videolar.
 - Söhbət başlıqları.
+- "Baza" bölməsinə yüklədiyiniz fayllar (qiymət cədvəlləri, müqavilələr, məhsul məlumatları). Onlar yalnız sizin söhbətlərinizdə, komanda bazası isə yalnız komandanızın üzvlərinin söhbətlərində istifadə olunur. Faylı silən kimi bazadan da silinir.
 
 **Səsli söhbət**
 - Səsiniz cavab yaratmaq üçün real vaxtda Google-a ötürülür.
@@ -339,6 +340,7 @@ Məxfilik sualları üçün: **${E}**`,
 - Messages, files and images you send.
 - Generated answers, images and videos.
 - Chat titles.
+- Files you upload to the "Base" (price lists, contracts, product info). They are used only in your own chats; a team base only in your team members' chats. Deleting a file removes it from the base.
 
 **Voice**
 - Your voice is streamed to Google in real time to generate replies.
