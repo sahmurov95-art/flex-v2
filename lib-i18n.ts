@@ -840,6 +840,11 @@ const az = {
   srv147: "Yadda saxlananların limiti dolub. Köhnələrdən bəzilərini sil.",
   fvNoPreview: "Bu faylın önizləməsi yoxdur. Paylaş və ya telefona yadda saxla.",
   fvShareSave: "Paylaş / Yadda saxla",
+  srv148: "Bu fayl növü dəstəklənmir. Şəkil, PDF, Word, Excel, PowerPoint və ya mətn faylı seçin.",
+  srv149: "Bu fayl növü dəstəklənmir. PDF, Word, Excel, PowerPoint, şəkil və ya mətn faylı yükləyin.",
+  srv150: "Faylı oxumaq alınmadı. Fayl zədələnib və ya şifrəlidir.",
+  srv151: "Faylı oxumaq alınmadı.",
+  srv152: "AI limiti dolub — faylı bir az sonra yükləyin.",
 };
 
 type Dict = typeof az;
@@ -1617,6 +1622,11 @@ const en: Dict = {
   srv147: "You've reached the limit of saved items. Delete some older ones.",
   fvNoPreview: "This file can't be previewed. Share it or save it to your phone.",
   fvShareSave: "Share / Save",
+  srv148: "This file type isn't supported. Choose an image, PDF, Word, Excel, PowerPoint or text file.",
+  srv149: "This file type isn't supported. Upload a PDF, Word, Excel, PowerPoint, image or text file.",
+  srv150: "Couldn't read the file. It may be damaged or password-protected.",
+  srv151: "Couldn't read the file.",
+  srv152: "The AI limit has been reached — upload the file a bit later.",
 };
 
 export type TKey = keyof Dict;

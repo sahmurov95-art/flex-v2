@@ -62,7 +62,7 @@ export interface AttachmentPayload {
 
 export const IMAGE_MIME = /^image\/(png|jpeg|webp|gif)$/i;
 /** Documents the chat model can read. Text-like files always travel as text/plain (never served as HTML). */
-export const DOC_MIME = /^(application\/pdf|text\/plain)$/i;
+export const DOC_MIME = /^(application\/pdf|text\/plain|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation))$/i;
 export const isImageAttachment = (a: AttachmentPayload | null) => !!a && IMAGE_MIME.test(a.mimeType);
 
 export function isValidAttachment(att: unknown): att is AttachmentPayload {

@@ -55,6 +55,23 @@ create table if not exists saved_items (
   created_at timestamptz not null default now()
 );
 create index if not exists saved_items_user_idx on saved_items (user_id, created_at desc);
+create table if not exists doc_chunks (
+  id              bigserial primary key,
+  user_id         uuid references users(id) on delete cascade,
+  media_id        uuid references media(id) on delete cascade,
+  project_file_id uuid references project_files(id) on delete cascade,
+  project_id      uuid references projects(id) on delete cascade,
+  doc_name        text not null default '',
+  idx             integer not null default 0,
+  label           text not null default '',
+  content         text not null,
+  embedding       real[],
+  tsv             tsvector generated always as (to_tsvector('simple', coalesce(label, '') || ' ' || content)) stored
+);
+create index if not exists doc_chunks_media_idx on doc_chunks (media_id);
+create index if not exists doc_chunks_pfile_idx on doc_chunks (project_file_id);
+create index if not exists doc_chunks_project_idx on doc_chunks (project_id);
+create index if not exists doc_chunks_tsv_idx on doc_chunks using gin (tsv);
 
 create table if not exists messages (
   id              uuid primary key default gen_random_uuid(),

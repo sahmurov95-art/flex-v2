@@ -192,8 +192,13 @@ export async function streamChat(body: object, onEvent: (e: ChatEvent) => void, 
 
 /** Text-like files Flex can read (sent as text/plain). */
 export const TEXT_EXT = "txt md markdown csv tsv json jsonl xml yaml yml toml ini log html htm css scss js mjs cjs jsx ts tsx py rb php java kt swift go rs c h cpp hpp cs sql sh bash ps1 r dart vue svelte env".split(" ");
+export const OFFICE_EXT: Record<string, string> = {
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
 export const FILE_ACCEPT =
-  "image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf," + TEXT_EXT.map((e) => "." + e).join(",");
+  "image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf,.docx,.xlsx,.pptx," + TEXT_EXT.map((e) => "." + e).join(",");
 
 export function fileToAttachment(
   file: File
@@ -202,11 +207,12 @@ export function fileToAttachment(
     const ext = (file.name.split(".").pop() || "").toLowerCase();
     const isImage = /^image\/(png|jpeg|webp|gif)$/.test(file.type);
     const isPdf = file.type === "application/pdf" || ext === "pdf";
-    const isText = !isImage && !isPdf && (TEXT_EXT.includes(ext) || file.type.startsWith("text/"));
-    if (!isImage && !isPdf && !isText)
-      return reject(new Error(localizeServer("Bu fayl növü dəstəklənmir. Şəkil, PDF və ya mətn/kod faylı seçin.")));
+    const office = OFFICE_EXT[ext];
+    const isText = !isImage && !isPdf && !office && (TEXT_EXT.includes(ext) || file.type.startsWith("text/"));
+    if (!isImage && !isPdf && !isText && !office)
+      return reject(new Error(localizeServer("Bu fayl növü dəstəklənmir. Şəkil, PDF, Word, Excel, PowerPoint və ya mətn faylı seçin.")));
     if (file.size > 7 * 1024 * 1024) return reject(new Error(localizeServer("Fayl 7 MB-dan böyük olmamalıdır.")));
-    const mimeType = isImage ? file.type : isPdf ? "application/pdf" : "text/plain";
+    const mimeType = isImage ? file.type : isPdf ? "application/pdf" : office ?? "text/plain";
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result);

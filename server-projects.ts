@@ -11,11 +11,12 @@ import type { AuthedRequest } from "./server-auth.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
+import { formatHits, indexDocument, isIndexed, officeKind, parseOffice, retrieve } from "./server-docparse.ts";
 
 const MAX_PROJECTS = 100;
 const MAX_FILES = 20;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
-const MAX_FILE_TEXT = 200_000;
+const MAX_FILE_TEXT = 2_000_000; // big files are searched with RAG, not pasted whole
 /** Total knowledge injected into each chat (≈ 40k tokens). */
 export const MAX_PROJECT_CONTEXT = 160_000;
 
@@ -31,22 +32,8 @@ const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|ya?ml|xml|html?|css|js|jsx|ts|
 
 async function extractText(name: string, mime: string, data: Buffer, userId: string): Promise<string> {
   if (mime.startsWith("text/") || mime === "application/json" || TEXT_EXT.test(name)) return data.toString("utf8");
-  if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || /\.docx$/i.test(name)) {
-    const JSZip = (await import("jszip")).default;
-    const zip = await JSZip.loadAsync(data);
-    const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
-    return xml
-      .replace(/<\/w:p>/g, "\n")
-      .replace(/<w:tab\/>/g, "\t")
-      .replace(/<[^>]+>/g, "")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&apos;/g, "'")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-  }
+  const office = officeKind(name, mime);
+  if (office) return parseOffice(office, data); // Word, Excel (every sheet), PowerPoint (slides + notes)
   if (mime === "application/pdf" || mime.startsWith("image/")) {
     const model = CHAT_MODELS["flex-flash"].id;
     const res = await ai().models.generateContent({
@@ -58,8 +45,9 @@ async function extractText(name: string, mime: string, data: Buffer, userId: str
             { inlineData: { mimeType: mime, data: data.toString("base64") } },
             {
               text:
-                "Extract ALL text content of this file faithfully, in its original language, as Markdown " +
-                "(keep headings, lists and tables). For images or charts, describe what they show in one or two sentences. No commentary.",
+                "Extract ALL text of this file faithfully, in its original language, as Markdown — this is OCR: also read scanned " +
+                "pages, photos of documents and handwriting. Keep headings, lists and tables (as Markdown tables). For PDFs start every " +
+                "page with a line '--- Page N ---'. For pictures or charts, describe what they show in one or two sentences. No commentary.",
             },
           ],
         },
@@ -70,7 +58,7 @@ async function extractText(name: string, mime: string, data: Buffer, userId: str
     recordAiUsage({ kind: "chat", model, input: u?.promptTokenCount ?? 0, output: u?.candidatesTokenCount ?? 0, userId });
     return (res.text ?? "").trim();
   }
-  throw new HttpError(415, "Bu fayl növü dəstəklənmir. PDF, Word, şəkil və ya mətn faylı yükləyin.");
+  throw new HttpError(415, "Bu fayl növü dəstəklənmir. PDF, Word, Excel, PowerPoint, şəkil və ya mətn faylı yükləyin.");
 }
 
 async function ownProject(userId: string, id: string): Promise<ProjectRow> {
@@ -88,26 +76,35 @@ export async function userProjectId(userId: string, id: unknown): Promise<string
 }
 
 /** System-prompt block for a chat that lives in a project ("" otherwise). */
-export async function projectPrompt(conversationId: string): Promise<string> {
-  const p = await one<{ id: string; name: string; instructions: string }>(
-    `select p.id, p.name, p.instructions from conversations c join projects p on p.id = c.project_id where c.id = $1`,
+export async function projectPrompt(conversationId: string, question = ""): Promise<string> {
+  const p = await one<{ id: string; name: string; instructions: string; user_id: string }>(
+    `select p.id, p.name, p.instructions, p.user_id from conversations c join projects p on p.id = c.project_id where c.id = $1`,
     [conversationId]
   );
   if (!p) return "";
-  const files = await q<{ name: string; content: string }>("select name, content from project_files where project_id = $1 order by created_at asc", [p.id]);
-  let budget = MAX_PROJECT_CONTEXT;
-  const parts: string[] = [];
-  for (const f of files) {
-    if (budget <= 0) break;
-    const text = f.content.slice(0, budget);
-    budget -= text.length;
-    parts.push(`<file name="${f.name.replace(/"/g, "'")}">\n${text}\n</file>`);
+  const files = await q<{ id: string; name: string; content: string }>(
+    "select id, name, content from project_files where project_id = $1 order by created_at asc",
+    [p.id]
+  );
+  const total = files.reduce((n, f) => n + f.content.length, 0);
+  let knowledge = "";
+  if (total <= MAX_PROJECT_CONTEXT) {
+    // Small enough: the model reads every file in full (most accurate).
+    knowledge = files.map((f) => `<file name="${f.name.replace(/"/g, "'")}">\n${f.content}\n</file>`).join("\n");
+  } else {
+    // Too big to read whole: search the files for the parts that answer this question (RAG).
+    for (const f of files) if (!(await isIndexed({ projectFileId: f.id }))) await indexDocument({ projectFileId: f.id, projectId: p.id, userId: p.user_id }, f.name, f.content);
+    const hits = await retrieve({ projectId: p.id }, question || "overview summary main points", { k: 18, maxChars: 60_000, userId: p.user_id });
+    knowledge =
+      `(The files are large: ${Math.round(total / 1000)}k characters. Below are the excerpts that best match the user's question. ` +
+      `Files in the project: ${files.map((f) => f.name).join(", ")}. If the answer isn't in these excerpts, say so and suggest a more specific question.)\n` +
+      formatHits(hits);
   }
   return (
     `\n\nThis chat belongs to the user's project "${p.name}".` +
     (p.instructions.trim() ? `\nProject instructions (follow them):\n${p.instructions.trim()}` : "") +
-    (parts.length
-      ? `\nProject knowledge files — use them as the primary source when relevant and mention the file name you used:\n${parts.join("\n")}`
+    (knowledge
+      ? `\nProject knowledge files — use them as the primary source when relevant; name the file (and page / sheet / slide / section) you used:\n${knowledge}`
       : "")
   );
 }
@@ -209,6 +206,10 @@ export function projectsRouter(): Router {
         [p.id, name, mime, data.length, content]
       );
       await q("update projects set updated_at = now() where id = $1", [p.id]);
+      // Index for search (RAG) in the background — used when the project's files are too big to give whole.
+      void indexDocument({ projectFileId: (f as { id: string }).id, projectId: p.id, userId: req.user!.id }, name, content).catch((e) =>
+        console.warn("[rag] index", (e as Error).message)
+      );
       res.status(201).json({ file: f });
     })
   );

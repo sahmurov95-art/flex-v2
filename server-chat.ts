@@ -1,4 +1,5 @@
 import express from "express";
+import { formatHits, indexDocument, isIndexed, officeKind, parseOffice, retrieve } from "./server-docparse.ts";
 import { markAiGenerated } from "./lib-aimark.ts";
 import type { Router, Response } from "express";
 import { ThinkingLevel } from "@google/genai";
@@ -315,6 +316,15 @@ export function chatRouter(): Router {
       const content = typeof body.content === "string" ? body.content.slice(0, 32_000) : "";
       let attachment = isValidAttachment(body.attachment) ? body.attachment : null;
       if (!content.trim() && !attachment) throw new HttpError(400, "Mesaj boşdur.");
+      // Word / Excel / PowerPoint: read the structure (headings, tables, sheets, slides) into text once, here.
+      if (attachment) {
+        const kind = officeKind(String(attachment.name ?? ""), attachment.mimeType);
+        if (kind) {
+          const text = await parseOffice(kind, Buffer.from(attachment.data, "base64")).catch(() => "");
+          if (!text.trim()) throw new HttpError(422, "Faylı oxumaq alınmadı. Fayl zədələnib və ya şifrəlidir.");
+          attachment = { ...attachment, mimeType: "text/plain", data: Buffer.from(text, "utf8").toString("base64") };
+        }
+      }
 
       const code = Boolean(body.code);
       await assertDailyMessages(user);
@@ -409,14 +419,41 @@ export function chatRouter(): Router {
         docData.set(m.id, { data, mimeType: row.mime_type });
       }
 
+      // Big text documents (long Word files, big spreadsheets, scanned books…): instead of cutting them off,
+      // index them once and give the model the parts that answer THIS question (RAG), plus the beginning.
+      const BIG_DOC = 120_000;
+      const docText = new Map<string, string>();
+      for (const m of docTurns) {
+        const doc = docData.get(m.id);
+        if (!doc || doc.mimeType !== "text/plain") continue;
+        const text = Buffer.from(doc.data, "base64").toString("utf8");
+        const name = String(m.meta.fileName ?? "fayl");
+        if (text.length <= BIG_DOC) {
+          docText.set(m.id, `[Əlavə olunmuş fayl: ${name}]\n${text}\n[Faylın sonu]`);
+          continue;
+        }
+        const mediaId = String(m.meta.attachmentUrl ?? "").split("/").pop() ?? "";
+        try {
+          if (!(await isIndexed({ mediaId }))) await indexDocument({ mediaId, userId: user.id }, name, text);
+          const hits = await retrieve({ mediaIds: [mediaId] }, content || "summary overview main points", { k: 14, maxChars: 45_000, userId: user.id });
+          docText.set(
+            m.id,
+            `[Əlavə olunmuş böyük fayl: ${name} — ${Math.round(text.length / 1000)}k simvol. Aşağıda faylın əvvəli və bu suala ən uyğun hissələri var. ` +
+              `Cavabda hansı hissədən (section/part) götürdüyünü qeyd et; burada olmayan bir şey soruşulsa, bunu de.]\n` +
+              `<beginning>\n${text.slice(0, 6000)}\n</beginning>\n${formatHits(hits)}\n[Faylın sonu]`
+          );
+        } catch {
+          docText.set(m.id, `[Əlavə olunmuş fayl: ${name}]\n${text.slice(0, 300_000)}\n[Faylın sonu]`);
+        }
+      }
+
       const contents = turns.map((m, i, arr) => {
         const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [];
         const doc = docData.get(m.id);
         if (doc) {
           const name = String(m.meta.fileName ?? "fayl");
           if (doc.mimeType === "text/plain") {
-            const text = Buffer.from(doc.data, "base64").toString("utf8").slice(0, 300_000);
-            parts.push({ text: `[Əlavə olunmuş fayl: ${name}]\n${text}\n[Faylın sonu]` });
+            parts.push({ text: docText.get(m.id) ?? `[Əlavə olunmuş fayl: ${name}]` });
           } else {
             parts.push({ text: `[Əlavə olunmuş fayl: ${name}]` });
             parts.push({ inlineData: doc });
@@ -474,7 +511,7 @@ export function chatRouter(): Router {
           }) +
           (conv.temporary ? "" : await memoryPrompt(user.id).catch(() => "")) +
           (await knowledgePrompt(content).catch(() => "")) +
-          (await projectPrompt(conv.id).catch(() => "")) +
+          (await projectPrompt(conv.id, content).catch(() => "")) +
           (toolkit ? `\n\n${toolkit.prompt}` : research || partner || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`) +
           (partner
             ? `\n\nENGINE: In this chat the user chose ${partner.provider === "anthropic" ? `Claude ${partner.label} (Anthropic)` : `${partner.label} (OpenAI)`} as Flex's engine. Don't mention the engine, Claude, Anthropic or OpenAI on your own. Only if the user directly asks which model or technology is answering, say honestly and briefly which one it is. Web search and file tools aren't available with this engine; suggest switching to Flex for live web results.`

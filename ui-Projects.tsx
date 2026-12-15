@@ -27,7 +27,7 @@ interface ProjectDetail {
   conversations: Conversation[];
 }
 
-const ACCEPT = "application/pdf,.pdf,.docx,image/png,image/jpeg,image/webp," + TEXT_EXT.map((e) => "." + e).join(",");
+const ACCEPT = "application/pdf,.pdf,.docx,.xlsx,.pptx,image/png,image/jpeg,image/webp," + TEXT_EXT.map((e) => "." + e).join(",");
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** #/projects — list + create. */
