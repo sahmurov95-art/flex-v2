@@ -72,6 +72,11 @@ create index if not exists doc_chunks_media_idx on doc_chunks (media_id);
 create index if not exists doc_chunks_pfile_idx on doc_chunks (project_file_id);
 create index if not exists doc_chunks_project_idx on doc_chunks (project_id);
 create index if not exists doc_chunks_tsv_idx on doc_chunks using gin (tsv);
+create table if not exists doc_digests (
+  media_id   uuid primary key references media(id) on delete cascade,
+  text       text not null,
+  created_at timestamptz not null default now()
+);
 
 create table if not exists messages (
   id              uuid primary key default gen_random_uuid(),

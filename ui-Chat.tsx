@@ -146,6 +146,14 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     };
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Document quick actions (summary / key facts / compare / translate) send a ready prompt.
+  const sendRef = useRef<(text: string) => void>(() => {});
+  useEffect(() => {
+    const on = (e: Event) => sendRef.current(String((e as CustomEvent<string>).detail ?? ""));
+    window.addEventListener("flex:send", on);
+    return () => window.removeEventListener("flex:send", on);
+  }, []);
+
   // Opened from Saved → scroll to that message and flash it.
   const jumpRef = useRef<string | null>(null);
   useEffect(() => {
@@ -422,7 +430,12 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         content: text,
         attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType, name: attachment.name } : undefined,
       });
+  };  sendRef.current = (text: string) => {
+    if (!text.trim()) return;
+    if (busy) return toast(t("waitAnswer"));
+    send(text, null);
   };
+
 
   const retry = (model?: string) => {
     if (busy) return;

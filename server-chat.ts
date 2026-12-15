@@ -1,5 +1,14 @@
 import express from "express";
-import { formatHits, indexDocument, isIndexed, officeKind, parseOffice, retrieve } from "./server-docparse.ts";
+import { COMPARE_RE, diffTexts, digestDocument, formatHits, indexDocument, isIndexed, officeKind, parseOffice, retrieve, SUMMARY_RE } from "./server-docparse.ts";
+
+/** How Flex works with attached documents (summaries, exact Q&A, comparisons, translations). */
+const DOC_RULES =
+  "\n\nDOCUMENTS: The user attached document(s). Answer from them, not from general knowledge, and point to where you found it " +
+  "(file + page / sheet / slide / section / article). Quote exact numbers, dates, amounts and clause wording. If something isn't in the document, say so. " +
+  "SUMMARY / KEY FACTS: start with a 2–3 sentence summary, then sections: Key points; Numbers & dates; Parties & obligations; Deadlines; Risks / unusual terms — skip empty ones. " +
+  "COMPARISON: when an exact diff is provided, base the answer on it; show a table | Section | Old | New | What it means | and a short verdict of the most important changes; never invent differences. " +
+  "TRANSLATION: translate everything, keep the structure exactly (headings, numbering, lists, tables, bold), don't summarise or add notes; if the user wants a file, " +
+  "return it as a flexfile of the same type (docx for Word, xlsx for Excel, pptx for PowerPoint, pdf/docx for PDF).";
 import { markAiGenerated } from "./lib-aimark.ts";
 import type { Router, Response } from "express";
 import { ThinkingLevel } from "@google/genai";
@@ -317,9 +326,11 @@ export function chatRouter(): Router {
       let attachment = isValidAttachment(body.attachment) ? body.attachment : null;
       if (!content.trim() && !attachment) throw new HttpError(400, "Mesaj boşdur.");
       // Word / Excel / PowerPoint: read the structure (headings, tables, sheets, slides) into text once, here.
+      let officeOriginal: { data: string; mimeType: string } | null = null;
       if (attachment) {
         const kind = officeKind(String(attachment.name ?? ""), attachment.mimeType);
         if (kind) {
+          officeOriginal = { data: attachment.data, mimeType: attachment.mimeType }; // kept for format-preserving translation
           const text = await parseOffice(kind, Buffer.from(attachment.data, "base64")).catch(() => "");
           if (!text.trim()) throw new HttpError(422, "Faylı oxumaq alınmadı. Fayl zədələnib və ya şifrəlidir.");
           attachment = { ...attachment, mimeType: "text/plain", data: Buffer.from(text, "utf8").toString("base64") };
@@ -377,7 +388,7 @@ export function chatRouter(): Router {
         );
         if (!old) throw new HttpError(404, "Mesaj tapılmadı.");
         await q("delete from messages where conversation_id = $1 and created_at >= $2", [conv.id, old.created_at]);
-        const keep = (({ attachmentUrl, fileName, fileMime }) => ({ attachmentUrl, fileName, fileMime }))(old.meta as Record<string, unknown>);
+        const keep = (({ attachmentUrl, fileName, fileMime, originalUrl, originalMime }) => ({ attachmentUrl, fileName, fileMime, originalUrl, originalMime }))(old.meta as Record<string, unknown>);
         const meta = Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined));
         if (meta.attachmentUrl && !meta.fileMime) {
           const id = String(meta.attachmentUrl).split("/").pop() ?? "";
@@ -389,13 +400,19 @@ export function chatRouter(): Router {
         userMessageId = (await addMessage(conv.id, { role: "user", content, meta })).id;
       } else {
         const attachmentUrl = attachment ? await saveMedia(user.id, attachment.mimeType, attachment.data) : null;
+        const originalUrl = officeOriginal ? await saveMedia(user.id, officeOriginal.mimeType, officeOriginal.data) : null;
         userMessageId = (await addMessage(conv.id, {
           role: "user",
           content,
           meta: attachmentUrl
             ? isImageAttachment(attachment)
               ? { attachmentUrl }
-              : { attachmentUrl, fileName: fileName || "fayl", fileMime: attachment!.mimeType }
+              : {
+                  attachmentUrl,
+                  fileName: fileName || "fayl",
+                  fileMime: attachment!.mimeType,
+                  ...(originalUrl ? { originalUrl, originalMime: officeOriginal!.mimeType } : {}),
+                }
             : {},
         })).id;
       }
@@ -433,6 +450,19 @@ export function chatRouter(): Router {
           continue;
         }
         const mediaId = String(m.meta.attachmentUrl ?? "").split("/").pop() ?? "";
+        if (SUMMARY_RE.test(content)) {
+          // Summary of a huge document: a digest of the WHOLE text (map-reduce), not just a few excerpts.
+          try {
+            const digest = await digestDocument({ mediaId, userId: user.id }, name, text, CHAT_MODELS["flex-flash"].id);
+            docText.set(
+              m.id,
+              `[Əlavə olunmuş böyük fayl: ${name} — ${Math.round(text.length / 1000)}k simvol. Bütün faylın hissə-hissə xülasəsi aşağıdadır; ondan istifadə et.]\n${digest}\n[Faylın sonu]`
+            );
+            continue;
+          } catch {
+            /* fall back to excerpts */
+          }
+        }
         try {
           if (!(await isIndexed({ mediaId }))) await indexDocument({ mediaId, userId: user.id }, name, text);
           const hits = await retrieve({ mediaIds: [mediaId] }, content || "summary overview main points", { k: 14, maxChars: 45_000, userId: user.id });
@@ -445,6 +475,20 @@ export function chatRouter(): Router {
         } catch {
           docText.set(m.id, `[Əlavə olunmuş fayl: ${name}]\n${text.slice(0, 300_000)}\n[Faylın sonu]`);
         }
+      }
+
+      // Comparing two documents: give the model an exact paragraph-level diff so changed numbers and clauses
+      // are found precisely, not guessed.
+      let diffNote = "";
+      const textDocs = docTurns.filter((m) => docData.get(m.id)?.mimeType === "text/plain");
+      if (COMPARE_RE.test(content) && textDocs.length >= 2) {
+        const [older, newer] = textDocs.slice(-2);
+        const ta = Buffer.from(docData.get(older.id)!.data, "base64").toString("utf8");
+        const tb = Buffer.from(docData.get(newer.id)!.data, "base64").toString("utf8");
+        diffNote =
+          `[Dəqiq fərqlər (proqramla hesablanıb): "${String(older.meta.fileName ?? "1")}" (köhnə) → "${String(newer.meta.fileName ?? "2")}" (yeni)]\n` +
+          diffTexts(ta, tb) +
+          "\n[Fərqlərin sonu]";
       }
 
       const contents = turns.map((m, i, arr) => {
@@ -461,6 +505,7 @@ export function chatRouter(): Router {
         } else if (attachment && isImageAttachment(attachment) && i === arr.length - 1 && m.role === "user") {
           parts.push({ inlineData: { data: attachment.data, mimeType: attachment.mimeType } });
         }
+        if (diffNote && i === arr.length - 1 && m.role === "user") parts.push({ text: diffNote });
         parts.push({ text: m.content || (m.meta?.fileMime ? "Bu faylı təhlil et." : "(şəkil)") });
         return { role: m.role === "assistant" ? "model" : "user", parts };
       });
@@ -509,6 +554,7 @@ export function chatRouter(): Router {
             code,
             analyze,
           }) +
+          (docTurns.length ? DOC_RULES : "") +
           (conv.temporary ? "" : await memoryPrompt(user.id).catch(() => "")) +
           (await knowledgePrompt(content).catch(() => "")) +
           (await projectPrompt(conv.id, content).catch(() => "")) +

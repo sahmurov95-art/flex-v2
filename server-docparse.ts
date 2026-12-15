@@ -334,3 +334,180 @@ export async function retrieve(
 
 export const formatHits = (hits: Hit[]) =>
   hits.map((h) => `<excerpt file="${h.doc_name.replace(/"/g, "'")}"${h.label ? ` section="${h.label.replace(/"/g, "'")}"` : ""} part="${h.idx + 1}">\n${h.content}\n</excerpt>`).join("\n");
+
+/* ───────── Analysis helpers: summaries of huge documents, exact diffs, format-preserving translation ───────── */
+
+export const SUMMARY_RE = /xülas|qısaca|qısa(ca)? (izah|məzmun)|ümumi məzmun|əsas (fikir|məqam|bənd)|açar məlumat|summar|tl;?dr|overview|key (points|facts|terms)|резюме|кратк|основн|özet|ana fikir/i;
+export const COMPARE_RE = /müqayis|fərq|dəyiş(iklik|ib)|compare|differen|what changed|сравн|разниц|отлич|изменени|karşılaştır|fark/i;
+
+/**
+ * Map-reduce digest of a document too big for one request: groups of ~24k characters are summarised
+ * (in parallel, 3 at a time) with their section labels; the result is cached per document.
+ */
+export async function digestDocument(scope: { mediaId: string; userId: string }, name: string, text: string, model: string): Promise<string> {
+  const cached = await q<{ text: string }>("select text from doc_digests where media_id = $1", [scope.mediaId]);
+  if (cached[0]?.text) return cached[0].text;
+  const GROUP = 24_000;
+  let groups: string[] = [];
+  for (let i = 0; i < text.length; i += GROUP) groups.push(text.slice(i, i + GROUP));
+  if (groups.length > 32) {
+    // Very long books: an even sample of 32 parts (start, middle, end all covered).
+    const step = groups.length / 32;
+    groups = Array.from({ length: 32 }, (_, i) => groups[Math.floor(i * step)]);
+  }
+  const out: string[] = new Array(groups.length).fill("");
+  let next = 0;
+  const worker = async () => {
+    while (next < groups.length) {
+      const i = next++;
+      try {
+        const r = await ai().models.generateContent({
+          model,
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text:
+                    `Part ${i + 1}/${groups.length} of the document "${name}". Write a dense factual digest of THIS part in its original language: ` +
+                    `main points, every number, date, amount, deadline, party, obligation and condition, with the section / page / article labels you see. ` +
+                    `Bullets, max 250 words. No intro.\n\n${groups[i]}`,
+                },
+              ],
+            },
+          ],
+          config: { abortSignal: AbortSignal.timeout(90_000) },
+        });
+        const u = r.usageMetadata;
+        recordAiUsage({ kind: "chat", model, input: u?.promptTokenCount ?? 0, output: u?.candidatesTokenCount ?? 0, userId: scope.userId });
+        out[i] = `### Part ${i + 1}\n${(r.text ?? "").trim()}`;
+      } catch {
+        out[i] = `### Part ${i + 1}\n${groups[i].slice(0, 1500)}…`;
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  const digest = out.join("\n\n");
+  await q("insert into doc_digests (media_id, text) values ($1, $2) on conflict (media_id) do update set text = excluded.text", [scope.mediaId, digest]).catch(() => {});
+  return digest;
+}
+
+/**
+ * Exact paragraph-level diff of two texts (LCS), as a readable list of changes for the model.
+ * Numbers/clauses that changed are shown old → new, so comparisons are precise instead of guessed.
+ */
+export function diffTexts(a: string, b: string, maxChars = 40_000): string {
+  const split = (s: string) => s.split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 2500);
+  const A = split(a);
+  const B = split(b);
+  const n = A.length, m = B.length;
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
+  const a2 = A.map(norm), b2 = B.map(norm);
+  const L = new Uint16Array((n + 1) * (m + 1));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      L[i * (m + 1) + j] = a2[i] === b2[j] ? L[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(L[(i + 1) * (m + 1) + j], L[i * (m + 1) + j + 1]);
+  const ops: { t: "-" | "+"; s: string }[] = [];
+  let i = 0, j = 0, same = 0;
+  while (i < n && j < m) {
+    if (a2[i] === b2[j]) (i++, j++, same++);
+    else if (L[(i + 1) * (m + 1) + j] >= L[i * (m + 1) + j + 1]) ops.push({ t: "-", s: A[i++] });
+    else ops.push({ t: "+", s: B[j++] });
+  }
+  while (i < n) ops.push({ t: "-", s: A[i++] });
+  while (j < m) ops.push({ t: "+", s: B[j++] });
+  // Pair a removal with the following addition as a change.
+  const lines: string[] = [];
+  for (let k = 0; k < ops.length; k++) {
+    const o = ops[k];
+    if (o.t === "-" && ops[k + 1]?.t === "+") {
+      lines.push(`CHANGED:\n  old: ${o.s}\n  new: ${ops[k + 1].s}`);
+      k++;
+    } else lines.push(`${o.t === "-" ? "REMOVED" : "ADDED"}: ${o.s}`);
+  }
+  const head = `Paragraphs: old ${n}, new ${m}; unchanged ${same}; changes ${lines.length}.`;
+  let body = "";
+  for (const l of lines) {
+    if (body.length + l.length > maxChars) {
+      body += `\n… ${lines.length} changes in total (list cut).`;
+      break;
+    }
+    body += `${l}\n`;
+  }
+  return `${head}\n${body || "No differences in the text."}`;
+}
+
+/**
+ * Translate an Office file and keep its formatting: only the text runs inside the XML are replaced
+ * (Word <w:t>, PowerPoint <a:t>, Excel shared strings), so fonts, styles, tables, layout and images stay.
+ */
+export async function translateOffice(
+  kind: "docx" | "xlsx" | "pptx",
+  data: Buffer,
+  targetLanguage: string,
+  model: string,
+  userId: string
+): Promise<Buffer> {
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(data);
+  const files =
+    kind === "docx"
+      ? Object.keys(zip.files).filter((f) => /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/.test(f))
+      : kind === "pptx"
+        ? Object.keys(zip.files).filter((f) => /^ppt\/(slides\/slide\d+|notesSlides\/notesSlide\d+)\.xml$/.test(f))
+        : // Shared strings + text typed straight into cells (inlineStr) on every sheet.
+          Object.keys(zip.files).filter((f) => f === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(f));
+  const tagRe = kind === "docx" ? /(<w:t(?: [^>]*)?>)([\s\S]*?)(<\/w:t>)/g : kind === "pptx" ? /(<a:t>)([\s\S]*?)(<\/a:t>)/g : /(<t(?: [^>]*)?>)([\s\S]*?)(<\/t>)/g;
+  const xmls = new Map<string, string>();
+  const texts: string[] = [];
+  for (const f of files) {
+    const x = (await zip.file(f)!.async("string")) ?? "";
+    xmls.set(f, x);
+    for (const m of x.matchAll(tagRe)) texts.push(m[2]);
+  }
+  // Translate unique non-trivial strings in batches (keeps numbers / codes / empty runs as they are).
+  const uniq = [...new Set(texts.filter((t) => /\p{L}{2,}/u.test(ent(t))))];
+  const map = new Map<string, string>();
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  for (let i = 0; i < uniq.length; i += 120) {
+    const batch = uniq.slice(i, i + 120).map((s) => ent(s));
+    const r = await ai().models.generateContent({
+      model,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text:
+                `Translate each string of this JSON array into ${targetLanguage}. They are consecutive text runs of one document, ` +
+                `so keep the meaning across runs, keep leading/trailing spaces, numbers, codes, names of products and placeholders. ` +
+                `Return ONLY a JSON array of the same length, same order.\n${JSON.stringify(batch)}`,
+            },
+          ],
+        },
+      ],
+      config: { responseMimeType: "application/json", abortSignal: AbortSignal.timeout(120_000) },
+    });
+    const u = r.usageMetadata;
+    recordAiUsage({ kind: "chat", model, input: u?.promptTokenCount ?? 0, output: u?.candidatesTokenCount ?? 0, userId });
+    let arr: unknown = [];
+    try {
+      arr = JSON.parse(r.text ?? "[]");
+    } catch {
+      arr = [];
+    }
+    if (!Array.isArray(arr) || arr.length !== batch.length) throw new Error("translation batch mismatch");
+    batch.forEach((_, k) => map.set(uniq[i + k], esc(String(arr[k] ?? ""))));
+  }
+  for (const [f, x] of xmls) {
+    const y = x.replace(tagRe, (all, open: string, body: string, close: string) => {
+      const tr = map.get(body);
+      if (tr === undefined) return all;
+      // Keep spaces at the edges of a run (Word needs xml:space="preserve" for them).
+      const o = kind === "docx" && !/xml:space=/.test(open) ? open.replace("<w:t", '<w:t xml:space="preserve"') : open;
+      return `${o}${tr}${close}`;
+    });
+    zip.file(f, y);
+  }
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}

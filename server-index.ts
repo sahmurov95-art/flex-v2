@@ -35,6 +35,7 @@ import { memoryRouter } from "./server-memory.ts";
 import { knowledgeRouter } from "./server-knowledge.ts";
 import { filesRouter } from "./server-files.ts";
 import { savedRouter } from "./server-saved.ts";
+import { docsRouter } from "./server-docs.ts";
 import { shareRouter } from "./server-share.ts";
 import { projectsRouter } from "./server-projects.ts";
 import { pushRouter } from "./server-push.ts";
@@ -142,6 +143,7 @@ async function main() {
   app.use("/api/knowledge", knowledgeRouter());
   app.use("/api/files", filesRouter());
   app.use("/api/saved", savedRouter());
+  app.use("/api/docs", docsRouter());
   app.use("/api/projects", projectsRouter());
   app.use("/api/push", pushRouter());
   app.use("/api/tasks", tasksRouter());

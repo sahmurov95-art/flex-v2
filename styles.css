@@ -1980,7 +1980,7 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
    gradient fill alone looks the same there and scrolling stays at 120 fps. */
 .chip, .suggestion, .btn-secondary, .segmented, .ws-tabs, .lp-langbtn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .thread, .scroll { -webkit-overflow-scrolling: touch; }
-.msg { contain: layout style; }
+/* (.msg contain removed: it trapped position:fixed menus/sheets inside a message) */
 
 /* ===================== Flex buttons: brushed-steel identity + symmetric layout (2026-12-14) =====================
    Our own look (not Claude's): the logo's brushed-steel metal. Glass buttons get a steel rim that catches light
@@ -2165,3 +2165,12 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .fv-other b { color: var(--text); word-break: break-all; }
 .fv-loading { padding: 40px; }
 html.fv-open, html.fv-open body { overflow: hidden; }
+
+/* ===================== Document quick actions (2026-12-15) ===================== */
+.doc-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin: 6px 0 2px; }
+.doc-actions .chip.sm { padding: 6px 12px; font-size: 13px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; }
+.doc-tr-note { margin: 0 6px 12px; font-size: 13.5px; color: var(--text-2); line-height: 1.45; text-align: center; }
+.doc-langs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 50vh; overflow-y: auto; padding-bottom: 4px; }
+.doc-lang { padding: 13px 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg-sidebar); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; text-align: center; }
+.doc-lang:active { transform: scale(0.97); }
+.doc-lang.more { color: var(--text-2); }

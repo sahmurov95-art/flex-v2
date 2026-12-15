@@ -1,3 +1,4 @@
+import { DocActions } from "./ui-DocActions";
 import { deliverFile } from "./lib-files";
 import { fromEn, tNow } from "./lib-i18n";
 import { saveSnippet } from "./lib-saved";
@@ -246,6 +247,14 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
       )}
       {thumb && <img className="thumb" src={thumb} alt="" />}
       {fileName && <FileChip name={fileName} mime={m.meta?.fileMime as string | undefined} href={m.meta?.attachmentUrl} />}
+      {fileName && m.meta?.attachmentUrl && (
+        <DocActions
+          fileName={fileName}
+          fileMime={m.meta?.fileMime as string | undefined}
+          originalUrl={m.meta?.originalUrl as string | undefined}
+          originalMime={m.meta?.originalMime as string | undefined}
+        />
+      )}
       {m.meta?.mode && (
         <span className="mode-tag">
           {m.meta.mode === "image" ? <IconImage size={13} /> : <IconVideo size={13} />}
