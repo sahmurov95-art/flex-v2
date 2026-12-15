@@ -1,3 +1,4 @@
+import { openCanvas } from "./ui-Canvas";
 import { DocActions } from "./ui-DocActions";
 import { deliverFile } from "./lib-files";
 import { fromEn, tNow } from "./lib-i18n";
@@ -169,6 +170,17 @@ async function downloadFile(btn: HTMLElement) {
 }
 
 function onMarkdownClick(e: MouseEvent<HTMLDivElement>) {
+  const cv = (e.target as HTMLElement).closest("[data-canvas]") as HTMLElement | null;
+  if (cv) {
+    const card = cv.closest(".file-card") as HTMLElement | null;
+    const msg = cv.closest("[data-mid]") as HTMLElement | null;
+    if (card?.dataset.file) {
+      const f = JSON.parse(decodeURIComponent(card.dataset.file)) as { type: "docx" | "pdf"; name: string; content: string };
+      const idx = msg ? Array.from(msg.querySelectorAll(".file-card")).indexOf(card) : 0;
+      openCanvas({ key: `${msg?.dataset.mid ?? "doc"}-${idx}`, title: f.name, type: f.type, content: f.content });
+    }
+    return;
+  }
   const dl = (e.target as HTMLElement).closest("[data-download]") as HTMLElement | null;
   if (dl) {
     downloadFile(dl);

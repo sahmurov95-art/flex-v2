@@ -1,3 +1,4 @@
+import { Canvas } from "./ui-Canvas";
 import { FileViewer } from "./ui-FileViewer";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Badge, useBadge, watchBadge } from "./lib-badge";
@@ -687,6 +688,7 @@ export function App() {
           </Suspense>
         )}
       </main>
+      <Canvas />
 
       <Suspense fallback={null}>
         {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
