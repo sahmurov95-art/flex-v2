@@ -374,7 +374,8 @@ export function billingRouter(): Router {
         adminPreview,
         daily: { used: d?.n ?? 0, limit: plan.dailyMessages, resetAt: dayReset.toISOString() },
         week: { used: w?.n ?? 0 },
-        credits: { left: u.credits + Number((u as { creem_credits?: number }).creem_credits ?? 0), monthly: plan.monthlyCredits, refillAt: new Date(refilled + 30 * 86_400_000).toISOString() },
+        // Admin preview: credits are never taken from admins, so show a fresh Pro month instead of an old balance.
+        credits: { left: adminPreview ? plan.monthlyCredits : u.credits + Number((u as { creem_credits?: number }).creem_credits ?? 0), monthly: plan.monthlyCredits, refillAt: new Date(refilled + 30 * 86_400_000).toISOString() },
         voice: { used: Math.round(Number(v?.m ?? 0) * 10) / 10, limit: plan.voiceMinutes, resetAt: monthReset.toISOString() },
       });
     })

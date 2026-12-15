@@ -1,5 +1,12 @@
 import { one, q } from "./server-db.ts";
 import { HttpError } from "./server-http.ts";
+import { isAdminEmail } from "./server-config.ts";
+
+/** Admins (ADMIN_EMAILS) are never limited: their generations are logged for cost tracking but no credits are taken. */
+async function isAdminUser(userId: string): Promise<boolean> {
+  const u = await one<{ email: string }>("select email from users where id = $1", [userId]);
+  return !!u && isAdminEmail(u.email);
+}
 
 // ---------------------------------------------------------------------------
 // Credits — atomic charge / refund so balances can never go negative.
@@ -9,6 +16,11 @@ export async function chargeCredits(userId: string, amount: number, kind: string
   if (amount <= 0) {
     const row = await one<{ credits: number }>("select credits from users where id = $1", [userId]);
     return row?.credits ?? 0;
+  }
+  if (await isAdminUser(userId)) {
+    await q("insert into usage_events (user_id, kind, credits, moderation_id) values ($1, $2, 0, $3)", [userId, kind, moderationId ?? null]);
+    const me = await one<{ credits: number }>("select credits from users where id = $1", [userId]);
+    return me?.credits ?? 0;
   }
   const row = await one<{ credits: number }>(
     "update users set credits = credits - $1 where id = $2 and credits >= $1 returning credits",
@@ -20,7 +32,7 @@ export async function chargeCredits(userId: string, amount: number, kind: string
 }
 
 export async function refundCredits(userId: string, amount: number, kind: string): Promise<void> {
-  if (amount <= 0) return;
+  if (amount <= 0 || (await isAdminUser(userId))) return;
   await q("update users set credits = credits + $1 where id = $2", [amount, userId]);
   await q("insert into usage_events (user_id, kind, credits) values ($1, $2, $3)", [userId, `${kind}_refund`, -amount]);
 }
