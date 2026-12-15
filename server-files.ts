@@ -93,7 +93,9 @@ const cellRuns = (c: Tokens.TableCell) => runs(c.tokens);
 
 async function toDocx(md: string, title: string): Promise<Buffer> {
   const d = await import("docx");
-  const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, LevelFormat, AlignmentType, BorderStyle, ShadingType } = d;
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, LevelFormat, AlignmentType, BorderStyle, ShadingType, Header, Footer, PageNumber } = d;
+  // Same Flex look as the PDF (graphite tables, violet H2 rule, running header); official papers stay classic.
+  const official = /\{(right|center)\}|_{6,}/.test(md);
   const tr = (rs: Run[], extra: Record<string, unknown> = {}) =>
     rs.map(
       (r) =>
@@ -118,8 +120,10 @@ async function toDocx(md: string, title: string): Promise<Buffer> {
           children.push(
             new Paragraph({
               heading: H[Math.min(h.depth, 4) - 1],
-              children: tr(a ? a.lines.flat() : runs(h.tokens)),
+              children: tr(a ? a.lines.flat() : runs(h.tokens), { color: official ? "000000" : "1C1C1E", bold: true }),
               spacing: { before: 240, after: 120 },
+              ...(!official && !a && h.depth === 2 ? { border: { left: { style: BorderStyle.SINGLE, size: 24, color: "8B5CF6", space: 8 } } } : {}),
+              ...(!official && !a && h.depth === 1 ? { border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: "8B5CF6", space: 4 } } } : {}),
               ...(a ? { alignment: a.align === "right" ? AlignmentType.RIGHT : AlignmentType.CENTER } : {}),
             })
           );
@@ -164,20 +168,27 @@ async function toDocx(md: string, title: string): Promise<Buffer> {
         }
         case "table": {
           const tb = t as Tokens.Table;
-          const border = { style: BorderStyle.SINGLE, size: 4, color: "BFBFBF" };
-          const cell = (rs: Run[], head: boolean) =>
+          const border = { style: BorderStyle.SINGLE, size: 4, color: official ? "9A9AA0" : "E3E3E8" };
+          const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+          const cell = (rs: Run[], head: boolean, zebra = false) =>
             new TableCell({
-              children: [new Paragraph({ children: tr(rs, head ? { bold: true } : {}) })],
-              shading: head ? { type: ShadingType.CLEAR, fill: "EDEDEA", color: "auto" } : undefined,
-              margins: { top: 60, bottom: 60, left: 100, right: 100 },
+              children: [new Paragraph({ children: tr(rs, head ? { bold: true, ...(official ? {} : { color: "FFFFFF" }) } : {}) })],
+              shading: head
+                ? { type: ShadingType.CLEAR, fill: official ? "EFEFF2" : "1C1C1E", color: "auto" }
+                : zebra && !official
+                  ? { type: ShadingType.CLEAR, fill: "F6F6F8", color: "auto" }
+                  : undefined,
+              margins: { top: 70, bottom: 70, left: 110, right: 110 },
             });
           children.push(
             new Table({
               width: { size: 100, type: WidthType.PERCENTAGE },
-              borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border },
+              borders: official
+                ? { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border }
+                : { top: none, bottom: border, left: none, right: none, insideHorizontal: border, insideVertical: none },
               rows: [
                 new TableRow({ tableHeader: true, children: tb.header.map((c) => cell(cellRuns(c), true)) }),
-                ...tb.rows.map((r) => new TableRow({ children: r.map((c) => cell(cellRuns(c), false)) })),
+                ...tb.rows.map((r, ri) => new TableRow({ children: r.map((c) => cell(cellRuns(c), false, ri % 2 === 1)) })),
               ],
             })
           );
@@ -230,7 +241,36 @@ async function toDocx(md: string, title: string): Promise<Buffer> {
         })),
       })),
     },
-    sections: [{ children }],
+    sections: [
+      {
+        children,
+        headers: official
+          ? undefined
+          : {
+              default: new Header({
+                children: [
+                  new Paragraph({
+                    children: [new TextRun({ text: "Flex", bold: true, size: 17, color: "1C1C1E" }), new TextRun({ text: `   ${title}`, size: 16, color: "8E8E93" })],
+                    border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: "E3E3E8", space: 4 } },
+                  }),
+                ],
+              }),
+            },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                children: [
+                  ...(official ? [] : [new TextRun({ text: "flexmind.app      ", size: 15, color: "8E8E93" })]),
+                  new TextRun({ children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES], size: 16, color: "6E6E73" }),
+                ],
+              }),
+            ],
+          }),
+        },
+      },
+    ],
   });
   return Packer.toBuffer(doc);
 }
@@ -490,16 +530,39 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
   const H = 841.89;
   const M = 56;
   const CW = W - 2 * M;
-  const INK = rgb(0.11, 0.11, 0.1);
-  const MUTED = rgb(0.42, 0.42, 0.4);
+  // Flex look: graphite ink, steel greys, one violet accent. Official papers (ərizə, müqavilə, akt — they use
+  // {right}/{center} markers or ________ blanks) stay classic: no Flex header/logo, black-and-white tables.
+  const official = /\{(right|center)\}|_{6,}/.test(md);
+  const hex = (h: string) => rgb(parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255);
+  const INK = hex("1c1c1e");
+  const MUTED = hex("6e6e73");
+  const LINE = hex("e3e3e8");
+  const ZEBRA = hex("f6f6f8");
+  const ACCENT = hex("8b5cf6");
+  const STEEL = hex("8e8e93");
+  const WHITE = rgb(1, 1, 1);
+  const TOP = official ? M : M + 14; // room for the running header
+  const BOTTOM = M;
+  let logo: Awaited<ReturnType<typeof pdf.embedPng>> | null = null;
+  if (!official) logo = await readFile(path.join(HERE, "icon-192.png")).then((b) => pdf.embedPng(b)).catch(() => null);
   let page = pdf.addPage([W, H]);
-  let y = H - M;
+  let y = H - TOP;
   const ensure = (h: number) => {
-    if (y - h < M) {
+    if (y - h < BOTTOM) {
       page = pdf.addPage([W, H]);
-      y = H - M;
+      y = H - TOP;
     }
   };
+  /** Horizontal gradient bar (pdf-lib has no gradients: thin slices). */
+  const grad = (x: number, yy: number, w: number, h: number, from: ReturnType<typeof rgb>, to: ReturnType<typeof rgb>, steps = 32) => {
+    const f = from as unknown as { red: number; green: number; blue: number };
+    const t = to as unknown as { red: number; green: number; blue: number };
+    for (let i = 0; i < steps; i++) {
+      const k = i / (steps - 1);
+      page.drawRectangle({ x: x + (w / steps) * i, y: yy, width: w / steps + 0.4, height: h, color: rgb(f.red + (t.red - f.red) * k, f.green + (t.green - f.green) * k, f.blue + (t.blue - f.blue) * k) });
+    }
+  };
+  let firstHeading = true;
   const fontOf = (r: Run) => (r.code ? F.mono : r.bold ? F.bold : F.regular);
 
   /** Lays out styled runs with word wrapping. Returns nothing; advances y. */
@@ -566,12 +629,24 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
       switch (t.type) {
         case "heading": {
           const h = t as Tokens.Heading;
-          const size = [22, 17, 14, 12][Math.min(h.depth, 4) - 1];
-          y -= h.depth === 1 ? 6 : 10;
-          ensure(size * 2.2);
           const a = aligned(h.text, { bold: true });
-          flow(a ? a.lines.flat() : runs(h.tokens, { bold: true }), size, M + indent, CW - indent, INK, 1.25, a?.align);
-          y -= 4;
+          const title = !official && firstHeading && h.depth === 1 && !a;
+          firstHeading = false;
+          const size = title ? 26 : [21, 15.5, 13, 11.5][Math.min(h.depth, 4) - 1];
+          y -= title ? 4 : h.depth <= 2 ? 14 : 10;
+          ensure(size * 2.6);
+          if (!official && !a && h.depth === 2) {
+            // H2: short violet → steel bar on the left
+            grad(M + indent, y - size * 1.08, 3.2, size * 1.05, ACCENT, STEEL, 8);
+            flow(runs(h.tokens, { bold: true }), size, M + indent + 11, CW - indent - 11, INK, 1.25);
+          } else {
+            flow(a ? a.lines.flat() : runs(h.tokens, { bold: true }), size, M + indent, CW - indent, h.depth >= 4 && !official ? MUTED : INK, 1.2, a?.align);
+          }
+          if (title) {
+            // Title underline: graphite → violet, then breathing room
+            grad(M, y - 4, 64, 3.2, INK, ACCENT, 24);
+            y -= 18;
+          } else y -= 4;
           break;
         }
         case "paragraph": {
@@ -587,7 +662,8 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
             const marker = it.task ? (it.checked ? "[x]" : "[ ]") : l.ordered ? `${(Number(l.start) || 1) + i}.` : "•";
             ensure(16);
             const yy = y;
-            page.drawText(clean(marker), { x: M + indent + 4, y: yy - 11, size: 11, font: F.regular, color: INK });
+            if (marker === "•") page.drawCircle({ x: M + indent + 7, y: yy - 7.4, size: 2.1, color: official ? INK : ACCENT });
+            else page.drawText(clean(marker), { x: M + indent + 2, y: yy - 11, size: 11, font: l.ordered ? F.bold : F.regular, color: official ? INK : MUTED });
             const inline = it.tokens.filter((x) => x.type === "text" || x.type === "paragraph").flatMap((x) => runs((x as Tokens.Text).tokens));
             flow(inline, 11, M + indent + 22, CW - indent - 22);
             y -= 2;
@@ -605,10 +681,10 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
             ensure(lh + 12);
             const fit = Math.max(1, Math.min(lines.length - i, Math.floor((y - M - 12) / lh)));
             const h = fit * lh + 12;
-            page.drawRectangle({ x: M + indent, y: y - h, width: CW - indent, height: h, color: rgb(0.955, 0.955, 0.945) });
+            page.drawRectangle({ x: M + indent, y: y - h, width: CW - indent, height: h, color: official ? ZEBRA : INK });
             let yy = y - 6;
             for (const ln of lines.slice(i, i + fit)) {
-              page.drawText(ln.slice(0, 110), { x: M + indent + 8, y: yy - size, size, font: F.mono, color: INK });
+              page.drawText(ln.slice(0, 110), { x: M + indent + 8, y: yy - size, size, font: F.mono, color: official ? INK : hex("e5e5ea") });
               yy -= lh;
             }
             y -= h;
@@ -638,20 +714,27 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
               }
               return lines;
             };
-            const rh = Math.max(...r.map(linesIn)) * size * 1.35 + 8;
+            const rh = Math.max(...r.map(linesIn)) * size * 1.35 + (ri === 0 ? 11 : 9);
             ensure(rh);
             const top = y;
-            if (ri === 0) page.drawRectangle({ x: M + indent, y: top - rh, width: CW - indent, height: rh, color: rgb(0.93, 0.93, 0.917) });
+            const x0 = M + indent;
+            const head = ri === 0;
+            // Flex: graphite header with white text + zebra rows, horizontal hairlines only.
+            // Official: light header, full grid (what offices expect on a contract/act).
+            if (head) page.drawRectangle({ x: x0, y: top - rh, width: CW - indent, height: rh, color: official ? hex("efeff2") : INK });
+            else if (!official && ri % 2 === 0) page.drawRectangle({ x: x0, y: top - rh, width: CW - indent, height: rh, color: ZEBRA });
             r.forEach((cell, ci) => {
               const saveY = y;
-              y = top - 4;
-              flow(ri === 0 ? cell.map((c) => ({ ...c, bold: true })) : cell, size, M + indent + ci * colW + 5, colW - 10, INK, 1.35);
+              y = top - (head ? 5.5 : 4.5);
+              flow(head ? cell.map((c) => ({ ...c, bold: true })) : cell, size, x0 + ci * colW + 6, colW - 12, head && !official ? WHITE : INK, 1.35);
               y = saveY;
             });
-            for (let ci = 0; ci <= n; ci++)
-              page.drawLine({ start: { x: M + indent + ci * colW, y: top }, end: { x: M + indent + ci * colW, y: top - rh }, thickness: 0.5, color: rgb(0.75, 0.75, 0.75) });
-            page.drawLine({ start: { x: M + indent, y: top }, end: { x: W - M, y: top }, thickness: 0.5, color: rgb(0.75, 0.75, 0.75) });
-            page.drawLine({ start: { x: M + indent, y: top - rh }, end: { x: W - M, y: top - rh }, thickness: 0.5, color: rgb(0.75, 0.75, 0.75) });
+            const gridColor = official ? hex("9a9aa0") : LINE;
+            if (official)
+              for (let ci = 0; ci <= n; ci++)
+                page.drawLine({ start: { x: x0 + ci * colW, y: top }, end: { x: x0 + ci * colW, y: top - rh }, thickness: 0.5, color: gridColor });
+            if (official || !head) page.drawLine({ start: { x: x0, y: top }, end: { x: W - M, y: top }, thickness: 0.5, color: gridColor });
+            page.drawLine({ start: { x: x0, y: top - rh }, end: { x: W - M, y: top - rh }, thickness: official ? 0.5 : 0.6, color: gridColor });
             y = top - rh;
           });
           y -= 12;
@@ -660,12 +743,13 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
         case "blockquote": {
           const startY = y;
           block((t as Tokens.Blockquote).tokens, indent + 14);
-          page.drawLine({ start: { x: M + indent + 3, y: startY }, end: { x: M + indent + 3, y: y + 6 }, thickness: 2, color: rgb(0.75, 0.75, 0.75) });
+          page.drawLine({ start: { x: M + indent + 3, y: startY }, end: { x: M + indent + 3, y: y + 6 }, thickness: 2.4, color: official ? hex("bdbdc2") : ACCENT });
           break;
         }
         case "hr":
           ensure(14);
-          page.drawLine({ start: { x: M, y: y - 6 }, end: { x: W - M, y: y - 6 }, thickness: 0.6, color: rgb(0.8, 0.8, 0.8) });
+          if (official) page.drawLine({ start: { x: M, y: y - 6 }, end: { x: W - M, y: y - 6 }, thickness: 0.6, color: LINE });
+          else grad(M, y - 6.4, CW, 0.8, LINE, ACCENT, 48);
           y -= 16;
           break;
         case "space":
@@ -675,11 +759,22 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
   };
   block(marked.lexer(md));
 
-  // Page numbers.
+  // Running header (Flex documents) + footer with page numbers.
   const pages = pdf.getPages();
+  const docTitle = clean(title).slice(0, 90);
   pages.forEach((p, i) => {
     const label = `${i + 1} / ${pages.length}`;
-    p.drawText(label, { x: W - M - F.regular.widthOfTextAtSize(label, 8), y: 28, size: 8, font: F.regular, color: MUTED });
+    if (!official) {
+      const hy = H - 34;
+      if (logo) p.drawImage(logo, { x: M, y: hy - 3, width: 13, height: 13 });
+      p.drawText("Flex", { x: M + (logo ? 18 : 0), y: hy, size: 9, font: F.bold, color: INK });
+      const tw = F.regular.widthOfTextAtSize(docTitle, 8);
+      if (i > 0 || pages.length > 1) p.drawText(docTitle, { x: W - M - tw, y: hy + 0.5, size: 8, font: F.regular, color: MUTED });
+      p.drawLine({ start: { x: M, y: hy - 9 }, end: { x: W - M, y: hy - 9 }, thickness: 0.5, color: LINE });
+      p.drawLine({ start: { x: M, y: 40 }, end: { x: W - M, y: 40 }, thickness: 0.5, color: LINE });
+      p.drawText("flexmind.app", { x: M, y: 27, size: 7.5, font: F.regular, color: STEEL });
+    }
+    p.drawText(label, { x: W - M - F.regular.widthOfTextAtSize(label, 8), y: 27, size: 8, font: F.regular, color: MUTED });
   });
   return Buffer.from(await pdf.save());
 }

@@ -46,6 +46,22 @@ const FILE_ICON =
 const DL_ICON =
   '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 
+/**
+ * Mini "page" preview instead of a generic icon: the document's real title + skeleton lines, a table
+ * grid when there is one, a dark 16:9 slide for PowerPoint, a sheet grid for Excel; type badge in the corner.
+ */
+function fileThumb(type: string, name: string, body: string): string {
+  const head = (body.match(/^#{1,3}\s+(?:\{(?:right|center)\}\s*)?(.+)$/m)?.[1] ?? name).replace(/[*_`]/g, "").slice(0, 60);
+  const hasTable = /^\|.+\|\s*$/m.test(body);
+  const widths = [92, 78, 86, 64, 90, 70];
+  const lines = widths.map((w) => `<i class="ft-l" style="width:${w}%"></i>`);
+  let inner: string;
+  if (type === "pptx") inner = `<i class="ft-t">${escape(head)}</i><i class="ft-bar"></i><i class="ft-l" style="width:70%"></i><i class="ft-l" style="width:55%"></i>`;
+  else if (type === "xlsx") inner = `<i class="ft-grid">${"<i></i>".repeat(16)}</i>`;
+  else inner = `<i class="ft-t">${escape(head)}</i><i class="ft-bar"></i>${lines.slice(0, hasTable ? 2 : 6).join("")}${hasTable ? `<i class="ft-grid ft-tbl">${"<i></i>".repeat(9)}</i>` : ""}`;
+  return `<span class="doc-thumb ft-${type}" aria-hidden="true"><span class="ft-page">${inner}</span><b class="ft-badge">${type.toUpperCase()}</b></span>`;
+}
+
 function fileCard(text: string): string {
   const nl = text.indexOf("\n");
   let head: { type?: string; name?: string } = {};
@@ -63,7 +79,7 @@ function fileCard(text: string): string {
   const lines = body.split("\n").filter((l) => l.trim()).length;
   // The same Markdown renders to both Word and PDF, so documents offer the other format too.
   const alt = type === "docx" ? "pdf" : type === "pdf" ? "docx" : "";
-  return `<div class="file-card" data-file="${payload}"><span class="file-ico" style="color:${meta.color}">${FILE_ICON}</span><span class="file-info"><b>${escape(name)}.${type}</b><span>${meta.label} · ${tNow("fileLines", { n: lines })}</span></span>${alt ? `<button class="file-alt" data-canvas>${tNow("cvEdit")}</button><button class="file-alt" data-download data-as="${alt}"><span>${alt.toUpperCase()}</span></button>` : ""}<button class="file-dl" data-download>${DL_ICON}<span>${tNow("download")}</span></button></div>`;
+  return `<div class="file-card" data-file="${payload}">${fileThumb(type, name, body)}<span class="file-info"><b>${escape(name)}.${type}</b><span>${meta.label} · ${tNow("fileLines", { n: lines })}</span></span>${alt ? `<button class="file-alt" data-canvas>${tNow("cvEdit")}</button><button class="file-alt" data-download data-as="${alt}"><span>${alt.toUpperCase()}</span></button>` : ""}<button class="file-dl" data-download>${DL_ICON}<span>${tNow("download")}</span></button></div>`;
 }
 
 /** True when the text between $…$ looks like math rather than prices ("$5 and $10"). */
