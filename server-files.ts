@@ -262,7 +262,6 @@ async function toDocx(md: string, title: string): Promise<Buffer> {
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
                 children: [
-                  ...(official ? [] : [new TextRun({ text: "flexmind.app      ", size: 15, color: "8E8E93" })]),
                   new TextRun({ children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES], size: 16, color: "6E6E73" }),
                 ],
               }),
@@ -772,7 +771,6 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
       if (i > 0 || pages.length > 1) p.drawText(docTitle, { x: W - M - tw, y: hy + 0.5, size: 8, font: F.regular, color: MUTED });
       p.drawLine({ start: { x: M, y: hy - 9 }, end: { x: W - M, y: hy - 9 }, thickness: 0.5, color: LINE });
       p.drawLine({ start: { x: M, y: 40 }, end: { x: W - M, y: 40 }, thickness: 0.5, color: LINE });
-      p.drawText("flexmind.app", { x: M, y: 27, size: 7.5, font: F.regular, color: STEEL });
     }
     p.drawText(label, { x: W - M - F.regular.widthOfTextAtSize(label, 8), y: 27, size: 8, font: F.regular, color: MUTED });
   });
