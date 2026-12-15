@@ -147,7 +147,21 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Document quick actions (summary / key facts / compare / translate) send a ready prompt.
-  const sendRef = useRef<(text: string) => void>(() => {});
+  const sendRef = useRef<(text: string, extra?: Record<string, unknown>) => void>(() => {});
+  // Templates / voice-to-document open a new chat that sends a ready message (sessionStorage flex.compose).
+  useEffect(() => {
+    if (conversationId) return;
+    let job: { text?: string; template?: string } | null = null;
+    try {
+      job = JSON.parse(sessionStorage.getItem("flex.compose") || "null");
+      sessionStorage.removeItem("flex.compose");
+    } catch {
+      job = null;
+    }
+    if (!job?.text) return;
+    const j = job;
+    setTimeout(() => sendRef.current(j.text!, { template: j.template }), 60); // no cleanup: StrictMode re-runs effects
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const on = (e: Event) => sendRef.current(String((e as CustomEvent<string>).detail ?? ""));
     window.addEventListener("flex:send", on);
@@ -397,7 +411,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   // ---- Entry points ------------------------------------------------------------
 
-  const send = (text: string, attachment: Attachment | null) => {
+  const send = (text: string, attachment: Attachment | null, extra?: Record<string, unknown>) => {
     if (busy) return;
     const mode = opts.mode;
     const userMsg: Message = {
@@ -429,11 +443,12 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       runChat({
         content: text,
         attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType, name: attachment.name } : undefined,
+        ...extra,
       });
-  };  sendRef.current = (text: string) => {
+  };  sendRef.current = (text: string, extra?: Record<string, unknown>) => {
     if (!text.trim()) return;
     if (busy) return toast(t("waitAnswer"));
-    send(text, null);
+    send(text, null, extra);
   };
 
 

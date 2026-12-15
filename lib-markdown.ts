@@ -134,7 +134,10 @@ export function renderMarkdown(src: string): string {
   // Close an unterminated code fence while streaming so layout doesn't jump.
   const fences = (src.match(/^```/gm) || []).length;
   const text = fences % 2 ? `${src}\n\`\`\`` : src;
-  const html = marked.parse(text, { async: false }) as string;
+  const html = (marked.parse(text, { async: false }) as string)
+    // Document alignment markers ({right} / {center}, used in official letters) → classes.
+    .replace(/<(p|h[1-6])>\{(right|center)\}\s*/g, '<$1 class="al-$2">')
+    .replace(/(<br>|\n)\{(?:right|center)\}\s*/g, "$1");
   return DOMPurify.sanitize(html, { ADD_ATTR: ["target", "data-copy", "data-preview", "data-tex", "data-display", "data-src", "data-file", "data-download"] });
 }
 

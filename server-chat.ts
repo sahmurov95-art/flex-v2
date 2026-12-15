@@ -1,4 +1,5 @@
 import express from "express";
+import { templatePrompt } from "./server-templates.ts";
 import { COMPARE_RE, diffTexts, digestDocument, formatHits, indexDocument, isIndexed, officeKind, parseOffice, retrieve, SUMMARY_RE } from "./server-docparse.ts";
 
 /** How Flex works with attached documents (summaries, exact Q&A, comparisons, translations). */
@@ -61,7 +62,7 @@ function systemPrompt(opts: {
       "If key details are missing, make sensible professional defaults and say in one line which fields to check. " +
       "When the user asks for a Word document, PDF, Excel spreadsheet or PowerPoint presentation (or a report/CV/letter/table/slides they want as a file), " +
       "write ONE fenced block with language `flexfile`: first line a JSON header {\"type\":\"docx\"|\"pdf\"|\"xlsx\"|\"pptx\",\"name\":\"short file name\"}, then the full content in Markdown. " +
-      "docx/pdf: headings, paragraphs, lists, tables. xlsx: one Markdown table per sheet (a heading above names the sheet; numbers as plain numbers; formulas start with =, e.g. =SUM(B2:B9)). " +
+      "docx/pdf: headings, paragraphs, lists, tables; for official letters/applications start the top-right addressee paragraph with {right} (lines end with two spaces) and centre the title as `## {center} TITLE`. xlsx: one Markdown table per sheet (a heading above names the sheet; numbers as plain numbers; formulas start with =, e.g. =SUM(B2:B9)). " +
       "pptx: '# Title' + subtitle line for the cover, then '## Slide title' per slide with 3–6 short bullets (tables allowed). Write the complete content — never placeholders. " +
       "Before the block, one short sentence; after it, nothing long. The app shows a download card; never say you cannot create files.",
   ];
@@ -562,6 +563,7 @@ export function chatRouter(): Router {
             analyze,
           }) +
           (docTurns.length ? DOC_RULES : "") +
+          templatePrompt(body.template) +
           (conv.temporary ? "" : await memoryPrompt(user.id).catch(() => "")) +
           (await knowledgePrompt(content).catch(() => "")) +
           (await projectPrompt(conv.id, content).catch(() => "")) +

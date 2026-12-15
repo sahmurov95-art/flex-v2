@@ -71,6 +71,21 @@ function runs(tokens: Token[] | undefined, style: Omit<Run, "text"> = {}): Run[]
   }
   return out;
 }
+/** "{right}" / "{center}" at the start of a paragraph or heading aligns it (official letters: addressee
+ * block on the right, title centred). Every line of such a paragraph gets the same alignment. */
+const ALIGN_RE = /^\{(right|center)\}\s*/;
+const inlineRuns = (src: string, style: Omit<Run, "text"> = {}) => runs(marked.Lexer.lexInline(src), style);
+function aligned(raw: string, style: Omit<Run, "text"> = {}): { align: "right" | "center"; lines: Run[][] } | null {
+  const m = ALIGN_RE.exec(raw.trim());
+  if (!m) return null;
+  const lines = raw
+    .trim()
+    .split("\n")
+    .map((l) => l.replace(ALIGN_RE, "").replace(/\\$/, "").trim())
+    .filter(Boolean)
+    .map((l) => inlineRuns(l, style));
+  return { align: m[1] as "right" | "center", lines };
+}
 const plain = (rs: Run[]) => rs.map((r) => r.text).join("");
 const cellRuns = (c: Tokens.TableCell) => runs(c.tokens);
 
@@ -99,12 +114,34 @@ async function toDocx(md: string, title: string): Promise<Buffer> {
       switch (t.type) {
         case "heading": {
           const h = t as Tokens.Heading;
-          children.push(new Paragraph({ heading: H[Math.min(h.depth, 4) - 1], children: tr(runs(h.tokens)), spacing: { before: 240, after: 120 } }));
+          const a = aligned(h.text);
+          children.push(
+            new Paragraph({
+              heading: H[Math.min(h.depth, 4) - 1],
+              children: tr(a ? a.lines.flat() : runs(h.tokens)),
+              spacing: { before: 240, after: 120 },
+              ...(a ? { alignment: a.align === "right" ? AlignmentType.RIGHT : AlignmentType.CENTER } : {}),
+            })
+          );
           break;
         }
-        case "paragraph":
+        case "paragraph": {
+          const a = aligned((t as Tokens.Paragraph).raw);
+          if (a) {
+            a.lines.forEach((line, i) =>
+              children.push(
+                new Paragraph({
+                  children: tr(line),
+                  alignment: a.align === "right" ? AlignmentType.RIGHT : AlignmentType.CENTER,
+                  spacing: { after: i === a.lines.length - 1 ? 140 : 0 },
+                })
+              )
+            );
+            break;
+          }
           children.push(new Paragraph({ children: tr(runs((t as Tokens.Paragraph).tokens)), spacing: { after: 140 } }));
           break;
+        }
         case "list": {
           const l = t as Tokens.List;
           const ref = `num${numbered++}`;
@@ -466,7 +503,7 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
   const fontOf = (r: Run) => (r.code ? F.mono : r.bold ? F.bold : F.regular);
 
   /** Lays out styled runs with word wrapping. Returns nothing; advances y. */
-  const flow = (rs: Run[], size: number, x0 = M, width = CW, color = INK, lineGap = 1.38) => {
+  const flow = (rs: Run[], size: number, x0 = M, width = CW, color = INK, lineGap = 1.38, align: "left" | "right" | "center" = "left") => {
     const words: { text: string; font: PFont; space: boolean }[] = [];
     for (const r of rs) {
       const parts = clean(r.text).split(/(\s+)/);
@@ -482,7 +519,8 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
     const flush = () => {
       while (line.length && line[line.length - 1].space) line.pop();
       ensure(lh);
-      let x = x0;
+      const used = line.reduce((a, w) => a + (w.space ? w.font.widthOfTextAtSize(" ", size) : w.font.widthOfTextAtSize(w.text, size)), 0);
+      let x = align === "right" ? x0 + width - used : align === "center" ? x0 + (width - used) / 2 : x0;
       for (const w of line) {
         page.drawText(w.space ? " " : w.text, { x, y: y - size, size, font: w.font, color });
         x += w.space ? w.font.widthOfTextAtSize(" ", size) : w.font.widthOfTextAtSize(w.text, size);
@@ -531,14 +569,18 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
           const size = [22, 17, 14, 12][Math.min(h.depth, 4) - 1];
           y -= h.depth === 1 ? 6 : 10;
           ensure(size * 2.2);
-          flow(runs(h.tokens, { bold: true }), size, M + indent, CW - indent, INK, 1.25);
+          const a = aligned(h.text, { bold: true });
+          flow(a ? a.lines.flat() : runs(h.tokens, { bold: true }), size, M + indent, CW - indent, INK, 1.25, a?.align);
           y -= 4;
           break;
         }
-        case "paragraph":
-          flow(runs((t as Tokens.Paragraph).tokens), 11, M + indent, CW - indent);
+        case "paragraph": {
+          const a = aligned((t as Tokens.Paragraph).raw);
+          if (a) for (const line of a.lines) flow(line, 11, M + indent, CW - indent, INK, 1.38, a.align);
+          else flow(runs((t as Tokens.Paragraph).tokens), 11, M + indent, CW - indent);
           y -= 6;
           break;
+        }
         case "list": {
           const l = t as Tokens.List;
           l.items.forEach((it, i) => {

@@ -58,8 +58,9 @@ export function blockToMd(n: Node): string {
   if (n.nodeType !== 1) return "";
   const el = n as HTMLElement;
   const t = el.tagName;
-  if (/^H[1-6]$/.test(t)) return `${"#".repeat(Number(t[1]))} ${inline(el).trim()}`;
-  if (t === "P" || t === "DIV" && !el.querySelector("table, ul, ol, pre, h1, h2, h3")) return inline(el).trim();
+  const al = el.classList.contains("al-right") ? "{right} " : el.classList.contains("al-center") ? "{center} " : "";
+  if (/^H[1-6]$/.test(t)) return `${"#".repeat(Number(t[1]))} ${al}${inline(el).trim()}`;
+  if (t === "P" || t === "DIV" && !el.querySelector("table, ul, ol, pre, h1, h2, h3")) return al + inline(el).trim();
   if (t === "UL" || t === "OL") return list(el, 0);
   if (t === "BLOCKQUOTE") return Array.from(el.childNodes).map(blockToMd).filter(Boolean).join("\n\n").split("\n").map((l) => `> ${l}`).join("\n");
   if (t === "PRE") return "```\n" + (el.textContent ?? "").replace(/\n$/, "") + "\n```";

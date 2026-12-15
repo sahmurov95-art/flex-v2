@@ -38,6 +38,7 @@ const OutlineSheet = lazy(() => import("./ui-ChatTools").then((m) => ({ default:
 const FindBar = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.FindBar })));
 const UsageRing = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.UsageRing })));
 const ToolsPage = lazy(() => import("./ui-Tools").then((m) => ({ default: m.ToolsPage })));
+const TemplatesPage = lazy(() => import("./ui-Templates").then((m) => ({ default: m.TemplatesPage })));
 const SavedPage = lazy(() => import("./ui-Saved").then((m) => ({ default: m.SavedPage })));
 const AllFilesPage = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.AllFilesPage })));
 const LibraryPage = lazy(() => import("./ui-Library").then((m) => ({ default: m.LibraryPage })));
@@ -58,6 +59,7 @@ type Route =
   | { name: "library" }
   | { name: "files" }
   | { name: "saved" }
+  | { name: "templates" }
   | { name: "tools" }
   | { name: "project"; id: string };
 
@@ -67,6 +69,7 @@ function parseRoute(): Route {
   if (h === "/library") return { name: "library" };
   if (h === "/files") return { name: "files" };
   if (h === "/saved") return { name: "saved" };
+  if (h === "/templates") return { name: "templates" };
   if (h === "/tools") return { name: "tools" };
   const pm = h.match(/^\/p\/([0-9a-f-]{36})$/i);
   if (pm) return { name: "project", id: pm[1] };
@@ -304,6 +307,7 @@ export function App() {
       : r.name === "library" ? libFrom.current
       : r.name === "files" ? ""
       : r.name === "saved" ? ""
+      : r.name === "templates" ? ""
       : r.name === "tools" ? ""
       : null;
   const swipeBack = () => {
@@ -661,6 +665,10 @@ export function App() {
         ) : route.name === "tools" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
             <ToolsPage />
+          </Suspense>
+        ) : route.name === "templates" ? (
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <TemplatesPage onNavigate={navigate} />
           </Suspense>
         ) : route.name === "saved" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
