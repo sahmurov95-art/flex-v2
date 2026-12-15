@@ -437,7 +437,12 @@ async function toPdf(md: string, title: string): Promise<Buffer> {
     pdf.registerFontkit(fontkit);
     const b = await fontBytes();
     F = { regular: await pdf.embedFont(b.regular, { subset: true }), bold: await pdf.embedFont(b.bold, { subset: true }), mono: await pdf.embedFont(b.mono, { subset: true }) };
-  } catch {
+  } catch (err) {
+    // Should never happen in production (fontkit + fonts/ ship with the app). If it does, PDFs lose ə/ş/ı —
+    // report it to Admin → Xətalar instead of failing silently.
+    void import("./server-errors.ts").then((m) =>
+      m.storeError({ source: "server", message: `PDF fonts unavailable, Azerbaijani letters transliterated: ${(err as Error).message}` })
+    ).catch(() => {});
     // Fallback (fontkit missing): standard fonts only cover Latin-1, so transliterate the rest.
     F = { regular: await pdf.embedFont(StandardFonts.Helvetica), bold: await pdf.embedFont(StandardFonts.HelveticaBold), mono: await pdf.embedFont(StandardFonts.Courier) };
     const map: Record<string, string> = { ə: "e", Ə: "E", ş: "s", Ş: "S", ğ: "g", Ğ: "G", ı: "i", İ: "I", "•": "-", "—": "-", "–": "-", "“": '"', "”": '"', "’": "'", "…": "..." };

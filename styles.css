@@ -2174,3 +2174,5 @@ html.fv-open, html.fv-open body { overflow: hidden; }
 .doc-lang { padding: 13px 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg-sidebar); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; text-align: center; }
 .doc-lang:active { transform: scale(0.97); }
 .doc-lang.more { color: var(--text-2); }
+.file-card .file-alt { flex: none; margin-right: 6px; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--text-2); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; }
+.file-card .file-alt:active { transform: scale(0.95); }

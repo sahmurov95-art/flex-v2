@@ -61,7 +61,9 @@ function fileCard(text: string): string {
   const name = String(head.name || "Flex").replace(/\.(docx|pdf|xlsx|pptx)$/i, "").slice(0, 80);
   const payload = encodeURIComponent(JSON.stringify({ type, name, content: body }));
   const lines = body.split("\n").filter((l) => l.trim()).length;
-  return `<div class="file-card" data-file="${payload}"><span class="file-ico" style="color:${meta.color}">${FILE_ICON}</span><span class="file-info"><b>${escape(name)}.${type}</b><span>${meta.label} · ${tNow("fileLines", { n: lines })}</span></span><button class="file-dl" data-download>${DL_ICON}<span>${tNow("download")}</span></button></div>`;
+  // The same Markdown renders to both Word and PDF, so documents offer the other format too.
+  const alt = type === "docx" ? "pdf" : type === "pdf" ? "docx" : "";
+  return `<div class="file-card" data-file="${payload}"><span class="file-ico" style="color:${meta.color}">${FILE_ICON}</span><span class="file-info"><b>${escape(name)}.${type}</b><span>${meta.label} · ${tNow("fileLines", { n: lines })}</span></span>${alt ? `<button class="file-alt" data-download data-as="${alt}"><span>${alt.toUpperCase()}</span></button>` : ""}<button class="file-dl" data-download>${DL_ICON}<span>${tNow("download")}</span></button></div>`;
 }
 
 /** True when the text between $…$ looks like math rather than prices ("$5 and $10"). */

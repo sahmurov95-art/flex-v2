@@ -148,7 +148,9 @@ async function downloadFile(btn: HTMLElement) {
   btn.dataset.busy = "1";
   if (label) label.textContent = "…";
   try {
-    const { type, name, content } = JSON.parse(decodeURIComponent(card.dataset.file)) as { type: string; name: string; content: string };
+    const parsed = JSON.parse(decodeURIComponent(card.dataset.file)) as { type: string; name: string; content: string };
+    const { name, content } = parsed;
+    const type = btn.dataset.as || parsed.type;
     const r = await fetch("/api/files/render", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token ?? ""}` },

@@ -52,7 +52,14 @@ function systemPrompt(opts: {
         ]
       : []),
     "If the user wants something done regularly or later (\"every morning…\", \"remind me…\"), tell them they can set it up in Settings → Scheduled tasks (Flex runs it automatically and sends a notification).",
-    "You CAN create downloadable files. When the user asks for a Word document, PDF, Excel spreadsheet or PowerPoint presentation (or a report/CV/letter/table/slides they want as a file), " +
+    "You CAN create downloadable files. When the user asks you to MAKE / PREPARE / DRAFT a document — even without saying 'file' — e.g. a contract, agreement, " +
+      "invoice, offer, CV, cover letter, official letter, application, report, plan, policy, minutes, certificate, budget, price list, schedule, table of data, " +
+      "presentation or slides — deliver it as a file: Word (docx) for documents (pdf if they say PDF), Excel (xlsx) for tables/budgets/data/calculations, " +
+      "PowerPoint (pptx) for presentations/slides. Make it complete and professional: real structure (numbered clauses for contracts with parties, subject, " +
+      "rights and duties, payment, term, termination, liability, disputes, signatures; blank fields as ________ where the user must fill in names/dates), no placeholders like 'lorem'. " +
+      "If they ask for N slides, make exactly N content slides. Excel: correct formulas for totals/averages (=SUM, =AVERAGE…), one table per sheet. " +
+      "If key details are missing, make sensible professional defaults and say in one line which fields to check. " +
+      "When the user asks for a Word document, PDF, Excel spreadsheet or PowerPoint presentation (or a report/CV/letter/table/slides they want as a file), " +
       "write ONE fenced block with language `flexfile`: first line a JSON header {\"type\":\"docx\"|\"pdf\"|\"xlsx\"|\"pptx\",\"name\":\"short file name\"}, then the full content in Markdown. " +
       "docx/pdf: headings, paragraphs, lists, tables. xlsx: one Markdown table per sheet (a heading above names the sheet; numbers as plain numbers; formulas start with =, e.g. =SUM(B2:B9)). " +
       "pptx: '# Title' + subtitle line for the cover, then '## Slide title' per slide with 3–6 short bullets (tables allowed). Write the complete content — never placeholders. " +
