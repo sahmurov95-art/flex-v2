@@ -1,6 +1,6 @@
 # Flex — project notes (read this first)
 
-Owner: Şərif Şahmurov (sole proprietor, VÖEN 1606189902), Baku. Talks to Claude in Azerbaijani — reply in Azerbaijani, short, mobile-friendly (iPhone 16 Pro Max).
+Owner: Şərif Şahmurov (VÖEN 1606189902 — registered as an individual for COURIER activity, not yet for software; see Still to do 5), Baku. Talks to Claude in Azerbaijani — reply in Azerbaijani, short, mobile-friendly (iPhone 16 Pro Max).
 Flex is a global AI assistant (like Claude/ChatGPT). It also powers "Vi" on viviinn.com through the `/v1` API (see API.md).
 
 ## Where things live
@@ -80,7 +80,7 @@ Credits: image 3, Cinema video 150 / 5 s, Runway 40 / 5 s (×2 for 10 s). Plans:
 2. Railway: move from Trial to Hobby before ~31 Dec.
 3. Creem (Paddle rejected AI): sign up at creem.io, KYC, create products (Plus/Pro month+year, packs), put prod_ IDs in Admin → Planlar, keys + webhook in Railway, test mode first.
 4. Google OAuth: DONE 2026-12-07 — client "Flex" in Google Cloud project "My Project 51916", consent screen In production (no logo, basic scopes; logo later needs Search Console domain verification). Drive/Gmail/Calendar connector scopes are sensitive → need Google verification before public use.
-5. VÖEN activity code 62.01; USD bank account.
+5. VÖEN is a courier (physical person) registration → before selling: ask tax call centre 195 about adding activity code 62.01 + the right tax regime + whether a business (current) account can be opened with it; then USD account (PAŞA Bank Biznes needs ASAN İmza for online sign-up — owner has SİMA only; try ABB Biz app or a branch). Creem needs KYC + payout bank account BEFORE live payments.
 6. Railway APP_URL=https://flexmind.app, GOOGLE_CLIENT_ID/SECRET: set 2026-12-07.
 7. Resend: flexmind.app added 2026-12-07 via Cloudflare auto-configure (send/rsend CNAME DNS-only, DKIM, DMARC; receiving OFF so Cloudflare Email Routing MX stays). RESEND_API_KEY added to Railway 2026-12-07 (key name "Flex", sending only). Test magic link once domain shows Verified. Same Resend account as viviinn, separate key.
 8. Epoint or Payriff merchant contract → put keys in Railway (see env-example) and set the result URL in the Epoint cabinet; enter the contract fee % in Maliyyə settings.
