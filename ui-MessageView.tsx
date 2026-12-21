@@ -499,8 +499,19 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
 
         {m.error && (
           <div className="error-card" style={{ marginTop: m.content ? 12 : 0 }}>
-            <IconAlert size={18} style={{ flex: "none", marginTop: 2, color: "var(--danger)" }} />
-            <span>{m.error}</span>
+            <span className="error-ico"><IconAlert size={17} /></span>
+            {(() => {
+              // admins get the provider's raw reason in [brackets] — show it small under the human message
+              const i = m.error.indexOf(" [");
+              return i > 0 && m.error.endsWith("]") ? (
+                <span className="error-txt">
+                  {m.error.slice(0, i)}
+                  <small className="error-detail">{m.error.slice(i + 2, -1)}</small>
+                </span>
+              ) : (
+                <span className="error-txt">{m.error}</span>
+              );
+            })()}
           </div>
         )}
 

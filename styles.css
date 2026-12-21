@@ -2507,3 +2507,34 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
   .send-btn:disabled:active, button:disabled:active { opacity: inherit !important; }
   .tap-glow { display: none !important; }
 }
+
+/* ── Flex glass + violet (owner 2026-12-22 'hər şey HD, şüşə effekti, bənövşəyi bizim rəng') ─────────────────
+   Notices (error card, banners, toasts) are frosted glass with a violet→accent gradient hairline and a soft glow.
+   Errors keep a red accent so they are still noticed, blended into the Flex violet. */
+:root { --flex-violet: #8b5cf6; --flex-violet-2: #a78bfa; }
+.error-card, .announcement, .usage-banner, .temp-banner, .toast {
+  position: relative; isolation: isolate;
+  -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid transparent !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 8px 28px -10px rgba(139,92,246,0.45), 0 2px 8px rgba(0,0,0,0.18) !important;
+}
+.error-card::before, .announcement::before, .usage-banner::before, .temp-banner::before, .toast::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; z-index: -1;
+  background: linear-gradient(135deg, rgba(167,139,250,0.9), rgba(139,92,246,0.25) 45%, rgba(96,165,250,0.55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.announcement, .usage-banner, .temp-banner { background: linear-gradient(135deg, rgba(139,92,246,0.16), rgba(96,165,250,0.08)) !important; color: var(--text) !important; }
+.toast { background: linear-gradient(135deg, rgba(139,92,246,0.22), rgba(28,28,30,0.72)) !important; }
+[data-theme="light"] .toast { background: linear-gradient(135deg, rgba(139,92,246,0.14), rgba(255,255,255,0.85)) !important; }
+/* error: red→violet */
+.error-card { padding: 13px 15px !important; border-radius: 18px !important; background: linear-gradient(135deg, rgba(244,63,94,0.16), rgba(139,92,246,0.12) 70%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 10px 30px -12px rgba(244,63,94,0.5), 0 0 0 0 rgba(139,92,246,0) !important; animation: err-in 0.45s cubic-bezier(.2,.9,.3,1.2) both; }
+.error-card::before { background: linear-gradient(135deg, rgba(251,113,133,0.95), rgba(139,92,246,0.7) 60%, rgba(167,139,250,0.4)); }
+.error-ico { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: radial-gradient(circle at 30% 30%, #fb7185, #8b5cf6); box-shadow: 0 0 14px rgba(244,63,94,0.55); animation: err-glow 2.6s ease-in-out infinite; }
+.error-txt { display: grid; gap: 6px; align-self: center; line-height: 1.45; }
+.error-detail { font-size: 12px; line-height: 1.4; color: var(--text-3); word-break: break-word; opacity: .9; }
+@keyframes err-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes err-glow { 0%, 100% { box-shadow: 0 0 10px rgba(244,63,94,0.45); } 50% { box-shadow: 0 0 20px rgba(139,92,246,0.7); } }
+@media (prefers-reduced-motion: reduce) { .error-card, .error-ico { animation: none !important; } }
