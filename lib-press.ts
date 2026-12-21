@@ -10,7 +10,9 @@ import { haptic } from "./lib-ux";
 
 const SEL = 'button, [role="button"], .nav-item, .settings-nav-item, .cm-item, .chip, .suggestion, a.btn, label.switch';
 const HAPTIC_SEL = '.send-btn, .btn-primary, .upgrade-btn, label.switch, .switch, .cm-item.danger';
-const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+// No light bloom on phones/tablets: iPhone buttons never ripple (that is Android's Material look) — they just dim
+// the instant the finger lands and fade back on release (CSS, owner 2026-12-22 'iPhone düyməsi 1-ə 1').
+const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce), (pointer: coarse)").matches;
 
 export function installPress() {
   if (typeof window === "undefined") return;

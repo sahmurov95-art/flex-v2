@@ -2488,3 +2488,22 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .mp-bar span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: shimmer 1.6s linear infinite; background-size: 200% 100%; }
 .mp-time { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-3); min-width: 34px; text-align: right; }
 @media (prefers-reduced-motion: reduce) { .mp-glow, .mp-mark, .mp-bar span::after { animation: none; } }
+
+/* iPhone press feel (owner 2026-12-22 'iPhone 18 Pro Max kimi, həssaslığına qədər'): on touch screens every control
+   reacts on touch-DOWN with no delay — no scale/bounce, no glow — just the iOS dim (opacity) that appears instantly
+   and fades back in 0.25 s after the finger lifts, like UIKit's highlighted state. */
+@media (pointer: coarse) {
+  button, [role="button"], .nav-item, .settings-nav-item, .cm-item, .chip, .suggestion, a.btn, .history-item, .sheet-row, label.switch {
+    transition: opacity 0.25s ease, background-color 0.25s ease !important;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  button:active, [role="button"]:active, .nav-item:active, .settings-nav-item:active, .cm-item:active, .chip:active, .suggestion:active,
+  a.btn:active, .history-item:active, .sheet-row:active, .is-pressing {
+    transform: none !important; opacity: 0.55 !important; transition: none !important;
+  }
+  .sheet-x:active, .lib-nav:active { transform: translateY(-50%) !important; }
+  .scroll-down:active { transform: translateX(-50%) !important; }
+  .send-btn:not(:disabled):active > svg { transform: none !important; }
+  .send-btn:disabled:active, button:disabled:active { opacity: inherit !important; }
+  .tap-glow { display: none !important; }
+}
