@@ -51,6 +51,35 @@ const tempChats = new Set<string>();
 const sameThread = (a: Message[], b: Message[]) =>
   a.length === b.length && a.every((m, i) => m.id === b[i].id && m.content === b[i].content);
 
+/** Video jobs that are still running, per conversation (survives leaving the chat / reloading the app). */
+type VideoJob = { jobId: string; at: number };
+function videoJobs(): Record<string, VideoJob> {
+  try {
+    const all = JSON.parse(localStorage.getItem("flex.videoJobs") || "{}") as Record<string, VideoJob>;
+    // forget jobs older than 30 min (the server gives up long before that)
+    for (const k of Object.keys(all)) if (Date.now() - all[k].at > 30 * 60_000) delete all[k];
+    return all;
+  } catch {
+    return {};
+  }
+}
+function saveVideoJob(conv: string, jobId: string) {
+  try {
+    localStorage.setItem("flex.videoJobs", JSON.stringify({ ...videoJobs(), [conv]: { jobId, at: Date.now() } }));
+  } catch {
+    /* private mode */
+  }
+}
+function dropVideoJob(conv: string) {
+  try {
+    const all = videoJobs();
+    delete all[conv];
+    localStorage.setItem("flex.videoJobs", JSON.stringify(all));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId = null, startMode = null }: Props) {
   const { t, lang, instructions, user, setCredits, upsertConversation, conversations, toast, config } = useApp();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -137,6 +166,21 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         if (cancelled) return;
         setMessages((cur) => (hit && sameThread(cur, r.messages) ? cur : r.messages));
         setTitle(r.title);
+        // a video still being made for this chat → show its progress card again and keep polling
+        const job = videoJobs()[conversationId];
+        if (job)
+          api<{ status: string }>(`/video/${job.jobId}`)
+            .then((st) => {
+              if (cancelled || convRef.current !== conversationId) return;
+              if (st.status !== "running" && st.status !== "pending" && st.status !== "queued") {
+                dropVideoJob(conversationId);
+                if (st.status === "done") void loadChat(conversationId).then((x) => !cancelled && setMessages(x.messages));
+                return;
+              }
+              setMessages((cur) => [...cur, { id: localId(), role: "assistant", kind: "video", content: "", media_url: null, meta: {}, pending: true, created_at: new Date(job.at).toISOString() }]);
+              void pollVideo(job.jobId, conversationId).catch(() => {});
+            })
+            .catch(() => dropVideoJob(conversationId));
       })
       .catch((e) => !cancelled && !hit && toast((e as Error).message))
       .finally(() => !cancelled && setLoading(false));
@@ -422,6 +466,29 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   // ---- Video (async job + polling) -------------------------------------------
 
+  /** Polls a video job until done/failed. Leaving the chat stops polling; the job is remembered (saveVideoJob), so
+   *  coming back shows the live progress card again instead of an empty spot (owner 2026-12-22). */
+  const pollVideo = async (jobId: string, owner: string) => {
+    for (;;) {
+      await new Promise((res) => setTimeout(res, 4000));
+      const s = await api<{ status: string; mediaUrl?: string; messageId?: string; error?: string }>(`/video/${jobId}`);
+      if (convRef.current !== owner) return; // user navigated away; result is saved server-side
+      if (s.status === "done") {
+        dropVideoJob(owner);
+        patchLast((m) => ({ ...m, id: s.messageId || m.id, pending: false, media_url: s.mediaUrl ?? null }));
+        playSound("mediaReady");
+        return;
+      }
+      if (s.status === "failed") {
+        dropVideoJob(owner);
+        playSound("error");
+        patchLast((m) => ({ ...m, kind: "text", pending: false, error: localizeServer(s.error || "Video yaradılmadı.") }));
+        api<{ user: { credits: number } }>("/auth/me").then((u) => setCredits(u.user.credits)).catch(() => {});
+        return;
+      }
+    }
+  };
+
   const runVideo = async (prompt: string, attachment: Attachment | null) => {
     setBusy(true);
     try {
@@ -439,23 +506,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       adoptConversation(r.conversationId, r.title, !convRef.current);
       setCredits(r.credits);
       setBusy(false);
-      const owner = r.conversationId;
-      for (;;) {
-        await new Promise((res) => setTimeout(res, 4000));
-        const s = await api<{ status: string; mediaUrl?: string; messageId?: string; error?: string }>(`/video/${r.jobId}`);
-        if (convRef.current !== owner) return; // user navigated away; result is saved server-side
-        if (s.status === "done") {
-          patchLast((m) => ({ ...m, id: s.messageId || m.id, pending: false, media_url: s.mediaUrl ?? null }));
-          playSound("mediaReady");
-          return;
-        }
-        if (s.status === "failed") {
-          playSound("error");
-          patchLast((m) => ({ ...m, kind: "text", pending: false, error: localizeServer(s.error || "Video yaradılmadı.") }));
-          api<{ user: { credits: number } }>("/auth/me").then((u) => setCredits(u.user.credits)).catch(() => {});
-          return;
-        }
-      }
+      saveVideoJob(r.conversationId, r.jobId);
+      await pollVideo(r.jobId, r.conversationId);
     } catch (e) {
       patchLast((m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
     } finally {

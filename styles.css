@@ -2469,3 +2469,22 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
   .msg-body .md, .msg-body .md *, .msg-user .bubble, .msg-user .bubble * { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }
   .msg-body .md button, .msg-body .md .code-head, .msg-body .md .file-card { -webkit-user-select: none !important; user-select: none !important; }
 }
+
+/* Live media progress (MediaProgress) */
+.media-pending.mp { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: stretch; animation: none !important; background: var(--bg-elev) !important; padding: 0; }
+.mp-glow { position: absolute; inset: -40%; pointer-events: none; filter: blur(40px); opacity: .55;
+  background: radial-gradient(35% 35% at 30% 40%, rgba(139,92,246,.55), transparent 70%), radial-gradient(30% 30% at 70% 60%, rgba(59,130,246,.45), transparent 70%), radial-gradient(25% 25% at 50% 30%, rgba(236,72,153,.35), transparent 70%);
+  animation: mp-drift 9s ease-in-out infinite alternate; }
+@keyframes mp-drift { 0% { transform: translate(-6%, -4%) rotate(0deg) scale(1); } 50% { transform: translate(5%, 3%) rotate(40deg) scale(1.08); } 100% { transform: translate(-3%, 6%) rotate(80deg) scale(.96); } }
+.mp-center { position: relative; flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 18px; text-align: center; }
+.mp-mark { opacity: .9; animation: mp-breathe 2.4s ease-in-out infinite; }
+@keyframes mp-breathe { 0%, 100% { transform: scale(1); opacity: .75; } 50% { transform: scale(1.12); opacity: 1; } }
+.mp-stage { font-size: 15px; font-weight: 600; color: var(--text); animation: mp-in .45s var(--ease, ease) both; }
+@keyframes mp-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.mp-sub { font-size: 12.5px; color: var(--text-3); }
+.mp-foot { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 14px 12px; }
+.mp-bar { flex: 1; height: 4px; border-radius: 4px; background: rgba(127,127,127,.22); overflow: hidden; }
+.mp-bar span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #60a5fa, #8b5cf6, #ec4899); transition: width .6s ease; position: relative; }
+.mp-bar span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: shimmer 1.6s linear infinite; background-size: 200% 100%; }
+.mp-time { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-3); min-width: 34px; text-align: right; }
+@media (prefers-reduced-motion: reduce) { .mp-glow, .mp-mark, .mp-bar span::after { animation: none; } }

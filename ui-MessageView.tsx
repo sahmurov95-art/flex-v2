@@ -250,6 +250,41 @@ const Markdown = memo(function Markdown({ text }: { text: string }) {
   );
 });
 
+
+/** Live progress while an image / video is being made (owner 2026-12-22 'donub qalmasın, iş getdiyi görünsün'):
+ *  drifting colour light, a stage line that changes every few seconds, elapsed time and a bar that eases toward
+ *  ~95 % over the usual duration (it never claims to be done before the result arrives). */
+function MediaProgress({ kind, since }: { kind: "image" | "video"; since?: string }) {
+  const { t } = useApp();
+  const start = useRef(since ? Date.parse(since) || Date.now() : Date.now());
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, []);
+  const sec = Math.max(0, Math.floor((now - start.current) / 1000));
+  const expected = kind === "video" ? 90 : 14;
+  const pct = Math.min(95, Math.round(95 * (1 - Math.exp(-sec / (expected * 0.55)))));
+  const stages = kind === "video" ? ["mpV1", "mpV2", "mpV3", "mpV4", "mpV5", "mpV6"] : ["mpI1", "mpI2", "mpI3", "mpI4"];
+  const step = kind === "video" ? 12 : 3.5;
+  const stage = stages[Math.min(stages.length - 1, Math.floor(sec / step))];
+  const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  return (
+    <div className={`media-pending mp${kind === "image" ? " square" : ""}`} role="status" aria-live="polite">
+      <div className="mp-glow" aria-hidden="true" />
+      <div className="mp-center">
+        <FlexMark size={26} className="mp-mark" />
+        <div key={stage} className="mp-stage">{t(stage as never)}…</div>
+        <div className="mp-sub">{kind === "video" ? t("videoPending") : t("imagePending")}</div>
+      </div>
+      <div className="mp-foot">
+        <div className="mp-bar"><span style={{ width: `${pct}%` }} /></div>
+        <span className="mp-time">{clock}</span>
+      </div>
+    </div>
+  );
+}
+
 interface Props {
   m: Message;
   isLast: boolean;
@@ -432,7 +467,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
 
         {m.kind === "image" &&
           (m.pending ? (
-            <div className="media-pending square">{t("imagePending")}</div>
+            <MediaProgress kind="image" since={m.created_at} />
           ) : (
             m.media_url && (
               <div className="media-card">
@@ -447,7 +482,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
 
         {m.kind === "video" &&
           (m.pending ? (
-            <div className="media-pending">{t("videoPending")}</div>
+            <MediaProgress kind="video" since={m.created_at} />
           ) : (
             m.media_url && (
               <div className="media-card">
