@@ -19,10 +19,11 @@ export const TTS_DEADLINE_MS = Number(process.env.V1_TTS_DEADLINE_MS) || 4800;
 /** First model that works is remembered; FLEX_MODEL_TTS (if set) is tried first. */
 const TTS_MODELS = [
   ...(process.env.FLEX_MODEL_TTS?.trim() ? [process.env.FLEX_MODEL_TTS.trim()] : []),
-  "gemini-3.8-flash-lite-tts",
-  "gemini-3.8-flash-tts",
+  // documented TTS models first (2026-12-22: an undocumented name answered 400 "Unknown name speechConfig")
   "gemini-3.1-flash-tts-preview",
   "gemini-2.5-flash-preview-tts",
+  "gemini-3.8-flash-lite-tts",
+  "gemini-3.8-flash-tts",
 ].filter((m, i, a) => a.indexOf(m) === i);
 let preferredModel = 0;
 
@@ -134,7 +135,8 @@ async function synthChunk(text: string, lang: string, voice: TtsVoice, signal: A
       if (/RESOURCE_EXHAUSTED|\b429\b/.test(t)) throw new TtsError("rate_limit", "provider_quota");
       lastErr = err;
       // Unknown model / overloaded → try the next model; anything else is a real failure.
-      if (!/NOT_FOUND|\b404\b|\b503\b|UNAVAILABLE|INTERNAL|\b500\b|tts_empty_audio|not supported/i.test(t)) break;
+      // (a model that rejects speechConfig is not a TTS model → also try the next one)
+      if (!/NOT_FOUND|\b404\b|\b503\b|UNAVAILABLE|INTERNAL|\b500\b|tts_empty_audio|not supported|speechConfig|Cannot find field|response modalit/i.test(t)) break;
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error("tts_failed");
