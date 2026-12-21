@@ -1,15 +1,15 @@
 /**
  * "Alive" buttons (owner 2026-12-21): every tap should feel physical.
  *  • a soft light blooms from the exact spot the finger touched (clipped to the button's shape),
- *  • compact buttons spring back with a tiny overshoot when released (CSS `scale`, so it never fights
- *    the existing `transform` rules like the scroll-down button's translateX),
- *  • a light haptic tick (Android vibrate / iPhone Safari 18+ switch trick via `haptic()`).
+ *  • no release bounce (removed 2026-12-21: together with the CSS press-scale it read as the UI shaking),
+ *  • a light haptic tick on main actions only (send, primary, switches, delete) via `haptic()`.
  * Delegated from window, so it covers every screen without touching components. Scrolling cancels it
  * (a 70 ms delay + move threshold), and prefers-reduced-motion turns the visuals off.
  */
 import { haptic } from "./lib-ux";
 
 const SEL = 'button, [role="button"], .nav-item, .settings-nav-item, .cm-item, .chip, .suggestion, a.btn, label.switch';
+const HAPTIC_SEL = '.send-btn, .btn-primary, .upgrade-btn, label.switch, .switch, .cm-item.danger';
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 export function installPress() {
@@ -40,13 +40,6 @@ export function installPress() {
     setTimeout(() => wrap.remove(), 900);
   };
 
-  const spring = (n: HTMLElement) => {
-    const r = n.getBoundingClientRect();
-    if (r.width > 220 || r.height > 90) return; // rows and wide cards don't bounce
-    if (n.closest(".sidebar") && document.documentElement.classList.contains("sb-moving")) return;
-    // Short and gentle (owner 2026-12-21: a big bounce read as the screen shaking).
-    n.animate([{ scale: "0.95" }, { scale: "1.015", offset: 0.55 }, { scale: "1" }], { duration: 260, easing: "cubic-bezier(0.25, 0.8, 0.3, 1)" });
-  };
 
   const end = (release: boolean) => {
     clearTimeout(timer);
@@ -54,10 +47,8 @@ export function installPress() {
     el = null;
     if (!n) return;
     n.classList.remove("is-pressing");
-    if (release && !reduced()) {
-      if (!glowed) glow(n, sx, sy); // very quick taps still get the light
-      spring(n);
-    }
+    // No release bounce (owner 2026-12-21: it combined with the CSS press-scale and read as the UI shaking).
+    if (release && !reduced() && !glowed) glow(n, sx, sy); // very quick taps still get the light
   };
 
   window.addEventListener(
@@ -88,7 +79,8 @@ export function installPress() {
   window.addEventListener(
     "click",
     (e) => {
-      const n = (e.target as HTMLElement | null)?.closest?.(SEL) as HTMLElement | null;
+      // Haptic tick only on main actions (send, primary buttons, switches, delete) — a buzz on every tap felt like shaking.
+      const n = (e.target as HTMLElement | null)?.closest?.(HAPTIC_SEL) as HTMLElement | null;
       if (!n || !usable(n)) return;
       const a = document.activeElement as HTMLElement | null;
       if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.isContentEditable)) {

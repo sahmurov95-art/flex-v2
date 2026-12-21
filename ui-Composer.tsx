@@ -470,7 +470,7 @@ function ModelSheet({
             <button className="sheet-row sheet-more" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
               <span className="sheet-text">
                 <span className="sheet-title">{t("moreModels")}</span>
-                <span className="sheet-desc">{moreModels.map(([, label]) => label).join(" · ")}</span>
+                {!showMore && <span className="sheet-desc">{moreModels.map(([, label]) => label).join(" · ")}</span>}
               </span>
               <IconChevronDown size={18} className={`more-chev${showMore ? " open" : ""}`} />
             </button>

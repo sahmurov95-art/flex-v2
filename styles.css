@@ -2405,4 +2405,7 @@ html.sb-moving .tap-glow { display: none; }
 .sheet-more .sheet-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-more .more-chev { flex: none; opacity: 0.7; transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1); }
 .sheet-more .more-chev.open { transform: rotate(180deg); }
-.sheet-row.sheet-sub { padding-left: 30px; animation: soft-in 0.2s var(--ease) both; }
+.sheet-row.sheet-sub { animation: none; }
+
+/* "More models" row reads as a quiet section toggle, not as a model. */
+.sheet-more .sheet-title { color: var(--text-2); font-weight: 500; }
