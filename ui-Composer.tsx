@@ -278,6 +278,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                   <option value="10s">10s{videoCost ? ` · ${videoCost * 2}` : ""}</option>
                 </select>
                 <select value={opts.videoEngine} onChange={(e) => set({ videoEngine: e.target.value })} aria-label={t("engine")}>
+                  <option value="auto">{t("engineAuto")}{pricing ? ` · ${pricing.videoCreditCost}` : ""}</option>
                   {config?.runwayVideo && (
                     <option value="runway">Runway Gen-4.5{pricing?.runwayVideoCreditCost ? ` · ${pricing.runwayVideoCreditCost}` : ` · ${t("strongest")}`}</option>
                   )}

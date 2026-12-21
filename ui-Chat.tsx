@@ -40,7 +40,7 @@ const DEFAULT_OPTS: ComposerOptions = {
   aspectRatio: "1:1",
   videoAspect: "16:9",
   duration: "5s",
-  videoEngine: "cinema",
+  videoEngine: "auto",
 };
 
 let tempId = 0;
@@ -103,10 +103,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     }
   }, [opts.model, opts.effort]);
 
-  // Prefer the strongest video engine (Runway) once the server says it is available.
-  useEffect(() => {
-    if (config?.runwayVideo) setOpts((o) => (o.videoEngine === "cinema" ? { ...o, videoEngine: "runway" } : o));
-  }, [config?.runwayVideo]);
+  // Video engine defaults to "auto": the server picks the strongest engine that works right now (owner 2026-12-21).
 
   // Load a conversation when the route changes (skip the one we just created mid-stream).
   useEffect(() => {

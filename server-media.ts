@@ -19,7 +19,7 @@ import { recordAiUsage } from "./server-costs.ts";
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 const VIDEO_ASPECTS = new Set(["16:9", "9:16"]);
 const VIDEO_DURATIONS = new Set(["5s", "10s"]);
-const VIDEO_ENGINES = new Set(["runway", "cinema", "motion", "fast"]);
+const VIDEO_ENGINES = new Set(["auto", "runway", "cinema", "motion", "fast"]);
 
 // ---------------------------------------------------------------------------
 // Image generation
@@ -366,18 +366,17 @@ export function mediaRouter(): Router {
       const s = getSettings();
       const prompt = String(req.body?.prompt ?? "").trim().slice(0, 4000);
       if (!prompt) throw new HttpError(400, "Video üçün təsvir yazın.");
-      // Default engine: Runway when it's set up (≈3× cheaper per second than Veo and top quality), else Cinema.
-      const engine = VIDEO_ENGINES.has(req.body?.engine)
-        ? req.body.engine
-        : s.engines.videoRunway && config.runwayKey
-          ? "runway"
-          : "cinema";
-      const enabled = {
+      // "auto" (default): the strongest engine that is switched on; if it fails, the next one takes over (owner 2026-12-21).
+      // Order: Cinema (Google, 1080p, top-ranked) → Motion (Seedance 2.5, when fal is set up) → Runway Gen-4.5.
+      const engine: string = VIDEO_ENGINES.has(req.body?.engine) ? req.body.engine : "auto";
+      const available = {
         runway: s.engines.videoRunway && Boolean(config.runwayKey),
         cinema: s.engines.videoCinema,
-        motion: s.engines.videoMotion,
+        motion: s.engines.videoMotion && Boolean(config.falKey),
         fast: s.engines.videoFast,
-      }[engine as "cinema"];
+      };
+      const chain = engine === "auto" ? (["cinema", "motion", "runway"] as const).filter((e) => available[e]) : [engine];
+      const enabled = engine === "auto" ? chain.length > 0 : engine === "motion" ? s.engines.videoMotion : available[engine as "cinema"];
       if (!enabled) throw new HttpError(403, "Bu video mühərriki hazırda söndürülüb.");
 
       const running = [...jobs.values()].filter((j) => j.userId === user.id && j.status === "running").length;
@@ -393,7 +392,7 @@ export function mediaRouter(): Router {
         userId: user.id,
       };
 
-      // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second).
+      // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second). Auto = the Cinema price.
       const cost = (engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost) * (opts.duration === "10s" ? 2 : 1);
       const spend = await spendGeneration(user.id, cost, "video", prompt, {
         charge: (modId) => chargeCredits(user.id, cost, "video", modId),
@@ -406,16 +405,32 @@ export function mediaRouter(): Router {
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
       jobs.set(job.id, job);
 
-      runVideo(opts)
-        .then(async (mediaUrl) => {
+      // Try each engine of the chain in turn; the first that delivers a video wins.
+      const runChain = async (): Promise<{ mediaUrl: string; used: string }> => {
+        let last: unknown = null;
+        for (const e of chain) {
+          try {
+            return { mediaUrl: await runVideo({ ...opts, engine: e }), used: e };
+          } catch (err) {
+            last = err;
+            if (chain.length > 1) {
+              console.warn(`[video] ${e} failed, trying the next engine:`, (err as Error)?.message);
+              recordError(`video-${e}`, err);
+            }
+          }
+        }
+        throw last ?? new Error("Video yaradılmadı.");
+      };
+      runChain()
+        .then(async ({ mediaUrl, used }) => {
           const secs = parseInt(String(opts.duration), 10) || 5;
           recordAiUsage({
-            kind: engine === "runway" ? "video_runway" : engine === "motion" && config.falKey ? "video_fal" : "video_veo",
-            model: engine,
-            units: engine === "runway" ? (opts.duration === "10s" ? 10 : 5) : secs,
+            kind: used === "runway" ? "video_runway" : used === "motion" && config.falKey ? "video_fal" : "video_veo",
+            model: used,
+            units: used === "runway" ? (opts.duration === "10s" ? 10 : 5) : secs,
             userId: user.id,
           });
-          const msg = await addMessage(conv.id, { role: "assistant", kind: "video", content: "", mediaUrl, meta: { engine } });
+          const msg = await addMessage(conv.id, { role: "assistant", kind: "video", content: "", mediaUrl, meta: { engine: used } });
           Object.assign(job, { status: "done", mediaUrl, messageId: msg.id });
           void notify(user.id, "🎬 Video hazırdır", prompt.slice(0, 120), `/#/c/${conv.id}`);
         })
