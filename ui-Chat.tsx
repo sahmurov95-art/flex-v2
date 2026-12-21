@@ -582,10 +582,12 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   );
 
   if (empty) {
+    // Free plan = conversation only: no image chip, and "explain this code" stays a normal chat (no paid code mode).
+    const free = !!user && !user.isAdmin && user.plan === "free";
     const suggestions = [
       { icon: IconPencil, text: t("suggestion1"), mode: "chat" as const },
-      { icon: IconCode, text: t("suggestion2"), mode: "chat" as const, code: true },
-      { icon: IconImage, text: t("suggestion3"), mode: "image" as const },
+      { icon: IconCode, text: t("suggestion2"), mode: "chat" as const, code: !free },
+      ...(free ? [] : [{ icon: IconImage, text: t("suggestion3"), mode: "image" as const }]),
       { icon: IconSparkle, text: t("suggestion4"), mode: "chat" as const },
     ];
     return (

@@ -16,7 +16,8 @@ type Filter = "all" | "image" | "video";
 
 /** "Kitabxana": everything Flex has drawn or filmed for you, newest first. */
 export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const { t } = useApp();
+  const { t, user } = useApp();
+  const free = !!user && !user.isAdmin && user.plan === "free";
   const [items, setItems] = useState<Item[] | null>(() => cachedLibrary());
   const [filter, setFilter] = useState<Filter>("all");
   const [openIdx, setOpenIdx] = useState<number | null>(null);
@@ -63,10 +64,10 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
           </div>
           <p>{t("libEmpty")}</p>
           <div className="lib-empty-actions">
-            <button className="btn btn-secondary" onClick={() => onNavigate("/?mode=image")}>
+            <button className="btn btn-secondary" onClick={() => onNavigate(free ? "/settings/credits" : "/?mode=image")}>
               <IconImage size={17} /> {t("navCreateImage")}
             </button>
-            <button className="btn btn-secondary" onClick={() => onNavigate("/?mode=video")}>
+            <button className="btn btn-secondary" onClick={() => onNavigate(free ? "/settings/credits" : "/?mode=video")}>
               <IconVideo size={17} /> {t("navCreateVideo")}
             </button>
           </div>

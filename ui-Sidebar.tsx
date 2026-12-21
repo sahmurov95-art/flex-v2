@@ -196,13 +196,13 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           </span>
           {t("projects")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate("/?mode=image")}>
+        <button className="nav-item" onClick={() => onNavigate(user && !user.isAdmin && user.plan === "free" ? "/settings/credits" : "/?mode=image")}>
           <span className="new-dot ghost">
             <IconImage size={15} />
           </span>
           {t("navCreateImage")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate("/?mode=video")}>
+        <button className="nav-item" onClick={() => onNavigate(user && !user.isAdmin && user.plan === "free" ? "/settings/credits" : "/?mode=video")}>
           <span className="new-dot ghost">
             <IconVideo size={15} />
           </span>

@@ -5,7 +5,8 @@ import type { Router } from "express";
 import { ai, IMAGE_MODEL, isRetryable, sleep, toUserError, VIDEO_MODEL } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
-import { config } from "./server-config.ts";
+import { config, isAdminEmail } from "./server-config.ts";
+import { planOf } from "./server-billing.ts";
 import { one } from "./server-db.ts";
 import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE, isImageAttachment } from "./server-http.ts";
 import type { AttachmentPayload } from "./server-http.ts";
@@ -308,6 +309,8 @@ export function mediaRouter(): Router {
       // Screen the prompt before anything is saved, charged or sent to a model (Creem requirement; fails closed).
       const cost = s.pricing.imageCreditCost;
       // Moderation (Creem, fails closed) + credit spend: Creem wallet first, then local credits.
+      // Images and video are paid features (owner 2026-12-21: weak free results would put people off Flex).
+      if (!isAdminEmail(user.email) && (await planOf(user)).id === "free") throw new HttpError(403, "Şəkil və video yaratmaq ödənişli planlardadır. Planı yüksəldin: Ayarlar → Abunəlik.", "PAID_ONLY");
       const spend = await spendGeneration(user.id, cost, "image", prompt, {
         charge: (modId) => chargeCredits(user.id, cost, "image", modId),
         refund: () => refundCredits(user.id, cost, "image"),
@@ -394,6 +397,8 @@ export function mediaRouter(): Router {
 
       // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second). Auto = the Cinema price.
       const cost = (engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost) * (opts.duration === "10s" ? 2 : 1);
+      // Images and video are paid features (owner 2026-12-21: weak free results would put people off Flex).
+      if (!isAdminEmail(user.email) && (await planOf(user)).id === "free") throw new HttpError(403, "Şəkil və video yaratmaq ödənişli planlardadır. Planı yüksəldin: Ayarlar → Abunəlik.", "PAID_ONLY");
       const spend = await spendGeneration(user.id, cost, "video", prompt, {
         charge: (modId) => chargeCredits(user.id, cost, "video", modId),
         refund: () => refundCredits(user.id, cost, "video"),

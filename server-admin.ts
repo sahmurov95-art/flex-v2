@@ -8,7 +8,8 @@ import { getSettings, saveSettings } from "./server-settings.ts";
 import { makeVoiceToken } from "./server-v1.ts";
 import { createApiKey, generateAnswer, getProfile, listApiKeys, revokeApiKey, saveProfile } from "./server-v1.ts";
 import { systemReport } from "./server-system.ts";
-import { costReport, markPaid, paymentAlerts, saveCostSettings } from "./server-costs.ts";
+import { costReport, freeUsersMonthCostUsd, markPaid, paymentAlerts, saveCostSettings } from "./server-costs.ts";
+import { getBilling } from "./server-billing.ts";
 
 export function adminRouter(): Router {
   const r = express.Router();
@@ -40,8 +41,10 @@ export function adminRouter(): Router {
          order by u.created_at desc limit 200`,
         [search]
       );
+      const freePlan = (await getBilling()).plans.find((p) => p.id === "free");
+      const freePool = { spent: Math.round((await freeUsersMonthCostUsd().catch(() => 0)) * 100) / 100, pool: Number(freePlan?.poolUsd ?? 20) };
       res.json({
-        stats: { users: totals.users, newToday: totals.today, active1: totals.active1, active7: totals.active7, active30: totals.active30, paid: totals.paid, usage: Object.fromEntries(usage.map((u) => [u.kind, u])) },
+        stats: { users: totals.users, newToday: totals.today, active1: totals.active1, active7: totals.active7, active30: totals.active30, paid: totals.paid, freePool, usage: Object.fromEntries(usage.map((u) => [u.kind, u])) },
         users,
         settings: getSettings(),
       });

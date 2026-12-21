@@ -15,6 +15,7 @@ interface Plan {
   proModel: boolean;
   voiceMinutes: number;
   usageCapUsd: number;
+  poolUsd?: number;
   features: string[];
   priceIdMonth: string;
   priceIdYear: string;
@@ -146,6 +147,12 @@ export function AdminPlans() {
                     <input className="input" type="number" min="0" step="0.01" value={p[k] as number} onChange={(e) => patch(i, { [k]: Number(e.target.value) } as Partial<Plan>)} />
                   </label>
                 ))}
+                {p.id === "free" && (
+                  <label>
+                    <span>Bütün pulsuz istifadəçilər üçün ümumi büdcə $ / ay (0 = pulsuz rejim bağlı)</span>
+                    <input className="input" type="number" min="0" step="1" value={p.poolUsd ?? 20} onChange={(e) => patch(i, { poolUsd: Number(e.target.value) })} />
+                  </label>
+                )}
                 <label>
                   <span>Flex Pro</span>
                   <select className="input" value={p.proModel ? "1" : "0"} onChange={(e) => patch(i, { proModel: e.target.value === "1" })}>

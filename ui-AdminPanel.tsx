@@ -21,7 +21,7 @@ interface Settings {
   announcement: { enabled: boolean; text: string };
 }
 interface State {
-  stats: { users: number; newToday: number; active1?: number; active7?: number; active30?: number; paid?: number; usage: Record<string, { total: number; last7: number }> };
+  stats: { users: number; newToday: number; active1?: number; active7?: number; active30?: number; paid?: number; freePool?: { spent: number; pool: number }; usage: Record<string, { total: number; last7: number }> };
   users: AdminUser[];
   settings: Settings;
 }

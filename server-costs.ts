@@ -340,6 +340,35 @@ export async function userMonthCostUsd(userId: string): Promise<number> {
   return usd;
 }
 
+/**
+ * Everything free-plan users cost us this month (chat, voice, images, video), all together — the "free pool".
+ * Admins and users with an active paid plan are left out. Cached for 2 minutes.
+ */
+let freePoolCache: { at: number; usd: number } | null = null;
+export async function freeUsersMonthCostUsd(): Promise<number> {
+  if (freePoolCache && Date.now() - freePoolCache.at < 120_000) return freePoolCache.usd;
+  const p = (await getCostSettings()).prices;
+  const rows = await q<{ kind: UsageKind; model: string; input: string; output: string; units: string }>(
+    `select a.kind, a.model, coalesce(sum(a.input_tokens), 0)::text as input, coalesce(sum(a.output_tokens), 0)::text as output,
+            coalesce(sum(a.units), 0)::text as units
+       from ai_usage a join users u on u.id = a.user_id
+      where a.created_at >= date_trunc('month', now())
+        and not (u.plan <> 'free' and u.plan_until is not null and u.plan_until > now())
+        and lower(u.email) <> all($1::text[])
+      group by a.kind, a.model`,
+    [config.adminEmails.length ? config.adminEmails : [""]]
+  );
+  const pro = CHAT_MODELS["flex-pro"].id;
+  let usd = 0;
+  for (const r of rows) {
+    const v = { input: Number(r.input), output: Number(r.output), units: Number(r.units) };
+    if (r.kind === "chat" && r.model === pro) usd += (v.input / 1e6) * (p.textProInPerM ?? 2) + (v.output / 1e6) * (p.textProOutPerM ?? 12);
+    else usd += costOf(r.kind, v, p);
+  }
+  freePoolCache = { at: Date.now(), usd };
+  return usd;
+}
+
 async function runwayBalance(): Promise<number | null> {
   if (!config.runwayKey) return null;
   try {

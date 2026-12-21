@@ -349,10 +349,13 @@ export function chatRouter(): Router {
       const code = Boolean(body.code);
       await assertDailyMessages(user);
       const plan = await planOf(user);
+      if (code && plan.id === "free") throw new HttpError(403, "Kod rejimi ödənişli planlardadır. Planı yüksəldin: Ayarlar → Abunəlik.", "PAID_ONLY");
       // Monthly AI budget (loss guard): past 60 % only the cheap Flex Flash, at 100 % chat waits for next month.
       const aiBudget = await usageBudget(user);
       if (aiBudget.state === "over")
-        throw new HttpError(429, "Bu ayın AI istifadə limiti doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "USAGE_CAP");
+        throw aiBudget.pool
+          ? new HttpError(429, "Bu ay üçün pulsuz istifadə yeri doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "FREE_POOL")
+          : new HttpError(429, "Bu ayın AI istifadə limiti doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "USAGE_CAP");
       const economy = aiBudget.state === "economy";
       const wantsPro = code || body.model === "flex-pro";
       // Flex Pro is a paid feature: free users quietly get Flex Flash.

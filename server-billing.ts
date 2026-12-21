@@ -41,6 +41,8 @@ export interface Plan {
    * separately: credits × ~$0.016 worst case + this cap stays ≤ ~80 % of the price after Creem's fee (owner 2026-12-21).
    */
   usageCapUsd: number;
+  /** Free plan only: the most ALL free users together may cost per month (USD). 0 = free use off. Owner 2026-12-21. */
+  poolUsd?: number;
   features: string[];
   priceIdMonth: string;
   priceIdYear: string;
@@ -79,12 +81,14 @@ const DEFAULTS: BillingSettings = {
       priceYearUsd: 0,
       priceMonthAzn: 0,
       priceYearAzn: 0,
-      monthlyCredits: 20,
+      monthlyCredits: 0,
       dailyMessages: 40,
       proModel: false,
       voiceMinutes: 15,
       usageCapUsd: 0.7,
-      features: ["Flex Flash ilə söhbət", "Hər ay 20 kredit (şəkil/video)", "Gündə 40 mesaj", "Ayda 15 dəq səsli söhbət", "PDF və fayl oxuma"],
+      poolUsd: 20,
+      // Free = conversation only; images, video and code mode are paid (owner 2026-12-21).
+      features: ["Flex Flash ilə söhbət", "Gündə 40 mesaj", "Ayda 15 dəq səsli söhbət", "PDF və fayl oxuma", "Şablonlar və fayl alətləri"],
       priceIdMonth: "",
       priceIdYear: "",
       enabled: true,
@@ -102,7 +106,7 @@ const DEFAULTS: BillingSettings = {
       proModel: true,
       voiceMinutes: 60,
       usageCapUsd: 4,
-      features: ["Flex Pro və Claude (Sonnet, Opus, Haiku)", "Hər ay 200 kredit", "Gündə 300 mesaj", "Ayda 60 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"],
+      features: ["Flex Pro və Claude (Sonnet, Opus, Haiku)", "Şəkil və video yaratma", "Kod rejimi", "Hər ay 200 kredit", "Gündə 300 mesaj", "Ayda 60 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"],
       priceIdMonth: "",
       priceIdYear: "",
       enabled: true,
@@ -159,10 +163,12 @@ export async function getBilling(): Promise<BillingSettings> {
   const row = await one<{ value: Partial<BillingSettings> }>("select value from settings where key = 'billing'");
   // Values the owner never changed (still the old launch defaults) move to the new, loss-proof defaults (2026-12-21).
   const OLD: Record<string, Partial<Plan>> = {
+    free: { monthlyCredits: 20 },
     plus: { monthlyCredits: 400, dailyMessages: 500, voiceMinutes: 300 },
     pro: { monthlyCredits: 1200, dailyMessages: 2000, voiceMinutes: 1200 },
   };
   const OLD_FEATURES: Record<string, string> = {
+    free: JSON.stringify(["Flex Flash ilə söhbət", "Hər ay 20 kredit (şəkil/video)", "Gündə 40 mesaj", "Ayda 15 dəq səsli söhbət", "PDF və fayl oxuma"]),
     plus: JSON.stringify(["Flex Pro — ən güclü model", "Hər ay 400 kredit", "Gündə 500 mesaj", "Ayda 300 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"]),
     pro: JSON.stringify(["Plus-dakı hər şey", "Hər ay 1200 kredit", "Gündə 2000 mesaj", "Ayda 1200 dəq səsli söhbət", "Runway video", "Yeni funksiyalara ilk giriş"]),
   };
@@ -202,6 +208,7 @@ export async function saveBilling(input: Partial<BillingSettings>): Promise<Bill
       proModel: Boolean(i.proModel),
       voiceMinutes: Math.round(n(i.voiceMinutes, 1_000_000)),
       usageCapUsd: i.usageCapUsd == null ? p.usageCapUsd : n(i.usageCapUsd, 100_000),
+      ...(p.id === "free" ? { poolUsd: i.poolUsd == null ? p.poolUsd : n(i.poolUsd, 1_000_000) } : {}),
       features: Array.isArray(i.features) ? i.features.map((f) => s(f, 80)).filter(Boolean).slice(0, 10) : p.features,
       priceIdMonth: productRef(i.priceIdMonth),
       priceIdYear: productRef(i.priceIdYear),
@@ -276,13 +283,23 @@ export async function assertDailyMessages(u: UserRow): Promise<void> {
 }
 
 /** Where the user stands against this month's AI budget for chat + voice (see Plan.usageCapUsd). Admins: always ok. */
-export async function usageBudget(u: UserRow): Promise<{ state: "ok" | "economy" | "over"; spent: number; cap: number }> {
+export async function usageBudget(u: UserRow): Promise<{ state: "ok" | "economy" | "over"; spent: number; cap: number; pool?: boolean }> {
   const plan = await planOf(u as UserRow & BillingUser);
   if (isAdminEmail(u.email)) return { state: "ok", spent: 0, cap: plan.usageCapUsd };
+  if (plan.id === "free" && (await freePoolExhausted())) return { state: "over", spent: 0, cap: 0, pool: true };
   const cap = Number(plan.usageCapUsd) > 0 ? Number(plan.usageCapUsd) : 1;
   const { userMonthCostUsd } = await import("./server-costs.ts");
   const spent = await userMonthCostUsd(u.id).catch(() => 0);
   return { state: spent >= cap ? "over" : spent >= cap * 0.6 ? "economy" : "ok", spent, cap };
+}
+
+/** True when all free users together have used this month's free budget (Plan free → poolUsd). */
+export async function freePoolExhausted(): Promise<boolean> {
+  const free = (await getBilling()).plans.find((p) => p.id === "free");
+  const pool = Number(free?.poolUsd ?? 20);
+  if (!(pool > 0)) return true;
+  const { freeUsersMonthCostUsd } = await import("./server-costs.ts");
+  return (await freeUsersMonthCostUsd().catch(() => 0)) >= pool;
 }
 
 export async function voiceMinutesLeft(u: UserRow): Promise<number> {

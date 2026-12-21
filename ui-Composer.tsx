@@ -60,6 +60,11 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
     return () => window.removeEventListener("flex:style", h);
   }, []);
   const { t, config, toast, user, lang } = useApp();
+  // Free plan = conversation only: images, video and code mode open the plans page instead (owner 2026-12-21).
+  const paidOnly = !!user && !user.isAdmin && user.plan === "free";
+  const toPlans = () => {
+    location.hash = "#/settings/credits";
+  };
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -204,18 +209,20 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                   <IconPaperclip size={17} /> {t("addPhoto")}
                 </button>
                 <div className="menu-sep" />
-                <button className="menu-item" onClick={() => (set({ mode: "image" }), setPlusOpen(false))}>
+                <button className="menu-item" onClick={() => (paidOnly ? toPlans() : set({ mode: "image" }), setPlusOpen(false))}>
                   <IconImage size={17} />
                   <span>
                     {t("createImage")}
+                    {paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
                     {pricing && <span className="desc">{t("imageCost", { n: pricing.imageCreditCost })}</span>}
                   </span>
                   {opts.mode === "image" && <IconCheck size={16} className="check" />}
                 </button>
-                <button className="menu-item" onClick={() => (set({ mode: "video" }), setPlusOpen(false))}>
+                <button className="menu-item" onClick={() => (paidOnly ? toPlans() : set({ mode: "video" }), setPlusOpen(false))}>
                   <IconVideo size={17} />
                   <span>
                     {t("createVideo")}
+                    {paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
                     {pricing && <span className="desc">{t("imageCost", { n: pricing.videoCreditCost })}</span>}
                   </span>
                   {opts.mode === "video" && <IconCheck size={16} className="check" />}
@@ -229,10 +236,15 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                     ["code", IconCode, t("code"), t("codeDesc")],
                   ] as const
                 ).map(([key, Icon, label, desc]) => (
-                  <button key={key} className="menu-item" onClick={() => set({ mode: "chat", [key]: !opts[key] })}>
+                  <button
+                    key={key}
+                    className="menu-item"
+                    onClick={() => (key === "code" && paidOnly ? (toPlans(), setPlusOpen(false)) : set({ mode: "chat", [key]: !opts[key] }))}
+                  >
                     <Icon size={17} />
                     <span>
                       {label}
+                      {key === "code" && paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
                       <span className="desc">{desc}</span>
                     </span>
                     {opts[key] && <IconCheck size={16} className="check" />}
