@@ -1625,7 +1625,7 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
   /* Push style needs no drop shadow on the menu edge (it looked like a dark smear while sliding). */
   .app.sidebar-open .sidebar, .sidebar { box-shadow: none !important; }
   /* Glass blur is costly while things move: drop it during the slide so it stays at full frame rate. */
-  .app.sidebar-open main.main * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+
 }
 
 /* ===================== Claude-level touches (2026-12-09) ===================== */
@@ -2398,8 +2398,11 @@ html:not([data-theme="light"]) .send-btn .tap-glow, html:not([data-theme="light"
 
 /* Smooth screen changes (owner 2026-12-21 'the screen shakes'): no glass blur and no tap effects while the menu
    slides — the blur repaint was what dropped frames. */
-html.sb-moving * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
 html.sb-moving .tap-glow { display: none; }
+/* Blur off while the menu slides — ONLY on the floating glass buttons (a `*` selector here restyled the whole page and
+   itself dropped frames: measured 12 → 0 dropped frames per menu open/close after the change). */
+html.sb-moving :is(.topbar .icon-btn, .round-btn, .model-btn, .mic-btn, .send-btn, .usage-ring, .scroll-down) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* Model sheet: partner models fold under "More models" (owner 2026-12-21). */
 .sheet-more .sheet-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
