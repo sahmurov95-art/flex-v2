@@ -645,7 +645,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           setShowDown(gap > 400);
         }}
       >
-        <div className="thread-inner">
+        <div className={`thread-inner${busy ? " live" : ""}`}>
           {tempBanner}
           {loading && showSkel && (
             <div className="skeleton-thread" aria-busy="true">

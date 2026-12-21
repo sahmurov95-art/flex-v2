@@ -1399,7 +1399,7 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 .sk-user.short { width: 35%; }
 .sk-line { width: 92%; } .sk-line.w80 { width: 80%; } .sk-line.w70 { width: 70%; } .sk-line.w60 { width: 60%; }
 /* Messages arrive with a little life */
-.thread-inner > .msg-user:last-child, .thread-inner > .msg-user:nth-last-child(2) { animation: msg-pop 0.32s var(--spring); transform-origin: bottom right; }
+.thread-inner.live > .msg-user:last-child, .thread-inner.live > .msg-user:nth-last-child(2) { animation: msg-pop 0.26s var(--spring); transform-origin: bottom right; }
 @keyframes msg-pop { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
 /* Thinking shimmer in ice tones */
 .thinking .shimmer { background: linear-gradient(90deg, var(--text-3) 0%, #a9c8ff 50%, var(--text-3) 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -1593,7 +1593,7 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
 .think-mark { flex: none; display: none; animation: think-spin 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
 @media (max-width: 820px) { .think-mark { display: block; } }
 @keyframes think-spin { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(0.86); opacity: 0.7; } 100% { transform: rotate(360deg) scale(1); } }
-.msg-body > .md:first-of-type, .msg-body > .error-card, .msg-body > .media-pending, .msg-body > .media-card, .msg-body > .tool-trail { animation: soft-in 0.32s var(--ease) both; }
+.msg-assistant.live .msg-body > .md:first-of-type, .msg-assistant.live .msg-body > .error-card, .msg-assistant.live .msg-body > .media-pending, .msg-assistant.live .msg-body > .media-card, .msg-assistant.live .msg-body > .tool-trail { animation: soft-in 0.24s var(--ease) both; }
 @keyframes soft-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .think-mark, .thinking, .msg-body > * { animation: none !important; } }
 
@@ -1616,11 +1616,11 @@ button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent
 /* ---- Menu like the Claude/iOS apps: the chat is pushed aside with the menu, on one iOS-style curve ---- */
 @media (max-width: 820px) {
   :root { --drawer-w: min(86vw, 320px); --ios-ease: cubic-bezier(0.32, 0.72, 0, 1); }
-  .sidebar { transition: transform 0.38s var(--ios-ease); }
-  main.main { transition: transform 0.38s var(--ios-ease); }
+  .sidebar { transition: transform 0.3s var(--ios-ease); will-change: transform; }
+  main.main { transition: transform 0.3s var(--ios-ease); will-change: transform; }
   .app.sidebar-open main.main { transform: translateX(var(--drawer-w)); }
   /* The dim layer covers the whole chat (the menu sits above it), so nothing lighter peeks out mid-swipe. */
-  .app.sidebar-open .backdrop { left: 0; background: rgba(0, 0, 0, 0.32); animation: none; transition: opacity 0.38s var(--ios-ease); }
+  .app.sidebar-open .backdrop { left: 0; background: rgba(0, 0, 0, 0.32); animation: none; transition: opacity 0.3s var(--ios-ease); }
   .backdrop { left: 0; background: rgba(0, 0, 0, 0.32); }
   /* Push style needs no drop shadow on the menu edge (it looked like a dark smear while sliding). */
   .app.sidebar-open .sidebar, .sidebar { box-shadow: none !important; }
@@ -2090,9 +2090,9 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 @keyframes tap-ring { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
 [data-theme="light"] .topbar .icon-btn:active::after, [data-theme="light"] .round-btn:active::after { background: radial-gradient(circle, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0) 70%) !important; }
 /* chips/suggestions lift a little when pressed in, and slide in on the home screen */
-.suggestion { animation: chip-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.suggestion:nth-child(2) { animation-delay: 0.05s; } .suggestion:nth-child(3) { animation-delay: 0.1s; } .suggestion:nth-child(4) { animation-delay: 0.15s; }
-@keyframes chip-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.suggestion { animation: chip-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.suggestion:nth-child(2) { animation-delay: 0.03s; } .suggestion:nth-child(3) { animation-delay: 0.06s; } .suggestion:nth-child(4) { animation-delay: 0.09s; }
+@keyframes chip-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .suggestion { animation: none; } .round-btn > svg, .send-btn > svg { transition: none; } }
 
 /* ---- own look for the greeting: clean sans, metallic text (Claude uses a serif here) ---- */
@@ -2395,3 +2395,8 @@ html:not([data-theme="light"]) .send-btn .tap-glow, html:not([data-theme="light"
 [data-theme="light"] .topbar .icon-btn.is-pressing, [data-theme="light"] .round-btn.is-pressing, [data-theme="light"] .chip.is-pressing, [data-theme="light"] .suggestion.is-pressing { border-color: rgba(0,0,0,0.18) !important; }
 @media (prefers-reduced-motion: reduce) { .tap-glow { display: none; } }
 .nav-item, .settings-nav-item, .cm-item, .btn, .btn-primary, .btn-secondary, .chip, .suggestion, .model-btn { position: relative; }
+
+/* Smooth screen changes (owner 2026-12-21 'the screen shakes'): no glass blur and no tap effects while the menu
+   slides — the blur repaint was what dropped frames. */
+html.sb-moving * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.sb-moving .tap-glow { display: none; }

@@ -355,7 +355,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
   const waiting = m.pending && !m.content && m.kind === "text";
 
   return (
-    <div className={`msg msg-assistant${isLast ? " last" : ""}`} data-mid={m.id}>
+    <div className={`msg msg-assistant${isLast ? " last" : ""}${isLast && streaming ? " live" : ""}`} data-mid={m.id}>
       <FlexMark size={22} className={`mark${streaming && isLast ? " pulse" : ""}`} />
       {menu && (
         <MessageMenu

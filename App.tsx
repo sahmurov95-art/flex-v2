@@ -284,8 +284,19 @@ export function App() {
     if (path) location.hash = path;
     else history.pushState(null, "", location.pathname);
     setRoute(parseRoute());
-    if (isMobile()) setSidebarOpen(false);
+    // Phone: let the new screen paint first (still behind the menu), THEN slide the menu away — doing both in
+    // the same frame dropped frames and the screen looked like it shook (owner 2026-12-21).
+    if (isMobile()) requestAnimationFrame(() => requestAnimationFrame(() => setSidebarOpen(false)));
   }, []);
+
+  // While the menu slides (open or close) glass blur is switched off everywhere — it is the costliest thing
+  // to repaint and made the slide judder.
+  useEffect(() => {
+    const de = document.documentElement;
+    de.classList.add("sb-moving");
+    const id = window.setTimeout(() => de.classList.remove("sb-moving"), 420);
+    return () => window.clearTimeout(id);
+  }, [sidebarOpen]);
 
   // Created mid-stream: update the URL without remounting the chat.
   const onCreated = useCallback((id: string) => {

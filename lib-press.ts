@@ -43,10 +43,9 @@ export function installPress() {
   const spring = (n: HTMLElement) => {
     const r = n.getBoundingClientRect();
     if (r.width > 220 || r.height > 90) return; // rows and wide cards don't bounce
-    n.animate(
-      [{ scale: "0.93" }, { scale: "1.045", offset: 0.45 }, { scale: "0.99", offset: 0.75 }, { scale: "1" }],
-      { duration: 420, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }
-    );
+    if (n.closest(".sidebar") && document.documentElement.classList.contains("sb-moving")) return;
+    // Short and gentle (owner 2026-12-21: a big bounce read as the screen shaking).
+    n.animate([{ scale: "0.95" }, { scale: "1.015", offset: 0.55 }, { scale: "1" }], { duration: 260, easing: "cubic-bezier(0.25, 0.8, 0.3, 1)" });
   };
 
   const end = (release: boolean) => {
