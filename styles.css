@@ -1062,8 +1062,8 @@ html.standalone.kb-open #root { top: var(--vv-top, 0px); bottom: auto; height: v
 .task-ideas .chip:hover { color: var(--text); border-color: var(--text-3); }
 .pill-on { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; background: rgba(80, 200, 120, 0.14); color: #5bd08a; font-size: 13.5px; }
 
-/* Performance: long chats — the browser skips layout/paint for messages that are off screen. */
-.thread-inner > .msg:nth-last-child(n+5) { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+/* NO content-visibility on messages (owner 2026-12-22 'səhifə sönüb yanır, yer dəyişir'): iPhone Safari painted
+   skipped messages blank for a frame and swapped the 240px guess for the real height while scrolling. */
 .lazy-fallback { flex: 1; }
 
 /* ───────────── Lively UI layer ─────────────
@@ -1489,8 +1489,8 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 button, a, [role="button"], .nav-item { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 /* Hover effects only where there is a real mouse (no "stuck" hover after a tap on iPhone). */
 @media (hover: none) { .nav-item:hover:not(.active) { background: transparent; } }
-/* Long lists: skip layout/paint for off-screen rows. */
-.history-group { content-visibility: auto; contain-intrinsic-size: auto 220px; }
+/* NO content-visibility on the chat list: the sidebar slides in from off-screen, so every group was 'skipped'
+   during the slide and painted mid-animation (blank flash + jank). */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
