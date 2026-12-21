@@ -143,6 +143,9 @@ export function toUserError(err: unknown): { status: number; message: string; co
   if (raw.includes("API_KEY_INVALID") || (raw.includes("400") && raw.includes("API key"))) {
     return { status: 502, code: "PROVIDER_AUTH", message: "AI xidməti hazırda əlçatan deyil." };
   }
+  if (/\b402\b|prepayment credits are depleted|billing account/i.test(raw)) {
+    return { status: 503, code: "PROVIDER_BILLING", message: "Sistem hazırda çox yüklüdür. Bir neçə saniyədən sonra yenidən cəhd edin." };
+  }
   if (/RESOURCE_EXHAUSTED|\b429\b/i.test(raw) && /quota|limit|billing|per day|per minute/i.test(raw)) {
     return {
       status: 429,

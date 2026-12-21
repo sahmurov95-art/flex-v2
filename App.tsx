@@ -1,6 +1,6 @@
 import { Canvas } from "./ui-Canvas";
 import { FileViewer } from "./ui-FileViewer";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, useBadge, watchBadge } from "./lib-badge";
 import { useSwipeNavigation } from "./lib-swipe";
 import { cachedChat, loadChat, loadLibrary } from "./lib-chatcache";
@@ -291,7 +291,7 @@ export function App() {
 
   // While the menu slides (open or close) glass blur is switched off everywhere — it is the costliest thing
   // to repaint and made the slide judder.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const de = document.documentElement;
     de.classList.add("sb-moving");
     const id = window.setTimeout(() => de.classList.remove("sb-moving"), 420);

@@ -88,6 +88,8 @@ export function useSwipeNavigation(opts: {
         if (!mode || !el) return reset();
         el.style.transition = "none";
         if (mode === "open" || mode === "close") {
+          // Same as a tap: no glass blur while the chat moves, or iPhone Safari re-blurs every frame and stutters.
+          document.documentElement.classList.add("sb-moving");
           if (backdrop) {
             backdrop.style.transition = "none";
             backdrop.style.display = "block";
@@ -181,6 +183,7 @@ export function useSwipeNavigation(opts: {
           target.style.opacity = "";
         }
         setTimeout(() => {
+          if (finalOpen !== null) document.documentElement.classList.remove("sb-moving");
           target.style.transform = "";
           target.style.opacity = "";
           target.style.transition = "";
