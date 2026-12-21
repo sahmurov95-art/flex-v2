@@ -427,8 +427,8 @@ function ModelSheet({
   }, [onClose]);
   // 5th item = the lowest plan that has the model, shown as a tag on every row (owner 2026-12-21: "make it clear where each runs").
   const models: Array<readonly [string, string, string, boolean, "free" | "plus" | "pro"]> = [
-    ["flex-pro", t("modelPro"), t("modelProDesc"), locked, "plus"],
     ["flex-flash", t("modelFlash"), t("modelFlashDesc"), false, "free"],
+    ["flex-pro", t("modelPro"), t("modelProDesc"), locked, "plus"],
     // Partner models appear only when the admin enabled them; paid plans only.
     ...(config?.partnerModels ?? []).map(
       (m) =>
@@ -442,10 +442,10 @@ function ModelSheet({
     ),
   ];
   const tierLabel = { free: t("tierFree"), plus: t("tierPlus"), pro: t("tierPro") } as const;
-  // Flex's own models stay on top; partner models (Claude, GPT) fold under "More models" like the Claude app.
-  const mainModels = models.slice(0, 2);
-  const moreModels = models.slice(2);
-  const [showMore, setShowMore] = useState(() => moreModels.some(([key]) => key === opts.model));
+  // One flat list, cheapest → strongest (owner 2026-12-21: "they are all models — no 'More models' group").
+  const ORDER = ["flex-flash", "flex-pro", "claude-haiku", "claude-sonnet", "claude-opus", "claude-fable"];
+  const rank = (k: string) => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length - 0.5);
+  const sortedModels = [...models].sort((a, b) => rank(a[0]) - rank(b[0]));
   const modelRow = ([key, label, desc, lock, tier]: (typeof models)[number], sub = false) => (
     <button key={key} className={`sheet-row${sub ? " sheet-sub" : ""}`} onClick={() => (lock ? goPlans(tier === "pro" ? "pro" : "plus") : (onChange({ model: key }), onClose()))}>
       <span className="sheet-text">
@@ -484,17 +484,7 @@ function ModelSheet({
           <h3>{t("modelSheetTitle")}</h3>
         </div>
         <div className="sheet-group">
-          {mainModels.map((m) => modelRow(m))}
-          {moreModels.length > 0 && (
-            <button className="sheet-row sheet-more" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
-              <span className="sheet-text">
-                <span className="sheet-title">{t("moreModels")}</span>
-                {!showMore && <span className="sheet-desc">{moreModels.map(([, label]) => label).join(" · ")}</span>}
-              </span>
-              <IconChevronDown size={18} className={`more-chev${showMore ? " open" : ""}`} />
-            </button>
-          )}
-          {showMore && moreModels.map((m) => modelRow(m, true))}
+          {sortedModels.map((m) => modelRow(m))}
         </div>
         <div className="sheet-label">{t("effort")}</div>
         <div className="sheet-group">
