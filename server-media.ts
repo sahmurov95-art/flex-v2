@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { markAiGenerated } from "./lib-aimark.ts";
 import express from "express";
 import type { Router } from "express";
-import { ai, IMAGE_MODEL, isRetryable, sleep, toUserError, VIDEO_MODEL } from "./server-ai.ts";
+import { ai, errorText, IMAGE_MODEL, isRetryable, sleep, toUserError, VIDEO_MODEL } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { config, isAdminEmail } from "./server-config.ts";
@@ -444,6 +444,8 @@ export function mediaRouter(): Router {
           await spend.refund().catch(() => {});
           job.status = "failed";
           job.error = toUserError(err).message;
+          // Admins see the provider's own reason so a failure can be diagnosed from the phone (no secrets in it).
+          if (isAdminEmail(user.email)) job.error += ` [${errorText(err).replace(/AIza[\w-]{20,}/g, "***").slice(0, 400)}]`;
         });
 
       res.status(202).json({ jobId: job.id, conversationId: conv.id, title: conv.title, credits });
