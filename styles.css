@@ -2400,3 +2400,9 @@ html:not([data-theme="light"]) .send-btn .tap-glow, html:not([data-theme="light"
    slides — the blur repaint was what dropped frames. */
 html.sb-moving * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.sb-moving .tap-glow { display: none; }
+
+/* Model sheet: partner models fold under "More models" (owner 2026-12-21). */
+.sheet-more .sheet-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-more .more-chev { flex: none; opacity: 0.7; transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1); }
+.sheet-more .more-chev.open { transform: rotate(180deg); }
+.sheet-row.sheet-sub { padding-left: 30px; animation: soft-in 0.2s var(--ease) both; }

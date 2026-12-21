@@ -415,6 +415,22 @@ function ModelSheet({
       (m) => [m.key, m.label, lang === "az" ? m.desc.az : fromEn(m.desc.en, lang), locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro" && user.plan !== "max")] as const
     ),
   ];
+  // Flex's own models stay on top; partner models (Claude, GPT) fold under "More models" like the Claude app.
+  const mainModels = models.slice(0, 2);
+  const moreModels = models.slice(2);
+  const [showMore, setShowMore] = useState(() => moreModels.some(([key]) => key === opts.model));
+  const modelRow = ([key, label, desc, lock]: (typeof models)[number], sub = false) => (
+    <button key={key} className={`sheet-row${sub ? " sheet-sub" : ""}`} onClick={() => (lock ? goPlans() : (onChange({ model: key }), onClose()))}>
+      <span className="sheet-text">
+        <span className="sheet-title">
+          {label}
+          {lock && <span className="plan-pill">{t("plusBadge")}</span>}
+        </span>
+        <span className="sheet-desc">{desc}</span>
+      </span>
+      {opts.model === key && <IconCheck size={20} className="check" />}
+    </button>
+  );
   const efforts = [
     ["fast", "effortFastDesc", false],
     ["balanced", "effortBalancedDesc", false],
@@ -436,18 +452,17 @@ function ModelSheet({
           <h3>{t("modelSheetTitle")}</h3>
         </div>
         <div className="sheet-group">
-          {models.map(([key, label, desc, lock]) => (
-            <button key={key} className="sheet-row" onClick={() => (lock ? goPlans() : (onChange({ model: key }), onClose()))}>
+          {mainModels.map((m) => modelRow(m))}
+          {moreModels.length > 0 && (
+            <button className="sheet-row sheet-more" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
               <span className="sheet-text">
-                <span className="sheet-title">
-                  {label}
-                  {lock && <span className="plan-pill">{t("plusBadge")}</span>}
-                </span>
-                <span className="sheet-desc">{desc}</span>
+                <span className="sheet-title">{t("moreModels")}</span>
+                <span className="sheet-desc">{moreModels.map(([, label]) => label).join(" · ")}</span>
               </span>
-              {opts.model === key && <IconCheck size={20} className="check" />}
+              <IconChevronDown size={18} className={`more-chev${showMore ? " open" : ""}`} />
             </button>
-          ))}
+          )}
+          {showMore && moreModels.map((m) => modelRow(m, true))}
         </div>
         <div className="sheet-label">{t("effort")}</div>
         <div className="sheet-group">
