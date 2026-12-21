@@ -10,6 +10,8 @@ export interface AppSettings {
   engines: {
     imagePrimary: boolean;
     imageStudio: boolean;
+    /** OpenAI GPT Image as the main image engine (only when OPENAI_API_KEY is set); Google stays the fallback. */
+    imageOpenAI: boolean;
     videoCinema: boolean;
     videoMotion: boolean;
     videoFast: boolean;
@@ -28,6 +30,7 @@ const DEFAULTS: AppSettings = {
   engines: {
     imagePrimary: true,
     imageStudio: true,
+    imageOpenAI: true,
     videoCinema: true,
     videoMotion: true,
     videoFast: true,

@@ -28,9 +28,10 @@ interface State {
 
 const ENGINE_LABELS: Record<string, string> = {
   imagePrimary: "Flex Vision (şəkil)",
-  imageStudio: "Vision Studio (FAL)",
+  imageStudio: "Vision Studio (FAL · FLUX.2 pro)",
+  imageOpenAI: "GPT Image — ən güclü şəkil (OPENAI_API_KEY)",
   videoCinema: "Video Cinema 1080p",
-  videoMotion: "Video Motion",
+  videoMotion: "Video Motion (FAL · Seedance 2.5)",
   videoFast: "Video Fast 720p",
   videoRunway: "Video Runway Gen-4.5 (RUNWAY_API_KEY)",
   voice: "Səsli söhbət",

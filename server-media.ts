@@ -52,6 +52,39 @@ async function generatePrimaryImage(prompt: string, aspectRatio: string, attachm
   throw new Error(caption || "Şəkil yaradılmadı. Təsviri dəyişib yenidən cəhd edin.");
 }
 
+/**
+ * OpenAI GPT Image — the top-ranked image model (owner 2026-12-21: "connect the strongest once").
+ * Used first when OPENAI_API_KEY is set and Admin → Mühərriklər → GPT Image is on; Google is the fallback.
+ * FLEX_OPENAI_IMAGE_MODEL / FLEX_OPENAI_IMAGE_QUALITY override the model and quality (low|medium|high).
+ */
+const OPENAI_IMAGE_MODELS = [
+  ...(process.env.FLEX_OPENAI_IMAGE_MODEL?.trim() ? [process.env.FLEX_OPENAI_IMAGE_MODEL.trim()] : []),
+  "gpt-image-2.5-sunburst",
+  "gpt-image-2",
+].filter((m, i, a) => a.indexOf(m) === i);
+export const openaiImageReady = () => Boolean(process.env.OPENAI_API_KEY?.trim()) && getSettings().engines.imageOpenAI !== false;
+
+async function generateOpenAIImage(prompt: string, aspectRatio: string): Promise<{ mimeType: string; base64: string; caption: string; model: string }> {
+  const size = aspectRatio === "16:9" || aspectRatio === "4:3" ? "1536x1024" : aspectRatio === "9:16" || aspectRatio === "3:4" ? "1024x1536" : "1024x1024";
+  const quality = process.env.FLEX_OPENAI_IMAGE_QUALITY?.trim() || "medium";
+  let last = "";
+  for (const model of OPENAI_IMAGE_MODELS) {
+    const res = await fetch("https://api.openai.com/v1/images/generations", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY!.trim()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, prompt, size, quality, n: 1 }),
+      signal: AbortSignal.timeout(150_000),
+    });
+    const data = (await res.json().catch(() => ({}))) as { data?: Array<{ b64_json?: string }>; error?: { message?: string; code?: string } };
+    const b64 = data.data?.[0]?.b64_json;
+    if (res.ok && b64) return { mimeType: "image/png", base64: b64, caption: "", model };
+    last = `OpenAI image ${res.status}: ${data.error?.message ?? ""}`.slice(0, 300);
+    // Only a missing/unknown model is worth trying the next name; anything else (safety, quota) stops here.
+    if (!(res.status === 404 || /model/i.test(data.error?.code ?? "") || /does not exist|not found|invalid model/i.test(data.error?.message ?? ""))) break;
+  }
+  throw new Error(last || "OpenAI image failed");
+}
+
 async function generateStudioImage(prompt: string, aspectRatio: string) {
   const sizes: Record<string, string> = {
     "1:1": "square_hd",
@@ -60,10 +93,12 @@ async function generateStudioImage(prompt: string, aspectRatio: string) {
     "4:3": "landscape_4_3",
     "3:4": "portrait_4_3",
   };
-  const res = await fetch("https://fal.run/fal-ai/flux/schnell", {
+  // FLUX.2 pro (was FLUX.1 schnell — the fastest but weakest FLUX). FLEX_FAL_IMAGE overrides the endpoint.
+  const endpoint = process.env.FLEX_FAL_IMAGE?.trim() || "fal-ai/flux-2-pro";
+  const res = await fetch(`https://fal.run/${endpoint}`, {
     method: "POST",
     headers: { Authorization: `Key ${config.falKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, image_size: sizes[aspectRatio] ?? "square_hd", num_images: 1 }),
+    body: JSON.stringify({ prompt, image_size: sizes[aspectRatio] ?? "square_hd", output_format: "png" }),
   });
   if (!res.ok) throw new Error(`Studio engine ${res.status}`);
   const data = (await res.json()) as { images?: Array<{ url?: string }> };
@@ -104,7 +139,7 @@ async function pollFal(queueUrl: string, payload: object): Promise<string> {
   const isFal = (u?: string) => !!u && /^https:\/\/([a-z0-9-]+\.)*fal\.(run|ai)\//i.test(u);
   if (!isFal(s.status_url) || !isFal(s.response_url)) throw new Error("Unexpected queue response.");
 
-  const deadline = Date.now() + 6 * 60_000;
+  const deadline = Date.now() + 10 * 60_000; // Seedance 2.5 can take several minutes
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 4000));
     const st = await fetch(s.status_url!, { headers });
@@ -180,11 +215,14 @@ async function runVideo(opts: {
 }): Promise<string> {
   if (opts.engine === "runway") return runRunway(opts);
   if (opts.engine === "motion" && config.falKey) {
-    const base = "https://queue.fal.run/fal-ai/bytedance/seedance/v1/lite";
+    // Seedance 2.5 (ByteDance's newest; was Seedance v1 lite). 720p keeps the cost near Veo; native sound when asked.
+    const base = `https://queue.fal.run/${process.env.FLEX_FAL_VIDEO?.trim() || "bytedance/seedance-2.5"}`;
     const url = await pollFal(`${base}/${opts.attachment ? "image-to-video" : "text-to-video"}`, {
       prompt: opts.prompt,
       aspect_ratio: opts.aspectRatio,
-      duration: opts.duration === "5s" ? "5" : "10",
+      duration: opts.duration === "10s" ? "10" : "5",
+      resolution: process.env.FLEX_FAL_VIDEO_RES?.trim() || "720p",
+      generate_audio: opts.audio,
       ...(opts.attachment ? { image_url: `data:${opts.attachment.mimeType};base64,${opts.attachment.data}` } : {}),
     });
     const vid = await fetch(url);
@@ -278,8 +316,28 @@ export function mediaRouter(): Router {
       const conv = await ensureConversation(user.id, req.body?.conversationId, prompt, req.body?.temporary === true);
 
       try {
-        const img = studio ? await generateStudioImage(prompt, aspectRatio) : await generatePrimaryImage(prompt, aspectRatio, attachment);
-        recordAiUsage({ kind: studio ? "image_studio" : "image", model: studio ? "fal" : IMAGE_MODEL, units: 1, userId: user.id });
+        // Strongest first: GPT Image (when set up, text-only requests) → Google; Studio = FLUX.2 pro on fal.
+        let img: { mimeType: string; base64: string; caption: string };
+        let used: { kind: "image" | "image_studio" | "image_openai"; model: string };
+        if (studio) {
+          img = await generateStudioImage(prompt, aspectRatio);
+          used = { kind: "image_studio", model: process.env.FLEX_FAL_IMAGE?.trim() || "fal-ai/flux-2-pro" };
+        } else if (!attachment && openaiImageReady()) {
+          try {
+            const o = await generateOpenAIImage(prompt, aspectRatio);
+            img = o;
+            used = { kind: "image_openai", model: o.model };
+          } catch (e) {
+            console.warn("[image] OpenAI failed, Google takes over:", (e as Error).message);
+            recordError("şəkil-openai", e);
+            img = await generatePrimaryImage(prompt, aspectRatio, attachment);
+            used = { kind: "image", model: IMAGE_MODEL };
+          }
+        } else {
+          img = await generatePrimaryImage(prompt, aspectRatio, attachment);
+          used = { kind: "image", model: IMAGE_MODEL };
+        }
+        recordAiUsage({ kind: used.kind, model: used.model, units: 1, userId: user.id });
         const mediaUrl = await saveMedia(user.id, img.mimeType, markAiGenerated(img.mimeType, img.base64));
         await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "image", aspectRatio } });
         const msg = await addMessage(conv.id, {

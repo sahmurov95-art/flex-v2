@@ -10,7 +10,7 @@ import { config } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { revenueThisMonth } from "./server-billing.ts";
 
-export type UsageKind = "chat" | "api" | "image" | "image_studio" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_claude_fable" | "chat_claude_haiku" | "chat_openai";
+export type UsageKind = "chat" | "api" | "image" | "image_studio" | "image_openai" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_claude_fable" | "chat_claude_haiku" | "chat_openai";
 
 export function recordAiUsage(e: {
   kind: UsageKind;
@@ -42,6 +42,7 @@ export interface Prices {
   textOutputPerM: number; // $ per 1M output tokens
   image: number; // $ per image (Gemini)
   imageStudio: number; // $ per image (fal.ai)
+  imageOpenAI: number; // $ per image (OpenAI GPT Image, medium quality)
   videoVeoPerSec: number;
   videoFalPerSec: number;
   videoRunwayPerSec: number;
@@ -86,9 +87,10 @@ const DEFAULT_PRICES: Prices = {
   textInputPerM: 0.5,
   textOutputPerM: 3,
   image: 0.04,
-  imageStudio: 0.05,
+  imageStudio: 0.03,
+  imageOpenAI: 0.05,
   videoVeoPerSec: 0.4,
-  videoFalPerSec: 0.08,
+  videoFalPerSec: 0.47,
   videoRunwayPerSec: 0.12,
   voicePerMin: 0.05,
   ttsPerMin: 0.02,
@@ -145,7 +147,13 @@ export async function getCostSettings(): Promise<CostSettings> {
   // Paddle and crypto (NOWPayments) were removed on 2026-12-10.
   subscriptions = subscriptions.filter((s) => s.id !== "paddle" && s.id !== "nowpayments");
   return {
-    prices: { ...DEFAULT_PRICES, ...(row?.value?.prices ?? {}) },
+    prices: (() => {
+      const pr = { ...DEFAULT_PRICES, ...(row?.value?.prices ?? {}) };
+      // 2026-12-21: fal moved from Seedance v1 lite / FLUX schnell to Seedance 2.5 / FLUX.2 pro — old saved estimates are stale.
+      if (pr.videoFalPerSec === 0.08) pr.videoFalPerSec = DEFAULT_PRICES.videoFalPerSec;
+      if (pr.imageStudio === 0.05) pr.imageStudio = DEFAULT_PRICES.imageStudio;
+      return pr;
+    })(),
     subscriptions,
     defaultsVersion: DEFAULTS_VERSION,
   };
@@ -227,6 +235,7 @@ const LABELS: Record<UsageKind, string> = {
   api: "viviinn API (Gemini)",
   image: "Şəkil (Gemini)",
   image_studio: "Studio şəkil (fal.ai)",
+  image_openai: "Şəkil (OpenAI GPT Image)",
   video_veo: "Video (Gemini Veo)",
   video_fal: "Video (fal.ai)",
   video_runway: "Video (Runway)",
@@ -245,6 +254,7 @@ const UNIT: Record<UsageKind, string> = {
   api: "tokens",
   image: "şəkil",
   image_studio: "şəkil",
+  image_openai: "şəkil",
   video_veo: "san",
   video_fal: "san",
   video_runway: "san",
@@ -267,6 +277,8 @@ function costOf(kind: UsageKind, r: { input: number; output: number; units: numb
       return r.units * p.image;
     case "image_studio":
       return r.units * p.imageStudio;
+    case "image_openai":
+      return r.units * p.imageOpenAI;
     case "video_veo":
       return r.units * p.videoVeoPerSec;
     case "video_fal":

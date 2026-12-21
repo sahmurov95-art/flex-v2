@@ -8,6 +8,7 @@ interface Prices {
   textOutputPerM: number;
   image: number;
   imageStudio: number;
+  imageOpenAI: number;
   videoVeoPerSec: number;
   videoFalPerSec: number;
   videoRunwayPerSec: number;
@@ -61,6 +62,7 @@ const PRICE_FIELDS: Array<[keyof Prices, string]> = [
   ["textOutputPerM", "Mətn — çıxış, 1M token"],
   ["image", "Şəkil (Gemini), 1 ədəd"],
   ["imageStudio", "Studio şəkil (fal.ai), 1 ədəd"],
+  ["imageOpenAI", "Şəkil (OpenAI GPT Image), 1 ədəd"],
   ["videoVeoPerSec", "Video Veo, 1 saniyə"],
   ["videoFalPerSec", "Video fal.ai, 1 saniyə"],
   ["videoRunwayPerSec", "Video Runway, 1 saniyə"],
