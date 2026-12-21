@@ -14,7 +14,8 @@ interface Costs {
 const usd = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(n).toFixed(2)}`;
 
 /** Admin command center: today at a glance. Every tile jumps to the tab that handles it. */
-export function AdminToday({ newToday, users, onNavigate }: { newToday: number; users: number; onNavigate: (h: string) => void }) {
+type UserStats = { active1?: number; active7?: number; active30?: number; paid?: number };
+export function AdminToday({ newToday, users, stats = {}, onNavigate }: { newToday: number; users: number; stats?: UserStats; onNavigate: (h: string) => void }) {
   const [costs, setCosts] = useState<Costs | null>(null);
   const [inbox, setInbox] = useState<number | null>(null);
   const [growth, setGrowth] = useState<{ day: string; visitors: number; signups: number }[] | null>(null);
@@ -52,7 +53,8 @@ export function AdminToday({ newToday, users, onNavigate }: { newToday: number; 
 
   const tiles = [
     { icon: IconUser, label: "Ziyarətçi (bu gün)", value: todayVisitors === null ? "…" : String(todayVisitors), sub: `7 gün: ${weekV} ziyarətçi · ${weekS} qeydiyyat`, to: "/settings/admin" },
-    { icon: IconUser, label: "Yeni istifadəçi (bu gün)", value: `+${newToday}`, sub: `cəmi ${users}`, to: "/settings/admin" },
+    { icon: IconUser, label: "İstifadəçilər (cəmi)", value: String(users), sub: `bu gün +${newToday} · ödənişli ${stats.paid ?? 0}`, to: "/settings/admin" },
+    { icon: IconUser, label: "Aktiv istifadəçi (bu gün)", value: String(stats.active1 ?? 0), sub: `7 gün: ${stats.active7 ?? 0} · 30 gün: ${stats.active30 ?? 0}`, to: "/settings/admin" },
     { icon: IconWallet, label: "Bu ay gəlir", value: costs ? usd(costs.revenueMonth) : "…", sub: "Creem + kart satışları", to: "/settings/plans" },
     { icon: IconWallet, label: "Bu ay xərc (proqnoz)", value: costs ? usd(spend) : "…", sub: `xalis ${costs ? usd(net) : "…"}`, to: "/settings/costs", tone: costs && net < 0 ? "bad" : "" },
     { icon: IconChat, label: "Yeni müraciət", value: inbox === null ? "…" : String(inbox), sub: "dəstək qutusu", to: "/settings/inbox", tone: inbox ? "warn" : "" },

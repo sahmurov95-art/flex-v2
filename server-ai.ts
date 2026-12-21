@@ -51,12 +51,25 @@ export const FALLBACK_MODELS = (process.env.FLEX_MODEL_FALLBACK || "gemini-3.8-f
   .map((s) => s.trim())
   .filter(Boolean);
 
-/** Order of models to try for one request: the chosen model twice (short retry), then backups. */
+/**
+ * Models that just failed (missing 404, quota 429, hung without a first token) are "sick" for a while,
+ * so the next requests start with a model that works instead of waiting on the broken one again.
+ */
+const sickUntil = new Map<string, number>();
+export function markModelSick(model: string, ms: number) {
+  sickUntil.set(model, Date.now() + ms);
+}
+const isSick = (m: string) => (sickUntil.get(m) ?? 0) > Date.now();
+
+/** Order of models to try for one request: the chosen model twice (short retry), then backups; sick ones last. */
 export function modelAttempts(primary: string): string[] {
   const backups = [...FALLBACK_MODELS, CHAT_MODELS["flex-pro"].id, CHAT_MODELS["flex-flash"].id].filter(
     (m, i, a) => m !== primary && a.indexOf(m) === i
   );
-  return [primary, primary, ...backups];
+  const healthy = backups.filter((m) => !isSick(m));
+  const sick = backups.filter(isSick);
+  if (isSick(primary)) return [...healthy, primary, ...sick];
+  return [primary, primary, ...healthy, ...sick];
 }
 
 /** True for temporary provider-side problems worth retrying on another attempt/model. */

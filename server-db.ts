@@ -115,6 +115,7 @@ create table if not exists usage_events (
   created_at timestamptz not null default now()
 );
 create index if not exists usage_kind_idx on usage_events (kind, created_at);
+create index if not exists usage_time_user_idx on usage_events (created_at, user_id);
 alter table usage_events add column if not exists moderation_id text;
 alter table users add column if not exists creem_customer_id text;
 alter table users add column if not exists creem_wallet_id text;

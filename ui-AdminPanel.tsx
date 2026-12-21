@@ -21,7 +21,7 @@ interface Settings {
   announcement: { enabled: boolean; text: string };
 }
 interface State {
-  stats: { users: number; newToday: number; usage: Record<string, { total: number; last7: number }> };
+  stats: { users: number; newToday: number; active1?: number; active7?: number; active30?: number; paid?: number; usage: Record<string, { total: number; last7: number }> };
   users: AdminUser[];
   settings: Settings;
 }
@@ -129,7 +129,7 @@ export function AdminPanel({ embedded = false, onNavigate }: { embedded?: boolea
 
   return (
     <Wrap embedded={embedded}>
-        {onNavigate && <AdminToday newToday={state.stats.newToday} users={state.stats.users} onNavigate={onNavigate} />}
+        {onNavigate && <AdminToday newToday={state.stats.newToday} users={state.stats.users} stats={state.stats} onNavigate={onNavigate} />}
 
         <div className="stat-grid">
           {stats.map((s) => (

@@ -14,7 +14,7 @@ const DOC_RULES =
 import { markAiGenerated } from "./lib-aimark.ts";
 import type { Router, Response } from "express";
 import { ThinkingLevel } from "@google/genai";
-import { ai, CHAT_MODELS, errorText, IDENTITY_RULES, isRetryable, LANGUAGE_NAMES, modelAttempts, sleep, toUserError } from "./server-ai.ts";
+import { ai, CHAT_MODELS, errorText, IDENTITY_RULES, isRetryable, LANGUAGE_NAMES, modelAttempts, markModelSick, sleep, toUserError } from "./server-ai.ts";
 import type { ChatModelKey } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
@@ -548,7 +548,20 @@ export function chatRouter(): Router {
       // Connected accounts (GitHub …) become function-calling tools. Google Search mode can't be mixed with them.
       // Connectors (GitHub) are a paid feature: free users keep chatting, just without repo tools.
       const paidConnectors = plan.id !== "free";
-      const toolkit = research || analyze || partner || !paidConnectors ? null : await connectorTools(user.id).catch(() => null);
+      // Everything the system prompt needs is fetched IN PARALLEL (it used to be one after another and
+      // delayed the first word): connectors, memory, admin knowledge, project files, company base.
+      const wantHint = !research && !partner && paidConnectors;
+      const [toolkit, memText, knowText, projText, kbText, hintText] = await Promise.all([
+        research || analyze || partner || !paidConnectors ? null : connectorTools(user.id).catch(() => null),
+        conv.temporary ? "" : memoryPrompt(user.id).catch(() => ""),
+        knowledgePrompt(content).catch(() => ""),
+        projectPrompt(conv.id, content).catch(() => ""),
+        kbPrompt(user.id, content, String(body.template ?? "").startsWith("kb:")).catch(() => ""),
+        wantHint ? connectorHint(user.id).catch(() => "") : "",
+      ]);
+      // A short everyday question doesn't need long thinking: low thinking = first words come much sooner.
+      const quick =
+        effort === "balanced" && !research && !analyze && !code && !attachment && !docTurns.length && !body.template && content.length < 280;
       const convo: Array<{ role: string; parts: any[] }> = contents.map((c) => ({ ...c, parts: [...c.parts] }));
       try {
         const instruction =
@@ -565,11 +578,11 @@ export function chatRouter(): Router {
           }) +
           (docTurns.length ? DOC_RULES : "") +
           templatePrompt(body.template) +
-          (conv.temporary ? "" : await memoryPrompt(user.id).catch(() => "")) +
-          (await knowledgePrompt(content).catch(() => "")) +
-          (await projectPrompt(conv.id, content).catch(() => "")) +
-          (await kbPrompt(user.id, content, String(body.template ?? "").startsWith("kb:")).catch(() => "")) +
-          (toolkit ? `\n\n${toolkit.prompt}` : research || partner || !paidConnectors ? "" : `\n\n${await connectorHint(user.id).catch(() => "")}`) +
+          memText +
+          knowText +
+          projText +
+          kbText +
+          (toolkit ? `\n\n${toolkit.prompt}` : wantHint ? `\n\n${hintText}` : "") +
           (partner
             ? `\n\nENGINE: In this chat the user chose ${partner.provider === "anthropic" ? `Claude ${partner.label} (Anthropic)` : `${partner.label} (OpenAI)`} as Flex's engine. Don't mention the engine, Claude, Anthropic or OpenAI on your own. Only if the user directly asks which model or technology is answering, say honestly and briefly which one it is. Web search and file tools aren't available with this engine; suggest switching to Flex for live web results.`
             : "");
@@ -608,12 +621,20 @@ export function chatRouter(): Router {
             let usage: unknown = null;
             calls = [];
             modelParts = [];
+            // Watchdog: if Google sends nothing at all for a while, give up on this model and try the next one
+            // (before, a hung request left the user staring at an empty answer).
+            const watch = new AbortController();
+            let stalled = false;
+            const wd = setTimeout(() => {
+              stalled = true;
+              watch.abort();
+            }, think || research ? 60_000 : 25_000);
             try {
               const stream = await ai().models.generateContentStream({
                 model: modelId,
                 contents: convo,
                 config: {
-                  abortSignal: abort.signal,
+                  abortSignal: AbortSignal.any([abort.signal, watch.signal]),
                   systemInstruction: instruction,
                   thinkingConfig: {
                     includeThoughts: true,
@@ -621,7 +642,7 @@ export function chatRouter(): Router {
                       ? { thinkingLevel: ThinkingLevel.XHIGH }
                       : effort === "deep"
                         ? { thinkingLevel: ThinkingLevel.HIGH }
-                        : effort === "fast"
+                        : effort === "fast" || quick
                           ? { thinkingLevel: ThinkingLevel.LOW }
                           : {}),
                   },
@@ -632,6 +653,7 @@ export function chatRouter(): Router {
               });
 
               for await (const chunk of stream) {
+                clearTimeout(wd);
                 if (chunk.usageMetadata) usage = chunk.usageMetadata;
                 if (abort.signal.aborted) break;
                 // Thought summaries come as parts marked `thought` (chunk.text leaves them out).
@@ -672,16 +694,23 @@ export function chatRouter(): Router {
                   if (g.web?.uri && !sources.has(g.web.uri)) sources.set(g.web.uri, g.web.title || g.web.uri);
                 }
               }
+              clearTimeout(wd);
               addTokens(tokens, usage);
               usedModel = modelId;
               break;
-            } catch (err) {
+            } catch (e) {
+              clearTimeout(wd);
+              const err = stalled && !abort.signal.aborted ? new Error(`UNAVAILABLE: ${modelId} cavab vermədi (vaxt bitdi)`) : e;
               addTokens(tokens, usage);
               const last = i === attempts.length - 1;
               if (abort.signal.aborted || full.length > before || last || !isRetryable(err)) throw err;
               console.warn(`[chat] ${modelId} cavab vermədi (${errorText(err).slice(0, 120)}), növbəti cəhd...`);
-              // Quota (429) won't clear in a second: skip straight to the next model instead of burning requests.
-              if (/RESOURCE_EXHAUSTED|\b429\b/i.test(errorText(err))) {
+              // Quota (429), a missing model (404) or a hang won't clear in a second: skip straight to the next
+              // model and remember it as sick so the next messages don't wait on it again.
+              const et = errorText(err);
+              const sickFor = stalled ? 120_000 : /RESOURCE_EXHAUSTED|\b429\b/i.test(et) ? 60_000 : /\b404\b|NOT_FOUND|not found/i.test(et) ? 30 * 60_000 : 0;
+              if (sickFor) {
+                markModelSick(modelId, sickFor);
                 while (attempts[i + 1] === modelId) i++;
               } else if (attempts[i + 1] === modelId) await sleep(900);
             }

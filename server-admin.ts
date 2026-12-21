@@ -18,9 +18,14 @@ export function adminRouter(): Router {
     "/state",
     ah(async (req, res) => {
       const search = String(req.query.q ?? "").trim().toLowerCase();
-      const [totals] = await q<{ users: number; today: number }>(
+      // Active = did anything that costs us (chat, image, video, voice…) in the window — usage_events.
+      const [totals] = await q<{ users: number; today: number; active1: number; active7: number; active30: number; paid: number }>(
         `select (select count(*)::int from users) as users,
-                (select count(*)::int from users where created_at > now() - interval '1 day') as today`
+                (select count(*)::int from users where created_at > now() - interval '1 day') as today,
+                (select count(distinct user_id)::int from usage_events where created_at > now() - interval '1 day') as active1,
+                (select count(distinct user_id)::int from usage_events where created_at > now() - interval '7 days') as active7,
+                (select count(distinct user_id)::int from usage_events where created_at > now() - interval '30 days') as active30,
+                (select count(*)::int from users where plan <> 'free' and (plan_until is null or plan_until > now())) as paid`
       );
       const usage = await q<{ kind: string; total: number; last7: number }>(
         `select kind, count(*)::int as total,
@@ -36,7 +41,7 @@ export function adminRouter(): Router {
         [search]
       );
       res.json({
-        stats: { users: totals.users, newToday: totals.today, usage: Object.fromEntries(usage.map((u) => [u.kind, u])) },
+        stats: { users: totals.users, newToday: totals.today, active1: totals.active1, active7: totals.active7, active30: totals.active30, paid: totals.paid, usage: Object.fromEntries(usage.map((u) => [u.kind, u])) },
         users,
         settings: getSettings(),
       });
