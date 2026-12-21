@@ -2409,3 +2409,10 @@ html.sb-moving .tap-glow { display: none; }
 
 /* "More models" row reads as a quiet section toggle, not as a model. */
 .sheet-more .sheet-title { color: var(--text-2); font-weight: 500; }
+
+/* Model sheet: every model shows the lowest plan that includes it (owner 2026-12-21). */
+.tier-tag { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; vertical-align: 2px;
+  border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
+.tier-tag.tier-free { color: #5fbf7f; border-color: rgba(95, 191, 127, 0.4); }
+.tier-tag.tier-pro { color: #a78bfa; border-color: rgba(167, 139, 250, 0.45); }
+.tier-tag.locked { background: var(--text); color: var(--bg); border-color: transparent; }

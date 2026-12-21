@@ -420,24 +420,33 @@ function ModelSheet({
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
-  const models: Array<readonly [string, string, string, boolean]> = [
-    ["flex-pro", t("modelPro"), t("modelProDesc"), locked],
-    ["flex-flash", t("modelFlash"), t("modelFlashDesc"), false],
+  // 5th item = the lowest plan that has the model, shown as a tag on every row (owner 2026-12-21: "make it clear where each runs").
+  const models: Array<readonly [string, string, string, boolean, "free" | "plus" | "pro"]> = [
+    ["flex-pro", t("modelPro"), t("modelProDesc"), locked, "plus"],
+    ["flex-flash", t("modelFlash"), t("modelFlashDesc"), false, "free"],
     // Partner models appear only when the admin enabled them; paid plans only.
     ...(config?.partnerModels ?? []).map(
-      (m) => [m.key, m.label, lang === "az" ? m.desc.az : fromEn(m.desc.en, lang), locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro" && user.plan !== "max")] as const
+      (m) =>
+        [
+          m.key,
+          m.label,
+          (lang === "az" ? m.desc.az : fromEn(m.desc.en, lang)).replace(/\s*·\s*Pro\s*$/, ""),
+          locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro" && user.plan !== "max"),
+          m.proOnly ? "pro" : "plus",
+        ] as const
     ),
   ];
+  const tierLabel = { free: t("tierFree"), plus: t("tierPlus"), pro: t("tierPro") } as const;
   // Flex's own models stay on top; partner models (Claude, GPT) fold under "More models" like the Claude app.
   const mainModels = models.slice(0, 2);
   const moreModels = models.slice(2);
   const [showMore, setShowMore] = useState(() => moreModels.some(([key]) => key === opts.model));
-  const modelRow = ([key, label, desc, lock]: (typeof models)[number], sub = false) => (
+  const modelRow = ([key, label, desc, lock, tier]: (typeof models)[number], sub = false) => (
     <button key={key} className={`sheet-row${sub ? " sheet-sub" : ""}`} onClick={() => (lock ? goPlans() : (onChange({ model: key }), onClose()))}>
       <span className="sheet-text">
         <span className="sheet-title">
           {label}
-          {lock && <span className="plan-pill">{t("plusBadge")}</span>}
+          <span className={`tier-tag tier-${tier}${lock ? " locked" : ""}`}>{tierLabel[tier]}</span>
         </span>
         <span className="sheet-desc">{desc}</span>
       </span>
