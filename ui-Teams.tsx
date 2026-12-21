@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { copyText } from "./lib-ux";
 import { api } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
@@ -91,7 +92,7 @@ export function TeamSection() {
       setBusy(false);
     }
   };
-  const copy = () => navigator.clipboard?.writeText(link).then(() => toast(t("copied")));
+  const copy = () => copyText(link).then((ok) => ok && toast(t("copied")));
   const share = () => (navigator.share ? navigator.share({ title: tm.name, url: link }).catch(() => {}) : copy());
 
   return (

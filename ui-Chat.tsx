@@ -14,7 +14,7 @@ import { cachedChat, loadChat, rememberChat } from "./lib-chatcache";
 import { FlexMark } from "./ui-Logo";
 import { IconArrowDown, IconBookmark, IconCode, IconGhost, IconImage, IconPencil, IconQuote, IconSparkle } from "./ui-Icons";
 import { saveSnippet, takeJump } from "./lib-saved";
-import { getStyle, haptic, stopSpeaking } from "./lib-ux";
+import { copyText, getStyle, haptic, stopSpeaking } from "./lib-ux";
 import { ShowcaseGallery } from "./ui-Showcase";
 
 interface Props {
@@ -531,7 +531,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         const last = [...msgsRef.current].reverse().find((x) => x.role === "assistant" && x.content);
         if (!last) return;
         e.preventDefault();
-        navigator.clipboard?.writeText(last.content).then(() => toast(t("copied")), () => {});
+        void copyText(last.content).then((ok) => ok && toast(t("copied")));
       }
     };
     window.addEventListener("keydown", onKey);

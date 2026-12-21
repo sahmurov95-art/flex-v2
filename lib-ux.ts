@@ -6,6 +6,36 @@
 // Haptics — Android: vibrate(); iPhone (Safari 18+): toggling a hidden <input switch> gives a light tap.
 // ---------------------------------------------------------------------------
 let iosSwitch: HTMLLabelElement | null = null;
+/** Copies text so it works in the iPhone home-screen app too (owner 2026-12-21 'kopi işləmir'): iOS often refuses
+ *  navigator.clipboard (focus / user-activation rules), so first copy synchronously from a hidden read-only
+ *  textarea inside the tap itself (no keyboard, no zoom), then fall back to the async Clipboard API. */
+export function copyText(text: string): Promise<boolean> {
+  let ok = false;
+  try {
+    const prev = document.activeElement as HTMLElement | null;
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.setAttribute("aria-hidden", "true");
+    ta.style.cssText = "position:fixed;top:0;left:-9999px;width:1px;height:1px;opacity:0;font-size:16px;-webkit-user-select:text;user-select:text";
+    document.body.appendChild(ta);
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    ok = document.execCommand("copy");
+    ta.remove();
+    if (prev && prev !== document.body && document.contains(prev)) prev.focus({ preventScroll: true });
+  } catch {
+    ok = false;
+  }
+  if (ok) return Promise.resolve(true);
+  if (!navigator.clipboard?.writeText) return Promise.resolve(false);
+  return navigator.clipboard.writeText(text).then(
+    () => true,
+    () => false
+  );
+}
+
 export function haptic() {
   try {
     if ("vibrate" in navigator && navigator.vibrate(10)) return;

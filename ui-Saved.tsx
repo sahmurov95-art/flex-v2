@@ -1,5 +1,6 @@
 /** Saved page (#/saved): everything the user pinned with "Yadda saxla", newest first, searchable. */
 import { useEffect, useState } from "react";
+import { copyText } from "./lib-ux";
 import { api } from "./lib-api";
 import { useApp } from "./state";
 import { jumpToMessage } from "./lib-saved";
@@ -7,13 +8,8 @@ import { IconBookmark, IconCopy, IconTrash, IconChevronRight } from "./ui-Icons"
 
 type Saved = { id: string; text: string; conversationId: string | null; messageId: string | null; createdAt: string; chatTitle: string | null };
 
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
+function copy(text: string) {
+  return copyText(text);
 }
 
 export function SavedPage({ onNavigate }: { onNavigate: (path: string) => void }) {

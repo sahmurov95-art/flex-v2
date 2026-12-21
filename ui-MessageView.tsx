@@ -13,20 +13,12 @@ import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
-import { canSpeak, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
+import { canSpeak, copyText, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
 import { FeatureToggle } from "./ui-Showcase";
 import type { Proposal } from "./ui-Proposal";
 
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** True while this message is being read aloud. */
 function useSpeaking(id: string) {

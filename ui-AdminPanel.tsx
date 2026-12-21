@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { copyText } from "./lib-ux";
 import { AdminToday } from "./ui-AdminToday";
 import type { ReactNode } from "react";
 import { api } from "./lib-api";
@@ -368,7 +369,7 @@ function ApiKeys() {
             <div className="row">
               <button
                 className="btn btn-secondary"
-                onClick={() => navigator.clipboard.writeText(fresh).then(() => toast("Kopyalandı"))}
+                onClick={() => void copyText(fresh).then((ok) => ok && toast("Kopyalandı"))}
               >
                 Kopyala
               </button>

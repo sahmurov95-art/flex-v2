@@ -1,4 +1,5 @@
 import { deliverFile } from "./lib-files";
+import { copyText } from "./lib-ux";
 import { useEffect, useState } from "react";
 import { api, session } from "./lib-api";
 import { useApp } from "./state";
@@ -272,12 +273,7 @@ function Declaration({ rep, q, year }: { rep: Report; q: number; year: number })
     .filter((x) => x !== "")
     .join("\n");
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast("Kopyalandı");
-    } catch {
-      toast("Kopyalamaq alınmadı");
-    }
+    toast((await copyText(text)) ? "Kopyalandı" : "Kopyalamaq alınmadı");
   };
   return (
     <>

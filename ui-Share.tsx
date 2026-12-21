@@ -1,4 +1,5 @@
 import { localizeServer } from "./lib-i18n";
+import { copyText } from "./lib-ux";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import type { Message } from "./lib-api";
@@ -58,7 +59,7 @@ export function ShareDialog({ conversationId, onClose }: { conversationId: strin
       navigator.share({ url: st.url, title: "Flex" }).catch(() => {});
       return;
     }
-    await navigator.clipboard.writeText(st.url).catch(() => {});
+    await copyText(st.url);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
