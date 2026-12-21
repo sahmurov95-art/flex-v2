@@ -1,5 +1,5 @@
 /**
- * Small native-feeling helpers: haptics, read-aloud (the phone's own free voice), text size, answer styles.
+ * Small native-feeling helpers: haptics, read-aloud (natural Gemini voice on paid plans, else the phone's own voice), text size, answer styles.
  */
 
 // ---------------------------------------------------------------------------
@@ -82,7 +82,109 @@ const BCP: Record<string, string> = { az: "az-AZ", en: "en-US", tr: "tr-TR", ru:
 export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
 export const currentlySpeaking = () => speakingId;
 
+// Natural voice (owner 2026-12-22 'robot kimi oxuyur'): Gemini TTS via POST /api/tts for paid plans/admins,
+// played through ONE <audio> unlocked inside the tap (iOS blocks play() after an await otherwise). Any failure or
+// a free plan (403) falls back to the phone's own voice; a 403 switches the natural voice off for this session.
+/** 0.05 s of silence as a real WAV (used only to unlock the audio element inside the tap). */
+const SILENT = (() => {
+  const n = 800, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer);
+  const w = (o: number, t: string) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  let bin = "";
+  b.forEach((x) => (bin += String.fromCharCode(x)));
+  return "data:audio/wav;base64," + btoa(bin);
+})();
+let player: HTMLAudioElement | null = null;
+let naturalOff = false;
+let natGen = 0;
+
+function stopNatural() {
+  natGen++;
+  if (player) {
+    player.onended = null;
+    player.pause();
+  }
+}
+
+async function speakNatural(id: string, text: string, lang: string): Promise<boolean> {
+  const gen = ++natGen;
+  // ≤900-char parts at sentence ends
+  const parts: string[] = [];
+  for (const sent of text.match(/[^.!?。！？]+[.!?。！？]*\s*/g) ?? [text]) {
+    if (parts.length && parts[parts.length - 1].length + sent.length < 900) parts[parts.length - 1] += sent;
+    else parts.push(sent.slice(0, 1000));
+  }
+  const { session } = await import("./lib-api");
+  const fetchPart = (t: string) =>
+    fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}) },
+      body: JSON.stringify({ text: t, lang }),
+    }).then(async (r) => {
+      if (r.status === 403) naturalOff = true;
+      if (!r.ok) throw new Error(String(r.status));
+      return URL.createObjectURL(await r.blob());
+    });
+  let next: Promise<string> | null = fetchPart(parts[0]);
+  for (let i = 0; i < parts.length; i++) {
+    let url: string;
+    try {
+      url = await next!;
+    } catch {
+      return i > 0; // the first part failed → caller uses the phone voice
+    }
+    if (gen !== natGen || speakingId !== id) return true;
+    next = i + 1 < parts.length ? fetchPart(parts[i + 1]) : null;
+    next?.catch(() => {});
+    await new Promise<void>((done) => {
+      player!.onended = () => done();
+      player!.onerror = () => done();
+      player!.src = url;
+      player!.play().catch(() => done());
+    });
+    URL.revokeObjectURL(url);
+    if (gen !== natGen || speakingId !== id) return true;
+  }
+  if (speakingId === id) {
+    speakingId = null;
+    emit();
+  }
+  return true;
+}
+
 export function speak(id: string, markdown: string, lang: string) {
+  if (!canSpeak() && naturalOff) return;
+  if (speakingId === id) {
+    stopNatural();
+    if (canSpeak()) window.speechSynthesis.cancel();
+    speakingId = null;
+    return emit();
+  }
+  stopNatural();
+  if (canSpeak()) window.speechSynthesis.cancel();
+  const plain = plainForSpeech(markdown).slice(0, 12000);
+  if (!plain) return;
+  if (!naturalOff) {
+    // unlock playback inside this tap
+    player ??= new Audio();
+    player.src = SILENT;
+    player.play().catch(() => {});
+    speakingId = id;
+    emit();
+    void speakNatural(id, plain, lang).then((ok) => {
+      if (!ok && speakingId === id) {
+        speakingId = null;
+        speakDevice(id, markdown, lang);
+      }
+    });
+    return;
+  }
+  speakDevice(id, markdown, lang);
+}
+
+function speakDevice(id: string, markdown: string, lang: string) {
   if (!canSpeak()) return;
   const synth = window.speechSynthesis;
   synth.cancel();
@@ -130,8 +232,8 @@ export function speak(id: string, markdown: string, lang: string) {
 }
 
 export function stopSpeaking() {
-  if (!canSpeak()) return;
-  window.speechSynthesis.cancel();
+  stopNatural();
+  if (canSpeak()) window.speechSynthesis.cancel();
   if (speakingId) {
     speakingId = null;
     emit();

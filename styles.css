@@ -1647,11 +1647,8 @@ html[data-text="l"] .thread-inner { font-size: 18.5px; }
 }
 .msg-menu .sheet-row { align-items: center; gap: 14px; }
 .msg-menu-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg-hover); color: var(--text); flex: none; }
-/* On phones the long press opens our menu; text becomes selectable via "Select text". */
-@media (pointer: coarse) {
-  .msg-body, .msg-user .bubble { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-  .msg-body.selecting, .msg-body.selecting *, .msg-user.selecting .bubble { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
-}
+/* iPhone-native text (owner 2026-12-22 'yazıya basanda iPhone paneli açılsın'): pressing message text gives the
+   system selection with its own Copy / Look Up / Translate / Share panel. The interface chrome stays unselectable. */
 /* App feel on phones: no text selection / "Copy" bubble / link preview anywhere in the interface —
    only in fields you type into, and in a message after its menu → "Select text" (copy buttons still work). */
 @media (pointer: coarse) {
@@ -2467,3 +2464,8 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 /* iOS press: the glass dims a touch instead of bouncing */
 .topbar .icon-btn:active, .round-btn:active, .model-btn:active, .mic-btn:active, .send-btn:active, .chip:active, .suggestion:active,
 .btn-secondary:active, .btn-primary:active, .scroll-down:active { opacity: 0.7; }
+
+@media (pointer: coarse) {
+  .msg-body .md, .msg-body .md *, .msg-user .bubble, .msg-user .bubble * { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }
+  .msg-body .md button, .msg-body .md .code-head, .msg-body .md .file-card { -webkit-user-select: none !important; user-select: none !important; }
+}

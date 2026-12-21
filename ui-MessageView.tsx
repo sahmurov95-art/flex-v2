@@ -264,7 +264,6 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
   const { t } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
-  const press = useLongPress(() => m.content && setMenu(true));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.content);
   const [copied, setCopied] = useState(false);
@@ -277,7 +276,7 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
     if (text !== m.content) onEdit?.(m, text);
   };
   return (
-    <div className="msg msg-user" ref={ref} data-mid={m.id} {...press}>
+    <div className="msg msg-user" ref={ref} data-mid={m.id}>
       {menu && (
         <MessageMenu
           preview={m.content}
@@ -369,7 +368,6 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
   const bodyRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   const [pickModel, setPickModel] = useState(false);
-  const press = useLongPress(() => !m.pending && m.kind === "text" && m.content && setMenu(true));
   // Earlier answers kept on "regenerate": ‹ 1/2 › switches between them (null = latest).
   const versions = (Array.isArray(m.meta?.versions) ? m.meta.versions : []) as Array<{ content: string; meta?: { sources?: { url: string; title: string }[] } }>;
   const [ver, setVer] = useState<number | null>(null);
@@ -411,7 +409,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
           ]}
         />
       )}
-      <div className="msg-body" ref={bodyRef} {...press}>
+      <div className="msg-body" ref={bodyRef}>
         {Array.isArray(m.meta?.tools) && m.meta.tools.length > 0 && (
           <div className="tool-trail">
             {[...new Set(m.meta.tools as string[])].map((label, i, arr) => (

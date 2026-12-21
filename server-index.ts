@@ -36,6 +36,7 @@ import { memoryRouter } from "./server-memory.ts";
 import { knowledgeRouter } from "./server-knowledge.ts";
 import { filesRouter } from "./server-files.ts";
 import { savedRouter } from "./server-saved.ts";
+import { readAloudRouter } from "./server-readaloud.ts";
 import { kbRouter } from "./server-kb.ts";
 import { docsRouter } from "./server-docs.ts";
 import { shareRouter } from "./server-share.ts";
@@ -145,6 +146,7 @@ async function main() {
   app.use("/api/knowledge", knowledgeRouter());
   app.use("/api/files", filesRouter());
   app.use("/api/saved", savedRouter());
+  app.use("/api/tts", readAloudRouter());
   app.use("/api/kb", kbRouter());
   app.use("/api/docs", docsRouter());
   // pdf.js worker (Tools → sign/stamp page previews). Served from node_modules, cached for a day.
