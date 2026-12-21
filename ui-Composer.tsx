@@ -63,6 +63,11 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
   // Free plan = conversation only: images, video and code mode open the plans page instead (owner 2026-12-21).
   const paidOnly = !!user && !user.isAdmin && user.plan === "free";
   const toPlans = () => {
+    try {
+      sessionStorage.setItem("flex.planFocus", "plus");
+    } catch {
+      /* private mode */
+    }
     location.hash = "#/settings/credits";
   };
   const [text, setText] = useState("");
@@ -442,7 +447,7 @@ function ModelSheet({
   const moreModels = models.slice(2);
   const [showMore, setShowMore] = useState(() => moreModels.some(([key]) => key === opts.model));
   const modelRow = ([key, label, desc, lock, tier]: (typeof models)[number], sub = false) => (
-    <button key={key} className={`sheet-row${sub ? " sheet-sub" : ""}`} onClick={() => (lock ? goPlans() : (onChange({ model: key }), onClose()))}>
+    <button key={key} className={`sheet-row${sub ? " sheet-sub" : ""}`} onClick={() => (lock ? goPlans(tier === "pro" ? "pro" : "plus") : (onChange({ model: key }), onClose()))}>
       <span className="sheet-text">
         <span className="sheet-title">
           {label}
@@ -459,8 +464,13 @@ function ModelSheet({
     ["deep", "effortDeepDesc", locked],
     ["max", "effortMaxDesc", locked],
   ] as const;
-  const goPlans = () => {
+  const goPlans = (plan: "plus" | "pro" = "plus") => {
     onClose();
+    try {
+      sessionStorage.setItem("flex.planFocus", plan);
+    } catch {
+      /* private mode */
+    }
     location.hash = "#/settings/credits";
   };
   return (
@@ -489,7 +499,7 @@ function ModelSheet({
         <div className="sheet-label">{t("effort")}</div>
         <div className="sheet-group">
           {efforts.map(([key, desc, lock]) => (
-            <button key={key} className="sheet-row" onClick={() => (lock ? goPlans() : onChange({ effort: key }))}>
+            <button key={key} className="sheet-row" onClick={() => (lock ? goPlans("plus") : onChange({ effort: key }))}>
               <span className="sheet-text">
                 <span className="sheet-title">
                   {t(EFFORT_LABEL[key])}

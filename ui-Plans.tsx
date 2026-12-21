@@ -48,6 +48,21 @@ export function PlansSection() {
   // card = Creem (global), local = Epoint / Payriff in AZN.
   const [method, setMethod] = useState<"card" | "local">("card");
   const [busy, setBusy] = useState<string | null>(null);
+  // Opened from a locked model/feature: the plan that unlocks it is scrolled to and highlighted (owner 2026-12-21).
+  const [focusPlan] = useState<string | null>(() => {
+    try {
+      const v = sessionStorage.getItem("flex.planFocus");
+      sessionStorage.removeItem("flex.planFocus");
+      return v;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (!cat || !focusPlan) return;
+    const id = window.setTimeout(() => document.getElementById(`plan-${focusPlan}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 250);
+    return () => window.clearTimeout(id);
+  }, [cat, focusPlan]);
 
   useEffect(() => {
     api<Catalogue>("/billing/plans")
@@ -152,7 +167,7 @@ export function PlansSection() {
                 method === "local" ? pl.id !== "free" && azn > 0
                 : cat.providers.card && pl.purchasable && (!yearly || pl.year);
               return (
-                <div key={pl.id} className={`plan-card${pl.id === "plus" ? " featured" : ""}${isCurrent ? " current" : ""}`}>
+                <div key={pl.id} id={`plan-${pl.id}`} className={`plan-card${pl.id === "plus" ? " featured" : ""}${isCurrent ? " current" : ""}${focusPlan === pl.id ? " plan-focus" : ""}`}>
                   {pl.id === "plus" && <span className="plan-badge">{t("mostPopular")}</span>}
                   <div className="plan-name">{localizeServer(pl.name)}</div>
                   <div className="faint plan-tag">{localizeServer(pl.tagline)}</div>

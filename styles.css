@@ -2416,3 +2416,7 @@ html.sb-moving .tap-glow { display: none; }
 .tier-tag.tier-free { color: #5fbf7f; border-color: rgba(95, 191, 127, 0.4); }
 .tier-tag.tier-pro { color: #a78bfa; border-color: rgba(167, 139, 250, 0.45); }
 .tier-tag.locked { background: var(--text); color: var(--bg); border-color: transparent; }
+
+/* Plans page opened from a locked model: the plan that unlocks it glows for a moment. */
+.plan-card.plan-focus { animation: plan-focus 2.4s ease-out 0.3s 1 both; }
+@keyframes plan-focus { 0%, 45% { box-shadow: 0 0 0 2px #a78bfa, 0 0 28px rgba(167, 139, 250, 0.45); } 100% { box-shadow: 0 0 0 1px var(--border); } }
