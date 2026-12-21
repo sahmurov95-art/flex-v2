@@ -210,14 +210,53 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   const pendingText = useRef("");
   const flushRaf = useRef(0);
-  /** Applies buffered streamed text immediately (before done/error/tool events). */
+  const drainWaiters = useRef<(() => void)[]>([]);
+  const appendText = (add: string) =>
+    patchLast((m) => ({
+      ...m,
+      content: m.content + add,
+      // the answer started → thinking is over: freeze "Thought for N s"
+      meta: m.meta.thinkStartedAt && !m.meta.thinkMs ? { ...m.meta, thinkMs: Date.now() - (m.meta.thinkStartedAt as number) } : m.meta,
+    }));
+  const releaseWaiters = () => {
+    const w = drainWaiters.current;
+    drainWaiters.current = [];
+    w.forEach((f) => f());
+  };
+  /** Typewriter: the model sends big chunks; reveal them a few letters per frame so the text flows instead of jumping
+   *  (owner 2026-12-21 'yazılar axıcı gəlmir'). Speed grows with the backlog, so it never falls far behind. */
+  const revealTick = () => {
+    flushRaf.current = 0;
+    const buf = pendingText.current;
+    if (!buf) return releaseWaiters();
+    let n = document.hidden ? buf.length : buf.length > 1500 ? Math.ceil(buf.length / 14) : Math.min(24, Math.max(2, Math.ceil(buf.length / 20)));
+    if (n < buf.length) {
+      const c = buf.charCodeAt(n - 1);
+      if (c >= 0xd800 && c <= 0xdbff) n++; // don't split an emoji
+    }
+    pendingText.current = buf.slice(n);
+    appendText(buf.slice(0, n));
+    flushRaf.current = requestAnimationFrame(revealTick);
+  };
+  /** Applies buffered streamed text immediately (before error/tool events, on stop). */
   const flushPending = () => {
     if (flushRaf.current) cancelAnimationFrame(flushRaf.current);
     flushRaf.current = 0;
     const add = pendingText.current;
     pendingText.current = "";
-    if (add) patchLast((m) => ({ ...m, content: m.content + add }));
+    if (add) appendText(add);
+    releaseWaiters();
   };
+  /** Resolves when the typewriter has shown everything (instantly if the page is hidden). */
+  const waitDrained = () =>
+    new Promise<void>((resolve) => {
+      if (!pendingText.current || document.hidden) {
+        flushPending();
+        return resolve();
+      }
+      drainWaiters.current.push(resolve);
+      if (!flushRaf.current) flushRaf.current = requestAnimationFrame(revealTick);
+    });
   const patchLast = (fn: (m: Message) => Message) =>
     setMessages((list) => {
       const copy = list.slice();
@@ -271,7 +310,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           temporary: isTemp,
         },
         (ev) => {
-          if (ev.type !== "delta") flushPending();
+          // "done" only touches id/meta, so the typewriter keeps revealing the tail; everything else flushes first.
+          if (ev.type !== "delta" && ev.type !== "done") flushPending();
           if (ev.type === "done") {
             window.dispatchEvent(new Event("flex:usage"));
             playSound("replyDone");
@@ -298,21 +338,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           else if (ev.type === "tool")
             patchLast((m) => ({ ...m, meta: { ...m.meta, tools: [...((m.meta.tools as string[]) ?? []), ev.label] } }));
           else if (ev.type === "delta") {
-            // Coalesce tokens: one re-render per animation frame keeps long answers smooth on phones.
             pendingText.current += ev.text;
-            if (!flushRaf.current)
-              flushRaf.current = requestAnimationFrame(() => {
-                flushRaf.current = 0;
-                const add = pendingText.current;
-                pendingText.current = "";
-                if (add)
-                  patchLast((m) => ({
-                    ...m,
-                    content: m.content + add,
-                    // the answer started → thinking is over: freeze "Thought for N s"
-                    meta: m.meta.thinkStartedAt && !m.meta.thinkMs ? { ...m.meta, thinkMs: Date.now() - (m.meta.thinkStartedAt as number) } : m.meta,
-                  }));
-              });
+            if (!flushRaf.current) flushRaf.current = requestAnimationFrame(revealTick);
           }
           else if (ev.type === "done")
             patchLast((m) => ({
@@ -325,7 +352,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         },
         ctrl.signal
       );
+      // Stay busy until the last letters are on screen, so a new message can't land in the middle of the reveal.
+      if (ctrl.signal.aborted) flushPending();
+      else await waitDrained();
     } catch (e) {
+      flushPending();
       if (!ctrl.signal.aborted) playSound("error");
       patchLast((m) => ({ ...m, pending: false, error: errorText(e) }));
     } finally {

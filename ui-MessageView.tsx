@@ -207,7 +207,35 @@ function onMarkdownClick(e: MouseEvent<HTMLDivElement>) {
   });
 }
 
-const Markdown = memo(function Markdown({ text }: { text: string }) {
+/** Splits Markdown into top-level blocks (blank line outside code fences; lists and indented lines stay together).
+ *  Finished blocks keep their DOM, so a streaming answer only re-renders its last paragraph — no flicker, no lost
+ *  selection, much less work per frame on phones (owner 2026-12-21 'yazışmada axıcı gəlmir'). */
+function splitBlocks(src: string): string[] {
+  const out: string[] = [];
+  let cur: string[] = [];
+  let fence = ""; // open ``` / ~~~ / $$ block
+  let blank = false;
+  let lastText = "";
+  const LIST = /^\s*([-*+]|\d+[.)])\s/;
+  for (const line of src.split("\n")) {
+    const mark = line.trim() === "$$" ? "$$" : (/^\s{0,3}(```|~~~)/.exec(line)?.[1] ?? "");
+    if (!fence && blank && cur.length && line.trim()) {
+      const continues = /^\s/.test(line) || (LIST.test(line) && LIST.test(lastText));
+      if (!continues) {
+        out.push(cur.join("\n").replace(/\n+$/, ""));
+        cur = [];
+      }
+    }
+    cur.push(line);
+    if (mark && (!fence || fence === mark)) fence = fence ? "" : mark;
+    blank = !line.trim();
+    if (!blank && !/^\s/.test(line)) lastText = line;
+  }
+  if (cur.length) out.push(cur.join("\n"));
+  return out.filter((b, i, a) => b.trim() || i === a.length - 1);
+}
+
+const MdBlock = memo(function MdBlock({ text }: { text: string }) {
   const html = useMemo(() => renderMarkdown(text), [text]);
   const ref = useRef<HTMLDivElement>(null);
   // Math (KaTeX) and diagrams (Mermaid) load lazily; wait until streaming pauses before drawing.
@@ -216,7 +244,18 @@ const Markdown = memo(function Markdown({ text }: { text: string }) {
     const tm = setTimeout(() => ref.current && enhanceRendered(ref.current), 250);
     return () => clearTimeout(tm);
   }, [html]);
-  return <div ref={ref} className="md" onClick={onMarkdownClick} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={ref} className="md-b" dangerouslySetInnerHTML={{ __html: html }} />;
+});
+
+const Markdown = memo(function Markdown({ text }: { text: string }) {
+  const blocks = useMemo(() => splitBlocks(text), [text]);
+  return (
+    <div className="md" onClick={onMarkdownClick}>
+      {blocks.map((b, i) => (
+        <MdBlock key={i} text={b} />
+      ))}
+    </div>
+  );
 });
 
 interface Props {
