@@ -122,6 +122,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     // Opened before (or prefetched on touch): show it instantly, refresh quietly in the background.
     const hit = cachedChat(conversationId);
     stickRef.current = true;
+    anchorRef.current = false;
+    anchoredFor.current = null;
     if (hit) {
       setMessages(hit.messages);
       setTitle(hit.title);
@@ -202,10 +204,33 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     if (c) setTitle(c.title);
   }, [conversations, conversationId, setTitle]);
 
-  // Auto-scroll while the user is near the bottom.
+  // Claude-style calm thread (owner 2026-12-21 'mesaj gələndə titrəyir, gözüm ağrıyır'): after sending, the
+  // user's message glides to the top once and the answer writes into the empty space below it — the screen does
+  // NOT follow every new line. A spacer keeps that space so nothing jumps; it shrinks as the answer grows.
+  // Opening a chat still lands at the bottom (stickRef).
+  const anchorRef = useRef(false);
+  const anchoredFor = useRef<Element | null>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
+    const sp = spacerRef.current;
+    if (!el || !sp) return;
+    if (anchorRef.current) {
+      const users = el.querySelectorAll(".msg-user");
+      const u = users[users.length - 1] as HTMLElement | undefined;
+      if (!u) return;
+      // never collapse the spacer first: a shorter page would clamp scrollTop and make the screen jump
+      const top = u.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 10;
+      const below = el.scrollHeight - sp.offsetHeight - top;
+      sp.style.height = `${Math.max(0, el.clientHeight - below)}px`;
+      if (anchoredFor.current !== u) {
+        anchoredFor.current = u;
+        el.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }
+      return;
+    }
+    sp.style.height = "0px";
+    if (stickRef.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
   const pendingText = useRef("");
@@ -291,7 +316,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setBusy(true);
-    stickRef.current = true;
+    anchorRef.current = true;
+    stickRef.current = false;
     try {
       await streamChat(
         {
@@ -462,7 +488,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       pending: true,
     };
     setMessages((list) => [...list, userMsg, pending]);
-    stickRef.current = true;
+    anchorRef.current = true;
+    stickRef.current = false;
     playSound("send");
 
     if (mode === "image") runImage(text, attachment);
@@ -670,8 +697,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         ref={scrollRef}
         onScroll={(e) => {
           const el = e.currentTarget;
-          const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-          stickRef.current = gap < 120;
+          const sp = spacerRef.current?.offsetHeight ?? 0;
+          const gap = el.scrollHeight - sp - el.scrollTop - el.clientHeight;
+          if (!anchorRef.current) stickRef.current = gap < 120;
           setShowDown(gap > 400);
         }}
       >
@@ -699,13 +727,17 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
               onFeedback={m.role === "assistant" && isSaved(m) ? onFeedback : undefined}
             />
           ))}
+          <div ref={spacerRef} className="thread-spacer" aria-hidden="true" />
         </div>
       </div>
       {showDown && (
         <button
           className="scroll-down"
           aria-label={t("scrollDown")}
-          onClick={() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })}
+          onClick={() => {
+            const el = scrollRef.current;
+            if (el) el.scrollTo({ top: el.scrollHeight - (spacerRef.current?.offsetHeight ?? 0) - el.clientHeight + 24, behavior: "smooth" });
+          }}
         >
           <IconArrowDown size={18} />
         </button>
