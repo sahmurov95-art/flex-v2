@@ -569,6 +569,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const [ask, setAsk] = useState<{ text: string; x: number; y: number; mid?: string } | null>(null);
   useEffect(() => {
     let tm = 0;
+    // Phones use the iPhone's own selection panel (Copy / Look Up / Translate / Share); a second floating bar of ours
+    // sat on top of it (owner 2026-12-22 screenshot), so the "Ask Flex" bar is computer-only.
+    if (matchMedia("(pointer: coarse)").matches) return;
     const on = () => {
       window.clearTimeout(tm);
       tm = window.setTimeout(() => {
