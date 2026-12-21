@@ -9,6 +9,7 @@
 import { config } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { revenueThisMonth } from "./server-billing.ts";
+import { CHAT_MODELS } from "./server-ai.ts";
 
 export type UsageKind = "chat" | "api" | "image" | "image_studio" | "image_openai" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_claude_fable" | "chat_claude_haiku" | "chat_openai";
 
@@ -40,6 +41,8 @@ export function addTokens(acc: { input: number; output: number }, meta: any) {
 export interface Prices {
   textInputPerM: number; // $ per 1M input tokens (chat + api)
   textOutputPerM: number; // $ per 1M output tokens
+  textProInPerM: number; // Flex Pro (Gemini Pro), $ per 1M input tokens — pricier than Flash
+  textProOutPerM: number;
   image: number; // $ per image (Gemini)
   imageStudio: number; // $ per image (fal.ai)
   imageOpenAI: number; // $ per image (OpenAI GPT Image, medium quality)
@@ -86,6 +89,8 @@ const DEFAULTS_VERSION = 6;
 const DEFAULT_PRICES: Prices = {
   textInputPerM: 0.5,
   textOutputPerM: 3,
+  textProInPerM: 2,
+  textProOutPerM: 12,
   image: 0.04,
   imageStudio: 0.03,
   imageOpenAI: 0.05,
@@ -301,6 +306,38 @@ function costOf(kind: UsageKind, r: { input: number; output: number; units: numb
     case "chat_openai":
       return (r.input / 1e6) * p.openaiInPerM + (r.output / 1e6) * p.openaiOutPerM;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Per-user monthly AI cost (chat + voice) — the base of the plan budget guard (Plan.usageCapUsd in server-billing).
+// Images/videos are left out: they are paid with credits, which are budgeted on their own.
+// ---------------------------------------------------------------------------
+const BUDGET_KINDS: UsageKind[] = ["chat", "chat_claude", "chat_claude_opus", "chat_claude_fable", "chat_claude_haiku", "chat_openai", "voice"];
+const userCostCache = new Map<string, { at: number; usd: number }>();
+
+export async function userMonthCostUsd(userId: string): Promise<number> {
+  const hit = userCostCache.get(userId);
+  if (hit && Date.now() - hit.at < 30_000) return hit.usd;
+  const p = (await getCostSettings()).prices;
+  const rows = await q<{ kind: UsageKind; model: string; input: string; output: string; units: string }>(
+    `select kind, model, coalesce(sum(input_tokens), 0)::text as input, coalesce(sum(output_tokens), 0)::text as output,
+            coalesce(sum(units), 0)::text as units
+       from ai_usage
+      where user_id = $1 and kind = any($2::text[]) and created_at >= date_trunc('month', now())
+      group by kind, model`,
+    [userId, BUDGET_KINDS]
+  );
+  const pro = CHAT_MODELS["flex-pro"].id;
+  let usd = 0;
+  for (const r of rows) {
+    const v = { input: Number(r.input), output: Number(r.output), units: Number(r.units) };
+    // Gemini Pro costs several times Flash — price it as Pro so the budget is not underestimated.
+    if (r.kind === "chat" && r.model === pro) usd += (v.input / 1e6) * (p.textProInPerM ?? 2) + (v.output / 1e6) * (p.textProOutPerM ?? 12);
+    else usd += costOf(r.kind, v, p);
+  }
+  userCostCache.set(userId, { at: Date.now(), usd });
+  if (userCostCache.size > 5000) userCostCache.clear();
+  return usd;
 }
 
 async function runwayBalance(): Promise<number | null> {

@@ -6,6 +6,8 @@ import { IconPlus, IconTrash } from "./ui-Icons";
 interface Prices {
   textInputPerM: number;
   textOutputPerM: number;
+  textProInPerM: number;
+  textProOutPerM: number;
   image: number;
   imageStudio: number;
   imageOpenAI: number;
@@ -60,6 +62,8 @@ const METHOD: Record<Subscription["method"], string> = { auto: "Avtomatik (kartd
 const PRICE_FIELDS: Array<[keyof Prices, string]> = [
   ["textInputPerM", "Mətn — giriş, 1M token"],
   ["textOutputPerM", "Mətn — çıxış, 1M token"],
+  ["textProInPerM", "Flex Pro — giriş, 1M token"],
+  ["textProOutPerM", "Flex Pro — çıxış, 1M token"],
   ["image", "Şəkil (Gemini), 1 ədəd"],
   ["imageStudio", "Studio şəkil (fal.ai), 1 ədəd"],
   ["imageOpenAI", "Şəkil (OpenAI GPT Image), 1 ədəd"],

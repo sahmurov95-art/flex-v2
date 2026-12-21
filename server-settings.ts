@@ -26,7 +26,7 @@ export interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  pricing: { starterFreeCredits: 25, imageCreditCost: 3, videoCreditCost: 150, runwayVideoCreditCost: 40 },
+  pricing: { starterFreeCredits: 25, imageCreditCost: 4, videoCreditCost: 150, runwayVideoCreditCost: 60 },
   engines: {
     imagePrimary: true,
     imageStudio: true,
@@ -58,8 +58,9 @@ export async function loadSettings(): Promise<void> {
   let migrated = false;
   // Earlier defaults (8 → 100 per video, 2 per image) left little or negative margin; move them to the current defaults.
   if (cache.pricing.videoCreditCost === 8 || cache.pricing.videoCreditCost === 100) (cache.pricing.videoCreditCost = DEFAULTS.pricing.videoCreditCost), (migrated = true);
-  if (cache.pricing.imageCreditCost === 2) (cache.pricing.imageCreditCost = DEFAULTS.pricing.imageCreditCost), (migrated = true);
-  if (cache.pricing.runwayVideoCreditCost === 20) (cache.pricing.runwayVideoCreditCost = DEFAULTS.pricing.runwayVideoCreditCost), (migrated = true);
+  // 2026-12-21 loss-proofing: image 3 → 4 (GPT Image ≈ $0.05), Runway 40 → 60 per 5 s (≈ $0.60) unless the admin chose others.
+  if (cache.pricing.imageCreditCost === 2 || cache.pricing.imageCreditCost === 3) (cache.pricing.imageCreditCost = DEFAULTS.pricing.imageCreditCost), (migrated = true);
+  if (cache.pricing.runwayVideoCreditCost === 20 || cache.pricing.runwayVideoCreditCost === 40) (cache.pricing.runwayVideoCreditCost = DEFAULTS.pricing.runwayVideoCreditCost), (migrated = true);
   if (migrated && row) await saveSettings({});
 }
 

@@ -21,7 +21,7 @@ import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { fulfilPurchase, localGateways, priceOf } from "./server-gateways.ts";
 import { createCreemOrder, creemCheckout, ensureCreemWallet, creemConfigured, creemTestMode, creemWebhookRouter } from "./server-creem.ts";
 
-export type PlanId = "free" | "plus" | "pro";
+export type PlanId = "free" | "plus" | "pro" | "max";
 
 export interface Plan {
   id: PlanId;
@@ -35,6 +35,12 @@ export interface Plan {
   dailyMessages: number;
   proModel: boolean;
   voiceMinutes: number; // per month
+  /**
+   * Monthly AI budget in USD for chat + voice (Gemini, Claude, GPT, Live) per user. At 60 % the user is moved to the
+   * cheap Flex Flash; at 100 % chat/voice stop until the next month. Plan credits (images/video) are budgeted
+   * separately: credits × ~$0.016 worst case + this cap stays ≤ ~80 % of the price after Creem's fee (owner 2026-12-21).
+   */
+  usageCapUsd: number;
   features: string[];
   priceIdMonth: string;
   priceIdYear: string;
@@ -77,6 +83,7 @@ const DEFAULTS: BillingSettings = {
       dailyMessages: 40,
       proModel: false,
       voiceMinutes: 15,
+      usageCapUsd: 0.7,
       features: ["Flex Flash ilə söhbət", "Hər ay 20 kredit (şəkil/video)", "Gündə 40 mesaj", "Ayda 15 dəq səsli söhbət", "PDF və fayl oxuma"],
       priceIdMonth: "",
       priceIdYear: "",
@@ -90,11 +97,12 @@ const DEFAULTS: BillingSettings = {
       priceYearUsd: 99,
       priceMonthAzn: 17,
       priceYearAzn: 170,
-      monthlyCredits: 400,
-      dailyMessages: 500,
+      monthlyCredits: 200,
+      dailyMessages: 300,
       proModel: true,
-      voiceMinutes: 300,
-      features: ["Flex Pro — ən güclü model", "Hər ay 400 kredit", "Gündə 500 mesaj", "Ayda 300 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"],
+      voiceMinutes: 60,
+      usageCapUsd: 4,
+      features: ["Flex Pro və Claude (Sonnet, Opus, Haiku)", "Hər ay 200 kredit", "Gündə 300 mesaj", "Ayda 60 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"],
       priceIdMonth: "",
       priceIdYear: "",
       enabled: true,
@@ -107,11 +115,30 @@ const DEFAULTS: BillingSettings = {
       priceYearUsd: 249,
       priceMonthAzn: 42,
       priceYearAzn: 420,
-      monthlyCredits: 1200,
-      dailyMessages: 2000,
+      monthlyCredits: 500,
+      dailyMessages: 1000,
       proModel: true,
-      voiceMinutes: 1200,
-      features: ["Plus-dakı hər şey", "Hər ay 1200 kredit", "Gündə 2000 mesaj", "Ayda 1200 dəq səsli söhbət", "Runway video", "Yeni funksiyalara ilk giriş"],
+      voiceMinutes: 200,
+      usageCapUsd: 11,
+      features: ["Plus-dakı hər şey", "Claude Fable 5.2 — ən güclü model", "Hər ay 500 kredit", "Gündə 1000 mesaj", "Ayda 200 dəq səsli söhbət", "Runway video"],
+      priceIdMonth: "",
+      priceIdYear: "",
+      enabled: true,
+    },
+    {
+      id: "max",
+      name: "Max",
+      tagline: "Ən güclü modellərlə hər gün çox işləyənlər üçün",
+      priceMonthUsd: 99.99,
+      priceYearUsd: 999,
+      priceMonthAzn: 170,
+      priceYearAzn: 1700,
+      monthlyCredits: 2500,
+      dailyMessages: 3000,
+      proModel: true,
+      voiceMinutes: 600,
+      usageCapUsd: 36,
+      features: ["Pro-dakı hər şey", "Pro-dan ~3 dəfə çox Claude Fable və Opus", "Hər ay 2500 kredit", "Gündə 3000 mesaj", "Ayda 600 dəq səsli söhbət", "Yeni funksiyalara ilk giriş"],
       priceIdMonth: "",
       priceIdYear: "",
       enabled: true,
@@ -130,7 +157,21 @@ let cache: BillingSettings | null = null;
 export async function getBilling(): Promise<BillingSettings> {
   if (cache) return cache;
   const row = await one<{ value: Partial<BillingSettings> }>("select value from settings where key = 'billing'");
-  const plans = DEFAULTS.plans.map((d) => ({ ...d, ...(row?.value?.plans?.find((p) => p.id === d.id) ?? {}), id: d.id }));
+  // Values the owner never changed (still the old launch defaults) move to the new, loss-proof defaults (2026-12-21).
+  const OLD: Record<string, Partial<Plan>> = {
+    plus: { monthlyCredits: 400, dailyMessages: 500, voiceMinutes: 300 },
+    pro: { monthlyCredits: 1200, dailyMessages: 2000, voiceMinutes: 1200 },
+  };
+  const OLD_FEATURES: Record<string, string> = {
+    plus: JSON.stringify(["Flex Pro — ən güclü model", "Hər ay 400 kredit", "Gündə 500 mesaj", "Ayda 300 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"]),
+    pro: JSON.stringify(["Plus-dakı hər şey", "Hər ay 1200 kredit", "Gündə 2000 mesaj", "Ayda 1200 dəq səsli söhbət", "Runway video", "Yeni funksiyalara ilk giriş"]),
+  };
+  const plans = DEFAULTS.plans.map((d) => {
+    const saved: Partial<Plan> = { ...(row?.value?.plans?.find((p) => p.id === d.id) ?? {}) };
+    for (const [k, v] of Object.entries(OLD[d.id] ?? {})) if ((saved as Record<string, unknown>)[k] === v) delete (saved as Record<string, unknown>)[k];
+    if (saved.features && JSON.stringify(saved.features) === OLD_FEATURES[d.id]) delete saved.features;
+    return { ...d, ...saved, id: d.id };
+  });
   const packs = (row?.value?.packs ?? DEFAULTS.packs).map((p) => ({ ...DEFAULTS.packs[0], ...p }));
   const team = { enabled: false, plusProduct: "", proProduct: "", ...(row?.value?.team ?? {}) };
   cache = { plans, packs, team };
@@ -160,6 +201,7 @@ export async function saveBilling(input: Partial<BillingSettings>): Promise<Bill
       dailyMessages: Math.round(n(i.dailyMessages, 1_000_000)),
       proModel: Boolean(i.proModel),
       voiceMinutes: Math.round(n(i.voiceMinutes, 1_000_000)),
+      usageCapUsd: i.usageCapUsd == null ? p.usageCapUsd : n(i.usageCapUsd, 100_000),
       features: Array.isArray(i.features) ? i.features.map((f) => s(f, 80)).filter(Boolean).slice(0, 10) : p.features,
       priceIdMonth: productRef(i.priceIdMonth),
       priceIdYear: productRef(i.priceIdYear),
@@ -199,7 +241,7 @@ export interface BillingUser {
 export async function planOf(u: Pick<UserRow, "email"> & Partial<BillingUser>): Promise<Plan> {
   const b = await getBilling();
   const free = b.plans.find((p) => p.id === "free")!;
-  if (isAdminEmail(u.email)) return { ...b.plans.find((p) => p.id === "pro")!, dailyMessages: 1_000_000, voiceMinutes: 1_000_000 };
+  if (isAdminEmail(u.email)) return { ...b.plans.find((p) => p.id === "pro")!, dailyMessages: 1_000_000, voiceMinutes: 1_000_000, usageCapUsd: 1_000_000 };
   const active = u.plan && u.plan !== "free" && u.plan_until && new Date(u.plan_until).getTime() > Date.now();
   return (active && b.plans.find((p) => p.id === u.plan)) || free;
 }
@@ -231,6 +273,16 @@ export async function assertDailyMessages(u: UserRow): Promise<void> {
   );
   if ((r?.n ?? 0) >= plan.dailyMessages)
     throw new HttpError(429, `Bu günün mesaj limiti (${plan.dailyMessages}) doldu. Sabah yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.`, "PLAN_LIMIT");
+}
+
+/** Where the user stands against this month's AI budget for chat + voice (see Plan.usageCapUsd). Admins: always ok. */
+export async function usageBudget(u: UserRow): Promise<{ state: "ok" | "economy" | "over"; spent: number; cap: number }> {
+  const plan = await planOf(u as UserRow & BillingUser);
+  if (isAdminEmail(u.email)) return { state: "ok", spent: 0, cap: plan.usageCapUsd };
+  const cap = Number(plan.usageCapUsd) > 0 ? Number(plan.usageCapUsd) : 1;
+  const { userMonthCostUsd } = await import("./server-costs.ts");
+  const spent = await userMonthCostUsd(u.id).catch(() => 0);
+  return { state: spent >= cap ? "over" : spent >= cap * 0.6 ? "economy" : "ok", spent, cap };
 }
 
 export async function voiceMinutesLeft(u: UserRow): Promise<number> {
@@ -476,7 +528,7 @@ export function billingRouter(): Router {
       }
       const planId = String(req.body?.plan ?? "") as PlanId;
       const months = Math.round(Number(req.body?.months));
-      if (!UUID_RE.test(userId) || !["free", "plus", "pro"].includes(planId) || !(months >= 0 && months <= 36)) throw new HttpError(400, "Yanlış sorğu.");
+      if (!UUID_RE.test(userId) || !["free", "plus", "pro", "max"].includes(planId) || !(months >= 0 && months <= 36)) throw new HttpError(400, "Yanlış sorğu.");
       if (planId === "free" || months === 0) {
         await q("update users set plan = 'free', plan_until = null where id = $1", [userId]);
       } else {

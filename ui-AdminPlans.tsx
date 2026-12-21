@@ -3,7 +3,7 @@ import { api } from "./lib-api";
 import { useApp } from "./state";
 
 interface Plan {
-  id: "free" | "plus" | "pro";
+  id: "free" | "plus" | "pro" | "max";
   name: string;
   tagline: string;
   priceMonthUsd: number;
@@ -14,6 +14,7 @@ interface Plan {
   dailyMessages: number;
   proModel: boolean;
   voiceMinutes: number;
+  usageCapUsd: number;
   features: string[];
   priceIdMonth: string;
   priceIdYear: string;
@@ -48,6 +49,7 @@ const NUM: Array<[keyof Plan, string]> = [
   ["monthlyCredits", "Kredit / ay"],
   ["dailyMessages", "Mesaj / gün"],
   ["voiceMinutes", "Səs dəq / ay"],
+  ["usageCapUsd", "AI büdcəsi $ / ay (çat+səs)"],
 ];
 
 /** Settings → Planlar (admin): prices, limits, Lemon Squeezy variant IDs, manual plan grants. */
@@ -215,6 +217,7 @@ export function AdminPlans() {
           <input className="input" style={{ flex: "2 1 200px" }} placeholder="istifadəçinin e-poçtu" value={grant.email} onChange={(e) => setGrant({ ...grant, email: e.target.value })} />
           <select className="input" style={{ flex: "1 1 90px" }} value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}>
             <option value="plus">Plus</option>
+            <option value="max">Max</option>
             <option value="pro">Pro</option>
           </select>
           <input className="input" style={{ flex: "0 1 80px" }} type="number" min="0" max="36" value={grant.months} onChange={(e) => setGrant({ ...grant, months: Number(e.target.value) })} />

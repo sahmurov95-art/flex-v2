@@ -28,7 +28,7 @@ import { partnerModel, streamPartner } from "./server-providers.ts";
 import { memoryPrompt, updateMemory } from "./server-memory.ts";
 import { knowledgePrompt, learnFromFeedback } from "./server-knowledge.ts";
 import { projectPrompt, userProjectId } from "./server-projects.ts";
-import { assertDailyMessages, planOf } from "./server-billing.ts";
+import { assertDailyMessages, planOf, usageBudget } from "./server-billing.ts";
 import type { Proposal } from "./server-connectors.ts";
 import { recordError } from "./server-system.ts";
 
@@ -349,23 +349,28 @@ export function chatRouter(): Router {
       const code = Boolean(body.code);
       await assertDailyMessages(user);
       const plan = await planOf(user);
+      // Monthly AI budget (loss guard): past 60 % only the cheap Flex Flash, at 100 % chat waits for next month.
+      const aiBudget = await usageBudget(user);
+      if (aiBudget.state === "over")
+        throw new HttpError(429, "Bu ayın AI istifadə limiti doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "USAGE_CAP");
+      const economy = aiBudget.state === "economy";
       const wantsPro = code || body.model === "flex-pro";
       // Flex Pro is a paid feature: free users quietly get Flex Flash.
-      const modelKey: ChatModelKey = wantsPro && plan.proModel ? "flex-pro" : "flex-flash";
+      const modelKey: ChatModelKey = wantsPro && plan.proModel && !economy ? "flex-pro" : "flex-flash";
       const model = CHAT_MODELS[modelKey];
       // Effort (thinking depth): fast / balanced / deep / max. Deep & max are paid; old clients send think=true.
       const EFFORTS = ["fast", "balanced", "deep", "max"] as const;
       type Effort = (typeof EFFORTS)[number];
       let effort: Effort = EFFORTS.includes(body.effort) ? body.effort : body.think ? "max" : "balanced";
-      if ((effort === "deep" || effort === "max") && !plan.proModel) effort = "balanced";
+      if ((effort === "deep" || effort === "max") && (!plan.proModel || economy)) effort = "balanced";
       const think = effort === "deep" || effort === "max";
       const research = Boolean(body.research);
       // Python sandbox (Gemini code execution). Can't be combined with web search or connector tools.
       const analyze = Boolean(body.analyze) && !research;
       const regenerate = Boolean(body.regenerate);
       // Partner model (Claude / GPT): paid plans only, plain chat (search / Python stay on Gemini).
-      const picked = plan.proModel && !research && !analyze ? partnerModel(body.model) : null;
-      const partner = picked && picked.proOnly && plan.id !== "pro" ? null : picked; // Fable: Pro plan only
+      const picked = plan.proModel && !research && !analyze && !economy ? partnerModel(body.model) : null;
+      const partner = picked && picked.proOnly && plan.id !== "pro" && plan.id !== "max" ? null : picked; // Fable: Pro / Max only
 
       let userMessageId: string | null = null;
       const fileName = attachment?.name ? String(attachment.name).replace(/[\r\n]/g, " ").slice(0, 120) : "";

@@ -412,7 +412,7 @@ function ModelSheet({
     ["flex-flash", t("modelFlash"), t("modelFlashDesc"), false],
     // Partner models appear only when the admin enabled them; paid plans only.
     ...(config?.partnerModels ?? []).map(
-      (m) => [m.key, m.label, lang === "az" ? m.desc.az : fromEn(m.desc.en, lang), locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro")] as const
+      (m) => [m.key, m.label, lang === "az" ? m.desc.az : fromEn(m.desc.en, lang), locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro" && user.plan !== "max")] as const
     ),
   ];
   const efforts = [

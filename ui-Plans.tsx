@@ -7,7 +7,7 @@ import { ShowcaseStrip } from "./ui-Showcase";
 import { isIosApp } from "./lib-native";
 
 export interface PublicPlan {
-  id: "free" | "plus" | "pro";
+  id: "free" | "plus" | "pro" | "max";
   name: string;
   tagline: string;
   priceMonthUsd: number;

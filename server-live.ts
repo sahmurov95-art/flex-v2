@@ -8,7 +8,7 @@ import { getSettings } from "./server-settings.ts";
 import { logUsage } from "./server-store.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { readVoiceToken, voicePrompt } from "./server-v1.ts";
-import { voiceMinutesLeft } from "./server-billing.ts";
+import { usageBudget, voiceMinutesLeft } from "./server-billing.ts";
 import { liveStatus, recordError } from "./server-system.ts";
 
 /** Gemini's prebuilt voices offered in the app (Settings / voice screen). */
@@ -321,6 +321,11 @@ export function attachLive(server: http.Server): void {
         }
         if (!getSettings().engines.voice) {
           send({ type: "error", error: "Səsli rejim hazırda söndürülüb." });
+          return shutdown();
+        }
+        // Voice is the priciest chat path: it needs budget left below the 60 % mark (loss guard).
+        if ((await usageBudget(user)).state !== "ok") {
+          send({ type: "error", error: "Bu ayın AI istifadə limiti doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik." });
           return shutdown();
         }
         if ((await voiceMinutesLeft(user)) <= 0) {

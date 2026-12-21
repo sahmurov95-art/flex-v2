@@ -170,7 +170,7 @@ export function UsageBanner({ tick }: { tick: number }) {
   return (
     <div className={`usage-banner${left === 0 ? " out" : ""}`}>
       <span>{left === 0 ? t("usageBannerOut").replace("{t}", when) : t("usageBannerLeft").replace("{n}", String(left)).replace("{t}", when)}</span>
-      {!isIosApp() && u.plan.id !== "pro" && <a href="#/settings/credits">{t("upgrade")}</a>}
+      {!isIosApp() && u.plan.id !== "pro" && u.plan.id !== "max" && <a href="#/settings/credits">{t("upgrade")}</a>}
     </div>
   );
 }
