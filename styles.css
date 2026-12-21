@@ -2374,3 +2374,6 @@ html.fv-open, html.fv-open body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .doc-thumb .ft-page { transform: none; } }
 
 .md .file-card { overflow: visible; }
+/* Send / voice button (owner 2026-12-21): the light-sweep band spilled outside the round button
+   (it needs overflow:visible for the tap ring), showing a slanted shine at its top-left. No sweep here. */
+.send-btn::before, .send-btn:not(:disabled)::before, .send-btn:not(:disabled):active::before { content: none !important; display: none !important; animation: none !important; }
