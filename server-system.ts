@@ -5,6 +5,7 @@
 import { ai, CHAT_MODELS, IMAGE_MODEL, LIVE_MODELS, VIDEO_MODEL, errorText } from "./server-ai.ts";
 import { config } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
+import { getSettings } from "./server-settings.ts";
 
 // ---------------------------------------------------------------------------
 // Runtime signals collected by other modules
@@ -90,6 +91,21 @@ export async function systemReport(force = false): Promise<unknown> {
   const mem = process.memoryUsage();
   const commit = env("RAILWAY_GIT_COMMIT_SHA");
   const repo = env("RAILWAY_GIT_REPO_OWNER") && env("RAILWAY_GIT_REPO_NAME") ? `${env("RAILWAY_GIT_REPO_OWNER")}/${env("RAILWAY_GIT_REPO_NAME")}` : "";
+
+  // Partner keys are checked with the free "list models" call (no tokens, no cost), so a wrong key shows red.
+  const anthropicKey = env("ANTHROPIC_API_KEY") ? process.env.ANTHROPIC_API_KEY!.trim() : "";
+  const openaiKey = env("OPENAI_API_KEY") ? process.env.OPENAI_API_KEY!.trim() : "";
+  const probe = (url: string, headers: Record<string, string>) =>
+    timed(async () => {
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(6000) });
+      if (!r.ok) throw new Error(`${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
+      return true;
+    }, 6000);
+  const [anthropic, openai] = await Promise.all([
+    anthropicKey ? probe("https://api.anthropic.com/v1/models?limit=1", { "x-api-key": anthropicKey, "anthropic-version": "2023-06-01" }) : Promise.resolve(null),
+    openaiKey ? probe("https://api.openai.com/v1/models", { Authorization: `Bearer ${openaiKey}` }) : Promise.resolve(null),
+  ]);
+  const eng = getSettings().engines;
 
   const [dbPing, dbStats, gemini, keys] = await Promise.all([
     timed(() => q("select 1")),
@@ -189,6 +205,33 @@ export async function systemReport(force = false): Promise<unknown> {
       provider: "fal.ai",
       state: config.falKey ? "ok" : "off",
       details: [{ label: "API açarı", value: config.falKey ? "Quraşdırılıb" : "Qoşulmayıb (istəyə bağlı)" }],
+    },
+    {
+      id: "anthropic",
+      name: "Claude (Anthropic)",
+      role: "Tərəfdaş çat modelləri: Fable 5.2 (Pro), Opus 5.5, Sonnet 5.5, Haiku 5.5 — pullu planlarda",
+      provider: "Anthropic API",
+      state: !anthropic ? "off" : !anthropic.ok ? "down" : eng.chatClaude ? "ok" : "warn",
+      latencyMs: anthropic?.ok ? anthropic.ms : undefined,
+      details: [
+        { label: "API açarı", value: !anthropicKey ? "Qoşulmayıb (ANTHROPIC_API_KEY)" : anthropic?.ok ? "Quraşdırılıb, işləyir" : "Quraşdırılıb, amma işləmir" },
+        { label: "Mühərrik", value: eng.chatClaude ? "Açıq" : "Söndürülüb — Admin → Mühərriklər → Claude modelləri" },
+        ...(anthropic && !anthropic.ok ? [{ label: "Xəta", value: anthropic.error.slice(0, 160) }] : []),
+      ],
+    },
+    {
+      id: "openai",
+      name: "OpenAI",
+      role: "Ən güclü şəkil (GPT Image) və pullu planlarda GPT çat",
+      provider: "OpenAI API",
+      state: !openai ? "off" : !openai.ok ? "down" : "ok",
+      latencyMs: openai?.ok ? openai.ms : undefined,
+      details: [
+        { label: "API açarı", value: !openaiKey ? "Qoşulmayıb (OPENAI_API_KEY)" : openai?.ok ? "Quraşdırılıb, işləyir" : "Quraşdırılıb, amma işləmir" },
+        { label: "GPT Image", value: eng.imageOpenAI !== false ? "Açıq" : "Söndürülüb" },
+        { label: "GPT çat", value: eng.chatOpenAI ? "Açıq" : "Söndürülüb" },
+        ...(openai && !openai.ok ? [{ label: "Xəta", value: openai.error.slice(0, 160) }] : []),
+      ],
     },
     {
       id: "runway",
