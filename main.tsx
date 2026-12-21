@@ -24,10 +24,18 @@ if (standalone) {
     maxH = Math.max(maxH, window.innerHeight);
     // iOS standalone reports innerHeight ~status-bar taller than the visual viewport even with no keyboard;
     // only a gap bigger than that is the keyboard.
-    const gap = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    // Keyboard height = layout viewport − visual viewport. (Do NOT subtract offsetTop: when iOS pans the
+    // page up to reveal the focused field, offsetTop grows by about the keyboard height and the old formula
+    // read "no keyboard", leaving the message box hidden under it.)
+    const gap = vv ? Math.max(0, Math.round(window.innerHeight - vv.height)) : 0;
     const kb = gap > 150 ? gap : 0;
-    document.documentElement.style.setProperty("--kb", `${kb}px`);
-    document.documentElement.classList.toggle("kb-open", kb > 0);
+    const de = document.documentElement;
+    de.style.setProperty("--kb", `${kb}px`);
+    // While the keyboard is open, pin the app exactly onto the visible area (top = how far iOS panned,
+    // height = what is left above the keyboard), so the composer always sits right above the keyboard.
+    de.style.setProperty("--vv-top", `${kb && vv ? Math.round(vv.offsetTop) : 0}px`);
+    de.style.setProperty("--vv-h", `${kb && vv ? Math.round(vv.height) : 0}px`);
+    de.classList.toggle("kb-open", kb > 0);
     if (window.scrollY) window.scrollTo(0, 0);
     return kb;
   };
@@ -58,6 +66,12 @@ if (standalone) {
     if (!sync()) setTimeout(heal, 140);
   });
   vv?.addEventListener("scroll", sync);
+  // iOS sometimes reports the keyboard a moment after focus without a resize event.
+  document.addEventListener("focusin", () => {
+    sync();
+    setTimeout(sync, 80);
+    setTimeout(sync, 350);
+  });
   window.addEventListener("resize", sync);
   document.addEventListener("focusout", () => setTimeout(heal, 140));
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && setTimeout(heal, 200));

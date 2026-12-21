@@ -832,6 +832,7 @@ a.file-chip:hover { background: var(--bg-hover); }
    and move up with the keyboard. */
 html.standalone, html.standalone body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 html.standalone #root { position: fixed; top: 0; left: 0; right: 0; bottom: var(--kb, 0px); height: auto; }
+html.standalone.kb-open #root { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }
 @media (max-width: 820px) {
   html.standalone .composer-wrap,
   html.standalone .welcome .composer-wrap { padding: 0 12px max(14px, calc(var(--safe-bottom) + 4px)); }
