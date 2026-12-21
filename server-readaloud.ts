@@ -14,6 +14,8 @@ import { planOf, usageBudget } from "./server-billing.ts";
 import { ah, HttpError, rateLimit } from "./server-http.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { isTtsVoice, synthesize, TTS_MAX_CHARS } from "./server-tts.ts";
+import { errorText } from "./server-ai.ts";
+import { recordError } from "./server-system.ts";
 
 export function readAloudRouter(): Router {
   const r = express.Router();
@@ -40,6 +42,10 @@ export function readAloudRouter(): Router {
         const { mp3, seconds } = await synthesize(text, lang, voice, abort.signal);
         recordAiUsage({ kind: "voice", model: "gemini-tts", units: seconds / 60, userId: user.id });
         res.status(200).set({ "Content-Type": "audio/mpeg", "Content-Length": String(mp3.length), "Cache-Control": "no-store" }).end(mp3);
+      } catch (err) {
+        recordError("səsli-oxu", err);
+        // admins see the provider's reason (diagnosis from the phone); users just get the phone voice
+        throw new HttpError(502, admin ? `TTS: ${errorText(err).replace(/AIza[\w-]{20,}/g, "***").slice(0, 300)}` : "Səs hazırlanmadı.");
       } finally {
         clearTimeout(timer);
       }

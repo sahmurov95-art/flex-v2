@@ -124,7 +124,12 @@ async function speakNatural(id: string, text: string, lang: string): Promise<boo
       body: JSON.stringify({ text: t, lang }),
     }).then(async (r) => {
       if (r.status === 403) naturalOff = true;
-      if (!r.ok) throw new Error(String(r.status));
+      if (!r.ok) {
+        const msg = await r.json().then((j: { error?: string }) => j?.error ?? "", () => "");
+        // admins get the provider's reason ("TTS: …") → show it so the problem can be seen on the phone
+        if (msg.startsWith("TTS:")) window.dispatchEvent(new CustomEvent("flex:toast", { detail: msg.slice(0, 200) }));
+        throw new Error(String(r.status));
+      }
       return URL.createObjectURL(await r.blob());
     });
   let next: Promise<string> | null = fetchPart(parts[0]);

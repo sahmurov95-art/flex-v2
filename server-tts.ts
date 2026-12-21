@@ -22,6 +22,7 @@ const TTS_MODELS = [
   "gemini-3.8-flash-lite-tts",
   "gemini-3.8-flash-tts",
   "gemini-3.1-flash-tts-preview",
+  "gemini-2.5-flash-preview-tts",
 ].filter((m, i, a) => a.indexOf(m) === i);
 let preferredModel = 0;
 
