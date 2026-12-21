@@ -30,6 +30,7 @@ const ENGINE_LABELS: Record<string, string> = {
   imagePrimary: "Flex Vision (şəkil)",
   imageStudio: "Vision Studio (FAL · FLUX.2 pro)",
   imageOpenAI: "GPT Image — ən güclü şəkil (OPENAI_API_KEY)",
+  autoCode: "Kod/sayt sorğularında avtomatik Claude (Plus → Sonnet, Pro/Max → Opus)",
   videoCinema: "Video Cinema 1080p",
   videoMotion: "Video Motion (FAL · Seedance 2.5)",
   videoFast: "Video Fast 720p",

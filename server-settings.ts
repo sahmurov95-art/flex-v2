@@ -12,6 +12,8 @@ export interface AppSettings {
     imageStudio: boolean;
     /** OpenAI GPT Image as the main image engine (only when OPENAI_API_KEY is set); Google stays the fallback. */
     imageOpenAI: boolean;
+    /** Code / website requests on paid plans go to Claude automatically (Plus → Sonnet, Pro/Max → Opus). */
+    autoCode: boolean;
     videoCinema: boolean;
     videoMotion: boolean;
     videoFast: boolean;
@@ -31,6 +33,7 @@ const DEFAULTS: AppSettings = {
     imagePrimary: true,
     imageStudio: true,
     imageOpenAI: true,
+    autoCode: true,
     videoCinema: true,
     videoMotion: true,
     videoFast: true,

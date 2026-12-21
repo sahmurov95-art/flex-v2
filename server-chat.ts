@@ -25,6 +25,7 @@ import type { MessageRow } from "./server-store.ts";
 import { connectorHint, connectorTools } from "./server-connectors.ts";
 import { addTokens, recordAiUsage } from "./server-costs.ts";
 import { partnerModel, streamPartner } from "./server-providers.ts";
+import { getSettings } from "./server-settings.ts";
 import { memoryPrompt, updateMemory } from "./server-memory.ts";
 import { knowledgePrompt, learnFromFeedback } from "./server-knowledge.ts";
 import { projectPrompt, userProjectId } from "./server-projects.ts";
@@ -85,6 +86,10 @@ const STYLE_RULES: Record<string, string> = {
   formal: "ANSWER STYLE: formal. Use a polite, professional, business tone; no slang or emojis.",
   simple: "ANSWER STYLE: simple. Explain as to a beginner: plain everyday words, short sentences, a simple example; avoid jargon.",
 };
+
+/** A request for code or a website (az / tr / en) — routed to the strongest coding model on paid plans. */
+const CODE_INTENT =
+  /```|\bkod\w*|\bcode\b|\bcoding\b|\bpro[gq]ram(?:la|ç|ı|i)\w*|\bpro[gq]ram\s+(?:yaz|düzəlt|yarat|qur|yap)\w*|\bscript\b|\bhtml\b|\bcss\b|\bjavascript\b|\btypescript\b|\bpython\b|\breact\b|\bnext\.?js\b|\bnode\.?js\b|\bsql\b|\bdebug\w*|\bbug\b|\balgoritm\w*|\balgorithm\w*|\bapi\b|(?:veb\s*)?sayt\w*\s+(?:düzəlt|yığ|yarat|qur|hazırla|yaz)\w*|(?:web\s*)?site(?:si)?\s+(?:yap|oluştur|kur|hazırla)\w*|(?:build|make|create|code)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:website|web\s*site|landing\s*page|web\s*app|app)\b|\bwebsite\b|\blanding\s*page\b/i;
 
 export function chatRouter(): Router {
   const r = express.Router();
@@ -373,7 +378,22 @@ export function chatRouter(): Router {
       const regenerate = Boolean(body.regenerate);
       // Partner model (Claude / GPT): paid plans only, plain chat (search / Python stay on Gemini).
       const picked = plan.proModel && !research && !analyze && !economy ? partnerModel(body.model) : null;
-      const partner = picked && picked.proOnly && plan.id !== "pro" && plan.id !== "max" ? null : picked; // Fable: Pro / Max only
+      const chosen = picked && picked.proOnly && plan.id !== "pro" && plan.id !== "max" ? null : picked; // Fable: Pro / Max only
+      // Best tool for the job (owner 2026-12-21): a paid user asks for code / a website and did NOT pick a partner model
+      // themselves → the strongest coder answers automatically: Plus → Sonnet, Pro/Max → Opus (Fable only when picked —
+      // it would empty the user's AI budget in a few messages). GitHub/repo work stays on Gemini (connector tools).
+      const autoCoder =
+        !chosen &&
+        plan.proModel &&
+        !economy &&
+        !research &&
+        !analyze &&
+        getSettings().engines.autoCode !== false &&
+        (code || CODE_INTENT.test(content)) &&
+        !/github|\brepo\b|pull request|\bcommit\b/i.test(content)
+          ? partnerModel(plan.id === "pro" || plan.id === "max" ? "claude-opus" : "claude-sonnet") ?? partnerModel("claude-sonnet")
+          : null;
+      const partner = chosen ?? autoCoder;
 
       let userMessageId: string | null = null;
       const fileName = attachment?.name ? String(attachment.name).replace(/[\r\n]/g, " ").slice(0, 120) : "";
