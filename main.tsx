@@ -7,6 +7,7 @@ import { ErrorBoundary } from "./ui-ErrorBoundary";
 import "./styles.css";
 import { installErrorReporting } from "./lib-errors";
 import { installGestures } from "./lib-gestures";
+import { installPress } from "./lib-press";
 import { installFileLinks } from "./lib-files";
 
 // iPhone home-screen app: iOS reports a viewport that is shorter than the screen (status bar height),
@@ -84,6 +85,7 @@ if (standalone) {
 // No StrictMode: its double-run of effects would open two voice sockets and replay one-time OAuth codes.
 installErrorReporting();
 installGestures();
+installPress();
 installFileLinks();
 
 // Wait (briefly) for the web fonts so text appears once in its final shape instead of swapping on screen.

@@ -2,22 +2,11 @@
  * App-wide touch niceties:
  *  • swipe a bottom sheet down from ANYWHERE on it to close it (like iOS sheets): it follows the finger,
  *    a quick flick or a pull past ~¼ of its height closes it, otherwise it springs back,
- *  • tiny haptic tick on button presses where the device supports it (Android; iOS ignores).
  */
 export function installGestures() {
   installSheetDrag();
 
-  // Haptics
-  const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
-  if (canVibrate)
-    window.addEventListener(
-      "pointerdown",
-      (e) => {
-        const b = (e.target as HTMLElement | null)?.closest?.("button.send-btn, button.btn-primary, .cm-item.danger, .switch");
-        if (b) navigator.vibrate?.(8);
-      },
-      { passive: true, capture: true }
-    );
+  // Button haptics + tap light live in lib-press.ts.
 }
 
 /**

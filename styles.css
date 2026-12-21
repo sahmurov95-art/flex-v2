@@ -2377,3 +2377,21 @@ html.fv-open, html.fv-open body { overflow: hidden; }
 /* Send / voice button (owner 2026-12-21): the light-sweep band spilled outside the round button
    (it needs overflow:visible for the tap ring), showing a slanted shine at its top-left. No sweep here. */
 .send-btn::before, .send-btn:not(:disabled)::before, .send-btn:not(:disabled):active::before { content: none !important; display: none !important; animation: none !important; }
+
+/* Alive buttons (lib-press.ts, owner 2026-12-21): light blooms from the finger, clipped to the button shape. */
+.tap-glow { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 3; }
+.tap-glow > span { position: absolute; border-radius: 50%; background: radial-gradient(circle, var(--tap-c) 0%, var(--tap-c2) 38%, transparent 68%); will-change: transform, opacity; }
+:root { --tap-c: rgba(255,255,255,0.55); --tap-c2: rgba(255,255,255,0.18); }
+[data-theme="light"] { --tap-c: rgba(0,0,0,0.16); --tap-c2: rgba(0,0,0,0.06); }
+/* bright light on dark-steel / light-steel primaries */
+html:not([data-theme="light"]) .send-btn .tap-glow, html:not([data-theme="light"]) .btn-primary .tap-glow { --tap-c: rgba(0,0,0,0.20); --tap-c2: rgba(0,0,0,0.07); }
+[data-theme="light"] .send-btn .tap-glow, [data-theme="light"] .btn-primary .tap-glow, [data-theme="light"] .upgrade-btn .tap-glow { --tap-c: rgba(255,255,255,0.5); --tap-c2: rgba(255,255,255,0.16); }
+/* while the finger is down: the glass presses in a touch deeper and the rim lights up */
+.is-pressing { transition-duration: 0.08s !important; }
+.nav-item.is-pressing, .settings-nav-item.is-pressing, .cm-item.is-pressing { background-color: var(--hover, rgba(127,127,127,0.12)); }
+.topbar .icon-btn.is-pressing, .round-btn.is-pressing, .mic-btn.is-pressing, .chip.is-pressing, .suggestion.is-pressing, .model-btn.is-pressing, .sheet-x.is-pressing {
+  border-color: rgba(255,255,255,0.32) !important;
+}
+[data-theme="light"] .topbar .icon-btn.is-pressing, [data-theme="light"] .round-btn.is-pressing, [data-theme="light"] .chip.is-pressing, [data-theme="light"] .suggestion.is-pressing { border-color: rgba(0,0,0,0.18) !important; }
+@media (prefers-reduced-motion: reduce) { .tap-glow { display: none; } }
+.nav-item, .settings-nav-item, .cm-item, .btn, .btn-primary, .btn-secondary, .chip, .suggestion, .model-btn { position: relative; }
