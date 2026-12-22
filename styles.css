@@ -2767,3 +2767,4 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .ex-seg-b.on { background: linear-gradient(135deg, #8b5cf6, #6366f1); border-color: transparent; color: #fff; box-shadow: 0 4px 16px rgba(139,92,246,.35); }
 [data-theme="light"] .ex-seg-b { background: rgba(0,0,0,.05); border-color: rgba(0,0,0,.08); }
 [data-theme="light"] .ex-seg-b.on { color: #fff; }
+.ex-go { width: 100%; height: 46px; justify-content: center; gap: 8px; font-size: 15px; font-weight: 650; margin-top: 2px; }

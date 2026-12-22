@@ -204,11 +204,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     } catch {
       job = null;
     }
-    if (!job?.text) return;
+    if (!job) return;
     const j = job;
-    // Explore → "Kod" mode asks for code (paid plans; the server routes code to the auto-coder).
-    const extra = j.template ? { template: j.template } : j.mode === "code" && user && user.plan !== "free" ? { code: true } : {};
-    // Explore's size / length / sound picks carry over before sending.
+    // Explore's size / length / sound picks carry over (also when the chat was only opened to write there).
     const o = j.opts ?? {};
     const pick: Partial<ComposerOptions> = {};
     if (typeof o.aspectRatio === "string" && ["1:1", "16:9", "9:16", "4:3", "3:4"].includes(o.aspectRatio)) pick.aspectRatio = o.aspectRatio;
@@ -216,6 +214,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     if (o.duration === "5s" || o.duration === "10s") pick.duration = o.duration;
     if (o.videoSound === "music" || o.videoSound === "ambient") pick.videoSound = o.videoSound;
     if (Object.keys(pick).length) setOpts((cur) => ({ ...cur, ...pick }));
+    if (!j.text) return;
+    // Explore → "Kod" mode asks for code (paid plans; the server routes code to the auto-coder).
+    const extra = j.template ? { template: j.template } : j.mode === "code" && user && user.plan !== "free" ? { code: true } : {};
     setTimeout(() => sendRef.current(j.text!, extra), 80); // no cleanup: StrictMode re-runs effects
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

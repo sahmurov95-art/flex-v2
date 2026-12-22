@@ -197,6 +197,18 @@ export function ExploreHome({
                   />
                 </>
               )}
+              {/* Clear way into the chat that makes it (owner 2026-12-22 'knopka qoy, basanda ora düşsün'):
+                  with text → sends it there; empty → opens that chat in image/video mode to write there. */}
+              <button
+                type="button"
+                className="btn btn-primary ex-go"
+                onClick={() => {
+                  if (text.trim()) return submit();
+                  onStart("", mode, mode === "image" ? { aspectRatio: imgAspect } : { videoAspect: vidAspect, duration: vidLen, videoSound: vidSound });
+                }}
+              >
+                {mode === "video" ? <IconVideo size={17} /> : <IconImage size={17} />} {t(mode === "video" ? "createVideo" : "createImage")}
+              </button>
             </div>
           )}
         </div>
