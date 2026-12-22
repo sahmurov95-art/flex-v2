@@ -174,6 +174,34 @@ create table if not exists showcase (
 alter table showcase add column if not exists category text;
 alter table showcase add column if not exists popular boolean not null default false;
 
+-- Explore feed (owner 2026-12-22 TikTok-style): users may share their own videos (pending → admin approves),
+-- likes + comments per post.
+alter table showcase add column if not exists owner_id uuid references users(id) on delete cascade;
+alter table showcase add column if not exists status text not null default 'live';
+alter table showcase add column if not exists likes integer not null default 0;
+alter table showcase add column if not exists comments integer not null default 0;
+create index if not exists showcase_status_idx on showcase (status);
+create table if not exists feed_likes (
+  message_id uuid not null,
+  user_id    uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+create table if not exists feed_comments (
+  id         uuid primary key default gen_random_uuid(),
+  message_id uuid not null,
+  user_id    uuid references users(id) on delete cascade,
+  text       text not null,
+  hidden     boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists feed_comments_msg_idx on feed_comments (message_id, created_at desc);
+create table if not exists feed_reports (
+  comment_id uuid not null references feed_comments(id) on delete cascade,
+  user_id    uuid not null references users(id) on delete cascade,
+  primary key (comment_id, user_id)
+);
+
 -- Video jobs survive a server restart (owner 2026-12-22): a job running when the server stopped is marked failed
 -- on boot and its credits go back (local credits automatically; a Creem wallet spend is reported to Admin → Xətalar).
 create table if not exists video_jobs (

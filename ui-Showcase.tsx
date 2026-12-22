@@ -13,6 +13,9 @@ export interface ShowcaseItem {
   meta: Record<string, unknown>;
   category?: string;
   popular?: boolean;
+  likes?: number;
+  comments?: number;
+  author?: string | null;
 }
 
 // One shared, cached copy of the gallery (+ which messages are featured, for the admin toggle).

@@ -31,6 +31,7 @@ import { servicesRouter } from "./server-services.ts";
 import { financeRouter } from "./server-finance.ts";
 import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter, getBilling } from "./server-billing.ts";
+import { feedRouter } from "./server-feed.ts";
 import { showcaseRouter } from "./server-showcase.ts";
 import { supportRouter } from "./server-support.ts";
 import { memoryRouter } from "./server-memory.ts";
@@ -148,6 +149,7 @@ async function main() {
   app.use("/api", servicesRouter());
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());
+  app.use("/api/feed", feedRouter());
   app.use("/api/support", supportRouter());
   app.use("/api/memory", memoryRouter());
   app.use("/api/knowledge", knowledgeRouter());

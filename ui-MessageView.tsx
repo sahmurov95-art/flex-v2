@@ -18,6 +18,7 @@ import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
 import { FeatureToggle } from "./ui-Showcase";
 import { InlineVideo } from "./ui-InlineVideo";
+import { ShareFeedChip } from "./ui-Feed";
 import type { Proposal } from "./ui-Proposal";
 
 
@@ -589,6 +590,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
                   <div className="media-actions">
                     {vidLen > 0 && vidLen < 25.5 && <ExtendVideo messageId={m.id} length={vidLen} />}
                     <RemakeChip messageId={m.id} />
+                    <ShareFeedChip messageId={m.id} />
                   </div>
                 )}
               </>

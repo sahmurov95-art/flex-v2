@@ -91,6 +91,11 @@ export const IconThumbUp = make(<path d="M7 11v9H4v-9h3zM7 11l4-7c1.5 0 2.5 1 2.
 export const IconThumbDown = make(<path d="M17 13V4h3v9h-3zM17 13l-4 7c-1.5 0-2.5-1-2.2-2.6l.7-3.4H6a2 2 0 0 1-2-2.3l1.2-6A2 2 0 0 1 7.2 4H17" />);
 export const IconArrowDown = make(<path d="M12 5v14M6 13l6 6 6-6" />);
 export const IconPencil = make(<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />);
+export const IconHeart = make(<path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5c-2.2 4.6-9.2 9-9.2 9z" />);
+export const IconVolumeOff = make(<path d="M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6" />);
+export const IconVolume = make(<path d="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />);
+export const IconFlag = make(<path d="M5 21V4M5 4h11l-2 4 2 4H5" />);
+export const IconPlay = make(<path d="M8 5v14l11-7z" />);
 export const IconX = make(<path d="M6 6l12 12M18 6L6 18" />);
 export const IconChevronDown = make(<path d="M6 9l6 6 6-6" />);
 export const IconSwap = make(<path d="M7 7h11l-3-3M17 17H6l3 3" />);

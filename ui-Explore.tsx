@@ -14,6 +14,8 @@ import { FeatureToggle, reloadShowcase, useShowcase } from "./ui-Showcase";
 import { InlineVideo } from "./ui-InlineVideo";
 import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { Viewer, type LibraryItem } from "./ui-Library";
+import { Feed } from "./ui-Feed";
+import { IconChat as IconCm, IconHeart } from "./ui-Icons";
 
 export type ExploreMode = "chat" | "image" | "video" | "code";
 
@@ -104,6 +106,23 @@ export function ExploreHome({
   const [viewIdx, setViewIdx] = useState<number | null>(null);
   // Real results open full screen (watch with sound); "Use" puts their prompt in the box.
   const [scIdx, setScIdx] = useState<number | null>(null);
+  // Videos open in the TikTok-style feed (owner 2026-12-22); images keep the viewer.
+  const [feedAt, setFeedAt] = useState<number | null>(null);
+  // Admin: users' shares waiting for review.
+  const [pending, setPending] = useState<Array<{ message_id: string; media_url: string; prompt: string; author: string | null }>>([]);
+  const loadPending = () =>
+    api<{ items: typeof pending }>("/feed/pending")
+      .then((r) => setPending(r.items))
+      .catch(() => {});
+  useEffect(() => {
+    if (user?.isAdmin) void loadPending();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.isAdmin]);
+  const review = async (id: string, approve: boolean) => {
+    await api(`/feed/review/${id}`, { method: "POST", body: { approve } }).catch((e) => toast((e as Error).message));
+    setPending((x) => x.filter((p) => p.message_id !== id));
+    if (approve) void reloadShowcase();
+  };
   useEffect(() => {
     if (!loggedIn) return;
     loadLibrary()
@@ -147,6 +166,7 @@ export function ExploreHome({
           .filter((i) => tab === "popular" || i.category === tab)
           .sort((a, b) => Number(Boolean(b.popular)) - Number(Boolean(a.popular)))
           .slice(0, 40);
+  const madeVideos = made.filter((x) => x.kind === "video");
   const togglePopular = async (it: { message_id: string; popular?: boolean }) => {
     try {
       await api(`/showcase/by-message/${it.message_id}`, { method: "PATCH", body: { popular: !it.popular } });
@@ -304,6 +324,33 @@ export function ExploreHome({
         ))}
       </div>
 
+      {user?.isAdmin && pending.length > 0 && (
+        <section className="ex-row ex-row-pending">
+          <h3 className="ex-row-h">
+            <IconVideo size={15} /> {t("feedPendingRow")} ({pending.length})
+          </h3>
+          <div className="ex-cards">
+            {pending.map((p) => (
+              <div key={p.message_id} className="ex-card">
+                <div className="ex-card-media">
+                  <LazyVideo src={p.media_url} />
+                </div>
+                <div className="ex-card-foot">
+                  <span className="ex-card-title">{p.author ? `${p.author}: ` : ""}{p.prompt}</span>
+                </div>
+                <div className="ex-review">
+                  <button type="button" className="chip on" onClick={() => void review(p.message_id, true)}>
+                    {t("feedApprove")}
+                  </button>
+                  <button type="button" className="chip" onClick={() => void review(p.message_id, false)}>
+                    {t("feedReject")}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {/* Videos on top, images below — never mixed (owner 2026-12-22 'şəkil video ayrı, alt-üst olsun') */}
       {(["video", "image", "code"] as const).map((k) => {
         const mineK = tab === "mine" ? (mine ?? []).map((it, idx) => ({ it, idx })).filter((x) => x.it.kind === k) : [];
@@ -336,7 +383,12 @@ export function ExploreHome({
                 </button>
               ))}
               {madeK.map(({ it, idx }) => (
-                <button key={it.id} type="button" className="ex-card" onClick={() => setScIdx(idx)}>
+                <button
+                  key={it.id}
+                  type="button"
+                  className="ex-card"
+                  onClick={() => (it.kind === "video" ? setFeedAt(Math.max(0, madeVideos.indexOf(it))) : setScIdx(idx))}
+                >
                   <div className="ex-card-media">
                     {it.kind === "video" ? <LazyVideo src={it.media_url} /> : <img src={it.media_url} alt="" loading="lazy" decoding="async" />}
                     <span className="ex-made">
@@ -359,6 +411,13 @@ export function ExploreHome({
                   </div>
                   <div className="ex-card-foot">
                     <span className="ex-card-title">{it.prompt}</span>
+                    {it.kind === "video" && (
+                      <span className="ex-card-stats">
+                        {it.author && <em>{it.author}</em>}
+                        <IconHeart size={12} /> {it.likes ?? 0}
+                        <IconCm size={12} /> {it.comments ?? 0}
+                      </span>
+                    )}
                   </div>
                 </button>
               ))}
@@ -439,6 +498,14 @@ export function ExploreHome({
             if (it) pick(it.prompt, it.kind);
           }}
           labels={{ download: t("download"), openChat: t("exUse") }}
+        />
+      )}
+      {feedAt !== null && madeVideos.length > 0 && (
+        <Feed
+          posts={madeVideos}
+          start={Math.min(feedAt, madeVideos.length - 1)}
+          onClose={() => setFeedAt(null)}
+          onUse={(p) => pick(p, "video")}
         />
       )}
       {viewIdx !== null && mine && mine[viewIdx] && (

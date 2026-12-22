@@ -127,7 +127,7 @@ fontsReady.then(() =>
     const box = document.querySelector<HTMLTextAreaElement>("textarea");
     return (
       Boolean(box?.value.trim()) ||
-      Boolean(document.querySelector(".thinking, .voice, .overlay, .sheet, .cm-sheet, .lib-viewer, .mp-glow")) ||
+      Boolean(document.querySelector(".thinking, .voice, .overlay, .sheet, .cm-sheet, .lib-viewer, .mp-glow, .feed-root")) ||
       (() => {
         try {
           return localStorage.getItem("flex.videoJobs")?.includes("jobId") ?? false; // a video is still being made

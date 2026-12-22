@@ -10,6 +10,7 @@ import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { warmMedia } from "./server-media.ts";
 import { guessCategory, SHOWCASE_CATS } from "./lib-showcase.ts";
+import { shortName } from "./server-feed.ts";
 
 export interface ShowcaseItem {
   id: string;
@@ -31,8 +32,12 @@ export function showcaseRouter(): Router {
     ah(async (req, res) => {
       const kind = req.query.kind === "image" || req.query.kind === "video" ? String(req.query.kind) : null;
       const items = await q<ShowcaseItem>(
-        `select id, message_id, kind, media_url, prompt, meta, category, popular from showcase
-         where ($1::text is null or kind = $1) order by sort desc, created_at desc limit 60`,
+        `select s.id, s.message_id, s.kind, s.media_url, s.prompt, s.meta, s.category, s.popular, s.likes, s.comments,
+                case when s.owner_id is null then null else u.name end as author
+         from showcase s left join users u on u.id = s.owner_id
+         where s.status = 'live' and ($1::text is null or s.kind = $1)
+           and (s.owner_id is null or exists (select 1 from messages m where m.id = s.message_id))
+         order by s.sort desc, s.created_at desc limit 80`,
         [kind]
       );
       for (const it of items) {
@@ -43,6 +48,7 @@ export function showcaseRouter(): Router {
           void q("update showcase set category = $2 where id = $1", [it.id, it.category]).catch(() => {});
         }
       }
+      for (const it of items as Array<ShowcaseItem & { author?: string | null }>) if (it.author) it.author = shortName(it.author);
       for (const it of items) if (it.kind === "video") warmMedia(it.media_url);
       res.setHeader("Cache-Control", "public, max-age=60");
       res.json({ items });
