@@ -3087,3 +3087,19 @@ button.feed-act.ava { background: none; border: 0; padding: 0; }
 @keyframes exOptsIn { from { transform: none; } }
 .today-grid > *, .stats > *, .suggestion { animation-delay: 0s !important; }
 .settings-detail { will-change: auto; }
+
+/* ---- No 'pulse' on the glass buttons during a screen change (owner 2026-12-22 'yenə dalğalanma') ----
+   While a screen/menu moves, the glass blur is switched off for speed (sb-moving). Without blur the see-through
+   buttons suddenly showed the sharp page behind them and then 'popped' back to frosted glass when the move ended —
+   every button on the top bar flickered at each transition. Now they get an OPAQUE fill that looks like the
+   frosted glass over the page background, so turning the blur off/on is invisible. */
+html.sb-moving :is(.topbar .icon-btn, .topbar-pill, .round-btn, .model-btn, .mic-btn, .usage-ring, .scroll-down, .chip, .suggestion, .btn-secondary, .segmented, .ws-tabs, .sheet-x) {
+  background: #2a2a2d !important;
+}
+html[data-theme="light"].sb-moving :is(.topbar .icon-btn, .topbar-pill, .round-btn, .model-btn, .mic-btn, .usage-ring, .scroll-down, .chip, .suggestion, .btn-secondary, .segmented, .ws-tabs, .sheet-x) {
+  background: #ffffff !important;
+}
+html[data-oled].sb-moving :is(.topbar .icon-btn, .topbar-pill, .round-btn, .model-btn, .mic-btn, .usage-ring, .scroll-down, .chip, .suggestion, .btn-secondary, .segmented, .ws-tabs, .sheet-x) {
+  background: #1f1f21 !important;
+}
+html.sb-moving .topbar-pill .icon-btn { background: transparent !important; }
