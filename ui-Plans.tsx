@@ -173,7 +173,7 @@ export function PlansSection() {
                   <div className="faint plan-tag">{localizeServer(pl.tagline)}</div>
                   <div className="plan-price">
                     {pl.id === "free" ? "$0" : method === "local" ? `${azn} ₼` : money(usd, azn, lang)}
-                    {pl.id !== "free" && <span className="faint">/{yearly ? "il" : "ay"}</span>}
+                    {pl.id !== "free" && <span className="faint">/{yearly ? t("planPerYear") : t("planPerMonth")}</span>}
                   </div>
                   <ul>
                     {pl.features.map((f) => (
