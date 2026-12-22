@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * Mobile edge-free swipe navigation, finger-following like native apps:
- *  - swipe right → back (settings, projects, admin …); in a chat it opens the sidebar
+ *  - swipe right → opens the main menu (chat + top-level screens); back only on sub-screens (settings section, project)
  *  - swipe left  → forward to the screen you just left; closes the sidebar when it is open
  * Vertical scrolling and horizontally-scrollable content (code, tables, chips) are left alone.
  */
