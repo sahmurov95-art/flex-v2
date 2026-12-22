@@ -88,6 +88,9 @@ export function useSwipeNavigation(opts: {
         pickMode(x);
         if (!mode || !el) return reset();
         el.style.transition = "none";
+        el.style.willChange = "transform";
+        // no glass blur while anything moves (iPhone re-blurs every frame → judder)
+        document.documentElement.classList.add("sb-moving");
         if (mode === "open" || mode === "close") {
           // Same as a tap: no glass blur while the chat moves, or iPhone Safari re-blurs every frame and stutters.
           document.documentElement.classList.add("sb-moving");
@@ -140,46 +143,76 @@ export function useSwipeNavigation(opts: {
 
       requestAnimationFrame(() => {
         if (finalOpen !== null) {
+          // the menu finishes at the finger's speed with one soft decelerating curve (no fixed-time jump)
+          const cur = m === "open" ? Math.max(0, dx) : width + Math.min(0, dx);
+          const rest = Math.abs((finalOpen ? width : 0) - cur);
+          const ms = Math.round(Math.min(340, Math.max(160, rest / Math.max(0.9, Math.abs(v)))));
+          const curve = `transform ${ms}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+          target.style.transition = curve;
           target.style.transform = finalOpen ? "translateX(0)" : "translateX(-100%)";
-          if (bd) bd.style.opacity = finalOpen ? "1" : "0";
+          if (bd) {
+            bd.style.transition = `opacity ${ms}ms ease`;
+            bd.style.opacity = finalOpen ? "1" : "0";
+          }
           if (pushed) {
-            pushed.style.transition = "";
+            pushed.style.transition = curve;
             pushed.style.transform = finalOpen ? `translateX(${width}px)` : "";
           }
           s.setSidebarOpen(finalOpen);
         } else if ((m === "back" && (dx > 90 || v > 0.45)) || (m === "forward" && (-dx > 90 || v < -0.45))) {
-          // Finish the slide off-screen, switch screens, then glide the new one in from the other side.
+          // SOFT SWITCH (owner 2026-12-22 'keçidlər yumşaq olsun, əsməsin'): the old screen keeps the finger's speed
+          // and glides off with one decelerating curve; it STAYS off-screen until the new screen has really been
+          // drawn (MutationObserver fires before the next paint), so the old content never flashes back to the
+          // middle; then the new screen eases in from a short distance.
           const dir = m === "back" ? 1 : -1;
-          target.style.transition = "transform 0.14s ease-in";
+          const remaining = Math.max(0, width - Math.abs(dx));
+          const speed = Math.max(1.1, Math.abs(v));
+          const outMs = Math.round(Math.min(260, Math.max(130, remaining / speed)));
+          target.style.transition = `transform ${outMs}ms cubic-bezier(0.25, 0.9, 0.3, 1)`;
           target.style.transform = `translateX(${dir * width}px)`;
           window.setTimeout(() => {
-            if (m === "back") s.onBack();
-            else s.onForward?.();
-            requestAnimationFrame(() => {
-              if (target.isConnected) {
+            const root = target.parentElement ?? document.body;
+            let done = false;
+            const enter = () => {
+              if (done) return;
+              done = true;
+              mo.disconnect();
+              window.clearTimeout(fallback);
+              const next = pageEl();
+              if (target.isConnected && target !== next) {
                 target.style.transition = "";
                 target.style.transform = "";
-                target.style.opacity = "";
+                target.style.willChange = "";
               }
-              const next = document.querySelector<HTMLElement>(".settings-detail") ?? document.querySelector<HTMLElement>("main.main");
-              if (!next) return;
+              if (!next) return document.documentElement.classList.remove("sb-moving");
               next.style.transition = "none";
-              next.style.transform = `translateX(${-dir * width * 0.3}px)`;
-              requestAnimationFrame(() => {
-                next.style.transition = "transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1)";
-                next.style.transform = "";
-                window.setTimeout(() => (next.style.transition = ""), 260);
-              });
-            });
-          }, 140);
+              next.style.willChange = "transform";
+              next.style.transform = `translateX(${-dir * width * 0.22}px)`;
+              void next.offsetWidth; // commit the start position in this same frame
+              next.style.transition = "transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)";
+              next.style.transform = "";
+              window.setTimeout(() => {
+                next.style.transition = "";
+                next.style.willChange = "";
+                document.documentElement.classList.remove("sb-moving");
+              }, 360);
+            };
+            const mo = new MutationObserver(enter);
+            mo.observe(root, { childList: true, subtree: true });
+            const fallback = window.setTimeout(enter, 280);
+            if (m === "back") s.onBack();
+            else s.onForward?.();
+          }, outMs);
           reset();
           return;
         } else {
-          target.style.transition = "transform 0.2s";
+          // not far enough: spring back softly
+          target.style.transition = "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)";
           target.style.transform = "";
         }
         setTimeout(() => {
-          if (finalOpen !== null) document.documentElement.classList.remove("sb-moving");
+          document.documentElement.classList.remove("sb-moving");
+          target.style.willChange = "";
           target.style.transform = "";
           target.style.opacity = "";
           target.style.transition = "";
