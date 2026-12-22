@@ -176,48 +176,25 @@ export function ExploreHome({
           {(mode === "image" || mode === "video") && (
             <div className="ex-opts">
               {mode === "image" ? (
-                <label className="ex-opt">
-                  <span>{t("aspect")}</span>
-                  <select value={imgAspect} onChange={(e) => setImgAspect(e.target.value)}>
-                    {["1:1", "16:9", "9:16", "4:3", "3:4"].map((a) => (
-                      <option key={a}>{a}</option>
-                    ))}
-                  </select>
-                </label>
+                <Seg label={t("aspect")} value={imgAspect} options={["1:1", "16:9", "9:16", "4:3", "3:4"].map((a) => [a, a])} onPick={setImgAspect} />
               ) : (
                 <>
-                  <label className="ex-opt">
-                    <span>{t("aspect")}</span>
-                    <select value={vidAspect} onChange={(e) => setVidAspect(e.target.value)}>
-                      <option>16:9</option>
-                      <option>9:16</option>
-                    </select>
-                  </label>
-                  <label className="ex-opt">
-                    <span>{t("duration")}</span>
-                    <select value={vidLen} onChange={(e) => setVidLen(e.target.value)}>
-                      <option value="5s">5s</option>
-                      <option value="10s">10s</option>
-                    </select>
-                  </label>
-                  <label className="ex-opt">
-                    <span>{t("videoSound")}</span>
-                    <select
-                      value={vidSound}
-                      onChange={(e) => {
-                        const v = e.target.value === "ambient" ? "ambient" : "music";
-                        setVidSound(v);
-                        try {
-                          localStorage.setItem("flex.videoSound", v);
-                        } catch {
-                          /* ignore */
-                        }
-                      }}
-                    >
-                      <option value="music">{t("soundMusic")}</option>
-                      <option value="ambient">{t("soundAmbient")}</option>
-                    </select>
-                  </label>
+                  <Seg label={t("aspect")} value={vidAspect} options={[["16:9", "16:9"], ["9:16", "9:16"]]} onPick={setVidAspect} />
+                  <Seg label={t("duration")} value={vidLen} options={[["5s", "5s"], ["10s", "10s"]]} onPick={setVidLen} />
+                  <Seg
+                    label={t("videoSound")}
+                    value={vidSound}
+                    options={[["music", t("soundMusic")], ["ambient", t("soundAmbient")]]}
+                    onPick={(v) => {
+                      const s = v === "ambient" ? "ambient" : "music";
+                      setVidSound(s);
+                      try {
+                        localStorage.setItem("flex.videoSound", s);
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
+                  />
                 </>
               )}
             </div>
@@ -414,4 +391,20 @@ function LazyVideo({ src }: { src: string }) {
     return () => io.disconnect();
   }, []);
   return <video ref={ref} src={src} muted loop playsInline preload="metadata" />;
+}
+
+/** A labelled row of tappable choices (all options visible — owner: a hidden select read as "no 10 s"). */
+function Seg({ label, value, options, onPick }: { label: string; value: string; options: Array<[string, string]>; onPick: (v: string) => void }) {
+  return (
+    <div className="ex-seg">
+      <span className="ex-seg-l">{label}</span>
+      <div className="ex-seg-row" role="radiogroup" aria-label={label}>
+        {options.map(([v, l]) => (
+          <button key={v} type="button" role="radio" aria-checked={value === v} className={`ex-seg-b${value === v ? " on" : ""}`} onClick={() => onPick(v)}>
+            {l}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }

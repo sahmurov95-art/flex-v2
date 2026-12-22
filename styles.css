@@ -2757,3 +2757,13 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .ex-seed strong { display: block; font-size: 15px; margin-bottom: 4px; }
 .ex-seed p { margin: 0; font-size: 13px; color: var(--text-2, var(--text)); opacity: .8; }
 .ex-seed .btn { flex: none; }
+/* Explore settings as visible choice rows */
+.ex-opts { flex-direction: column; gap: 10px; }
+.ex-seg { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ex-seg-l { flex: none; width: 64px; font-size: 13px; opacity: .65; }
+.ex-seg-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.ex-seg-row::-webkit-scrollbar { display: none; }
+.ex-seg-b { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.1); background: rgba(120,120,128,.16); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ex-seg-b.on { background: linear-gradient(135deg, #8b5cf6, #6366f1); border-color: transparent; color: #fff; box-shadow: 0 4px 16px rgba(139,92,246,.35); }
+[data-theme="light"] .ex-seg-b { background: rgba(0,0,0,.05); border-color: rgba(0,0,0,.08); }
+[data-theme="light"] .ex-seg-b.on { color: #fff; }
