@@ -392,17 +392,19 @@ export function App() {
   const swipeForward = () => {
     // In a chat swipe left ALWAYS opens Explore (owner 2026-12-22: after Settings → back to the chat, swiping again
     // re-opened Settings from the forward stack instead of the usual screen). The forward stack is for other screens.
-    if (route.name === "chat") fwdStack.current = [];
+    if (route.name === "chat" || route.name === "explore") fwdStack.current = [];
     const next = fwdStack.current.pop();
     if (!next) {
       // Any chat: swipe left opens Explore (owner 2026-12-22 'daimi keçid olsun' — the separate Library screen is gone;
       // your own images/videos are Explore's 'Mənimkilər' tab). Swipe right on Explore comes back to this chat.
       // Owner 2026-12-22 'ortada söhbət, sağda menyu, solda Lent': swipe left in a chat opens the Lent (shared videos)
       // straight away; swiping right in the Lent (or ✕) brings you back to this chat. Explore stays in the menu.
+      // Owner 2026-12-22 (2nd pass): a row of screens — [menu] ← chat → Explore (home) → Lent (videos).
+      // Swipe left in a chat = Explore, swipe left again on Explore = Lent; swipe right walks back.
       if (route.name === "chat") {
         libFrom.current = (location.hash || "#/").replace(/^#/, "").replace(/^\/$/, "");
-        navigate("/lent");
-      }
+        navigate("/explore");
+      } else if (route.name === "explore") navigate("/lent");
       return;
     }
     keepFwd.current = true;
@@ -505,7 +507,7 @@ export function App() {
     setSidebarOpen,
     canGoBack: parentOf(route) !== null,
     onBack: swipeBack,
-    canGoForward: fwdStack.current.length > 0 || route.name === "chat",
+    canGoForward: fwdStack.current.length > 0 || route.name === "chat" || route.name === "explore",
     onForward: swipeForward,
   });
 
