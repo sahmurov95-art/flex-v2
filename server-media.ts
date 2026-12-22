@@ -7,7 +7,7 @@ import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { config, isAdminEmail } from "./server-config.ts";
 import { planOf } from "./server-billing.ts";
-import { one } from "./server-db.ts";
+import { one, q } from "./server-db.ts";
 import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE, isImageAttachment } from "./server-http.ts";
 import type { AttachmentPayload } from "./server-http.ts";
 import { getSettings } from "./server-settings.ts";
@@ -442,6 +442,7 @@ export function mediaRouter(): Router {
 
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
       jobs.set(job.id, job);
+      await q("insert into video_jobs (id, user_id, cost, via) values ($1, $2, $3, $4)", [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via]).catch(() => {});
 
       // Try each engine of the chain in turn; the first that delivers a video wins.
       const runChain = async (): Promise<{ mediaUrl: string; used: string }> => {
@@ -470,6 +471,7 @@ export function mediaRouter(): Router {
           });
           const msg = await addMessage(conv.id, { role: "assistant", kind: "video", content: "", mediaUrl, meta: { engine: used } });
           Object.assign(job, { status: "done", mediaUrl, messageId: msg.id });
+          await q("update video_jobs set status = 'done', media_url = $2, message_id = $3 where id = $1", [job.id, mediaUrl, msg.id]).catch(() => {});
           void notify(user.id, "🎬 Video hazırdır", prompt.slice(0, 120), `/#/c/${conv.id}`);
         })
         .catch(async (err) => {
@@ -479,6 +481,7 @@ export function mediaRouter(): Router {
           job.error = toUserError(err).message;
           // Admins see the provider's own reason so a failure can be diagnosed from the phone (no secrets in it).
           if (isAdminEmail(user.email)) job.error += ` [${errorText(err).replace(/AIza[\w-]{20,}/g, "***").slice(0, 400)}]`;
+          await q("update video_jobs set status = 'failed', error = $2 where id = $1", [job.id, job.error]).catch(() => {});
         });
 
       res.status(202).json({ jobId: job.id, conversationId: conv.id, title: conv.title, credits });
@@ -490,10 +493,32 @@ export function mediaRouter(): Router {
     requireUser,
     ah(async (req: AuthedRequest, res) => {
       const job = jobs.get(req.params.jobId);
-      if (!job || job.userId !== req.user!.id) throw new HttpError(404, "İş tapılmadı.");
-      res.json({ status: job.status, mediaUrl: job.mediaUrl, messageId: job.messageId, error: job.error });
+      if (job && job.userId === req.user!.id) return void res.json({ status: job.status, mediaUrl: job.mediaUrl, messageId: job.messageId, error: job.error });
+      // Not in memory (server restarted): the saved row tells how it ended.
+      if (!UUID_RE.test(req.params.jobId)) throw new HttpError(404, "İş tapılmadı.");
+      const row = await one<{ status: string; media_url: string | null; message_id: string | null; error: string | null }>(
+        "select status, media_url, message_id, error from video_jobs where id = $1 and user_id = $2",
+        [req.params.jobId, req.user!.id]
+      );
+      if (!row) throw new HttpError(404, "İş tapılmadı.");
+      res.json({ status: row.status, mediaUrl: row.media_url ?? undefined, messageId: row.message_id ?? undefined, error: row.error ?? undefined });
     })
   );
 
   return r;
+}
+
+/** On boot: videos that were still being made when the server stopped can't be resumed — mark them failed and give
+ *  the credits back, so nobody pays for a video they never got (owner 2026-12-22). */
+export async function recoverVideoJobs(bootAt: Date): Promise<void> {
+  const rows = await q<{ id: string; user_id: string; cost: number; via: string }>(
+    "update video_jobs set status = 'failed', error = $1 where status = 'running' and created_at < $2 returning id, user_id, cost, via",
+    ["Server yeniləndi, video yarımçıq qaldı. Kredit geri qaytarıldı — yenidən cəhd edin.", bootAt.toISOString()]
+  ).catch(() => []);
+  for (const r of rows) {
+    if (r.cost > 0 && r.via === "local") await refundCredits(r.user_id, r.cost, "video").catch(() => {});
+    else if (r.cost > 0) recordError("video-kredit", new Error(`Creem wallet: ${r.cost} credits to return manually to user ${r.user_id} (job ${r.id})`));
+  }
+  if (rows.length) console.log(`[video] ${rows.length} unfinished job(s) closed after restart`);
+  await q("delete from video_jobs where created_at < now() - interval '30 days'").catch(() => {});
 }

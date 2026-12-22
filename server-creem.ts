@@ -187,7 +187,7 @@ export async function spendGeneration(
   kind: "image" | "video",
   prompt: string,
   local: { charge: (modId: string | null) => Promise<number>; refund: () => Promise<void> }
-): Promise<{ credits: number; refund: () => Promise<void> }> {
+): Promise<{ credits: number; refund: () => Promise<void>; via: "creem" | "local" }> {
   const genId = crypto.randomUUID();
   const modId = await moderatePrompt(prompt, `${userId}:${kind}:${genId}`);
   const u = await one<{ credits: number; creem_credits: number; creem_wallet_id: string | null }>(
@@ -215,6 +215,7 @@ export async function spendGeneration(
       );
       await q("insert into usage_events (user_id, kind, credits, moderation_id) values ($1, $2, $3, $4)", [userId, kind, cost, modId]);
       return {
+        via: "creem" as const,
         credits: (left?.credits ?? 0) + (left?.creem_credits ?? 0),
         refund: async () => {
           // Give the credits back to the wallet (idempotent per generation).
@@ -230,7 +231,7 @@ export async function spendGeneration(
   }
   const localLeft = await local.charge(modId);
   const cached = await one<{ creem_credits: number }>("select creem_credits from users where id = $1", [userId]);
-  return { credits: localLeft + (cached?.creem_credits ?? 0), refund: local.refund };
+  return { credits: localLeft + (cached?.creem_credits ?? 0), refund: local.refund, via: "local" as const };
 }
 
 /** Self-service portal (cancel, change card, invoices) for a Creem customer. */

@@ -14,7 +14,7 @@ import { creemPortalRouter } from "./server-creem.ts";
 import { getSettings, loadSettings } from "./server-settings.ts";
 import { authRouter } from "./server-auth.ts";
 import { chatRouter } from "./server-chat.ts";
-import { mediaRouter } from "./server-media.ts";
+import { mediaRouter, recoverVideoJobs } from "./server-media.ts";
 import { adminRouter } from "./server-admin.ts";
 import { attachLive } from "./server-live.ts";
 import { HttpError } from "./server-http.ts";
@@ -72,6 +72,10 @@ async function main() {
   assertConfig();
   await migrate();
   await loadSettings();
+  // Videos left unfinished by the previous server: closed + refunded 3 min after boot (the old instance keeps
+  // running during a Railway deploy and may still finish them — only jobs older than this boot are touched).
+  const bootAt = new Date();
+  setTimeout(() => void recoverVideoJobs(bootAt), 3 * 60_000);
 
   const app = express();
   app.set("trust proxy", 1);

@@ -186,7 +186,7 @@ export function App() {
   useEffect(() => {
     if (!user || launched.current) return;
     launched.current = true;
-    if (location.hash && location.hash !== "#" && location.hash !== "#/") return;
+    if (location.hash && !/^#(\/?|\/login.*|\/signup.*)$/.test(location.hash)) return;
     let job: { mode?: string } | null = null;
     try {
       job = JSON.parse(sessionStorage.getItem("flex.compose") || "null");
@@ -714,7 +714,7 @@ export function App() {
             <div className="scroll ex-page">
               <ExploreHome
                 loggedIn
-                onNavigate={navigate}
+                onNavigate={(path) => (path === "voice" ? setVoiceOpen(true) : navigate(path))}
                 onStart={(text, mode) => {
                   const paidMedia = mode === "image" || mode === "video";
                   if (paidMedia && user && !user.isAdmin && user.plan === "free") {

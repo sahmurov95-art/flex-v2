@@ -51,6 +51,22 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const menuRef = useDismiss(menuOpen, closeMenu);
 
+  const [moreOpen, setMoreOpen] = useState(() => {
+    try {
+      return localStorage.getItem("flex.navMore") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleMore = () =>
+    setMoreOpen((v) => {
+      try {
+        localStorage.setItem("flex.navMore", v ? "0" : "1");
+      } catch {
+        /* ignore */
+      }
+      return !v;
+    });
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Shortcuts: ⌘/Ctrl+K search chats, ⌘/Ctrl+Shift+O new chat.
@@ -202,60 +218,71 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
           </span>
           {t("projects")}
         </button>
+        {/* Everything else folds under one row (owner 2026-12-22 'menyu çox uzanmasın') — remembered per device. */}
+        <button className={`nav-item nav-more${moreOpen ? " open" : ""}`} onClick={toggleMore} aria-expanded={moreOpen}>
+          <span className="new-dot ghost">
+            <IconChevronDown size={15} />
+          </span>
+          {moreOpen ? t("navLess") : t("navMore")}
+        </button>
+        <div className={`nav-more-list${moreOpen ? " open" : ""}`} inert={!moreOpen}>
+          <div>
         <button className="nav-item" onClick={() => onNavigate(user && !user.isAdmin && user.plan === "free" ? "/settings/credits" : "/?mode=image")}>
           <span className="new-dot ghost">
             <IconImage size={15} />
           </span>
           {t("navCreateImage")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate(user && !user.isAdmin && user.plan === "free" ? "/settings/credits" : "/?mode=video")}>
+          <button className="nav-item" onClick={() => onNavigate(user && !user.isAdmin && user.plan === "free" ? "/settings/credits" : "/?mode=video")}>
           <span className="new-dot ghost">
             <IconVideo size={15} />
           </span>
           {t("navCreateVideo")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate("/library")}>
+          <button className="nav-item" onClick={() => onNavigate("/library")}>
           <span className="new-dot ghost">
             <IconGrid size={15} />
           </span>
           {t("library")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate("/base")}>
+          <button className="nav-item" onClick={() => onNavigate("/base")}>
           <span className="new-dot ghost">
             <IconServer size={15} />
           </span>
           {t("kbTitle")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate("/templates")}>
+          <button className="nav-item" onClick={() => onNavigate("/templates")}>
           <span className="new-dot ghost">
             <IconPencil size={15} />
           </span>
           {t("tpTitle")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate("/tools")}>
+          <button className="nav-item" onClick={() => onNavigate("/tools")}>
           <span className="new-dot ghost">
             <IconFile size={15} />
           </span>
           {t("tlTitle")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate("/saved")}>
+          <button className="nav-item" onClick={() => onNavigate("/saved")}>
           <span className="new-dot ghost">
             <IconBookmark size={15} />
           </span>
           {t("savedTitle")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate("/files")}>
+          <button className="nav-item" onClick={() => onNavigate("/files")}>
           <span className="new-dot ghost">
             <IconFile size={15} />
           </span>
           {t("allFiles")}
         </button>
-        <button className="nav-item" onClick={() => onNavigate("/settings/tasks")}>
+          <button className="nav-item" onClick={() => onNavigate("/settings/tasks")}>
           <span className="new-dot ghost">
             <IconClock size={15} />
           </span>
           {t("stTasks")}
         </button>
+          </div>
+        </div>
       </div>
 
       <div className="search-box">

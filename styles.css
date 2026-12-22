@@ -2677,3 +2677,12 @@ html.sb-moving :is(.topbar .icon-btn, .topbar-pill, .round-btn, .model-btn, .mic
 .ex-tool-ico { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(127,127,127,0.16) !important; }
 [data-theme="light"] .ex-tool-ico { background: #fff !important; }
 .ex-card-media { transform: translateZ(0); }
+
+/* Sidebar "Daha çox" fold (owner 2026-12-22): grid-rows animation, chevron turns. */
+.nav-more .new-dot svg { transition: transform .25s ease; }
+.nav-more.open .new-dot svg { transform: rotate(180deg); }
+.nav-more { color: var(--text-2); }
+.nav-more-list { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
+.nav-more-list.open { grid-template-rows: 1fr; }
+.nav-more-list > div { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: inherit; }
+@media (prefers-reduced-motion: reduce) { .nav-more-list { transition: none; } }

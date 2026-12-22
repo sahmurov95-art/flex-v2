@@ -171,6 +171,21 @@ create table if not exists showcase (
   created_at  timestamptz not null default now()
 );
 
+-- Video jobs survive a server restart (owner 2026-12-22): a job running when the server stopped is marked failed
+-- on boot and its credits go back (local credits automatically; a Creem wallet spend is reported to Admin → Xətalar).
+create table if not exists video_jobs (
+  id          uuid primary key,
+  user_id     uuid not null references users(id) on delete cascade,
+  status      text not null default 'running',
+  media_url   text,
+  message_id  uuid,
+  error       text,
+  cost        integer not null default 0,
+  via         text not null default 'local',
+  created_at  timestamptz not null default now()
+);
+create index if not exists video_jobs_running on video_jobs (status) where status = 'running';
+
 -- Memory: facts Flex remembers about a user across chats
 alter table users add column if not exists memory_enabled boolean not null default true;
 alter table users add column if not exists email_verified boolean not null default false;
