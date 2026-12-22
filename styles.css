@@ -2834,3 +2834,4 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 /* Stop button on the image/video progress card */
 .mp-stop { position: absolute; top: 10px; right: 10px; z-index: 2; height: 30px; padding: 0 12px; border-radius: 999px; border: 0;
   font-size: 12.5px; font-weight: 600; color: #fff; background: rgba(0,0,0,.45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); cursor: pointer; }
+.bulk-bar .select-all { height: 28px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }

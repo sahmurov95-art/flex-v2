@@ -291,6 +291,16 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
       {selecting && (
         <div className="bulk-bar">
           <span>{t("selectedN").replace("{n}", String(picked.size))}</span>
+          {/* select every chat shown (owner 2026-12-22 'tümünü silmək istəyər') */}
+          {(() => {
+            const all = groups.flatMap((g) => g.items.map((c) => c.id));
+            const allOn = all.length > 0 && all.every((id) => picked.has(id));
+            return (
+              <button type="button" className="chip sm select-all" disabled={!all.length} onClick={() => setPicked(allOn ? new Set() : new Set(all))}>
+                {allOn ? t("selectNone") : t("selectAll")}
+              </button>
+            );
+          })()}
           <button className="icon-btn sm" disabled={!picked.size} onClick={bulkArchive} aria-label={t("archive")} title={t("archive")}>
             <IconArchive size={16} />
           </button>
