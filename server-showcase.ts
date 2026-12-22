@@ -8,6 +8,7 @@ import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
+import { warmMedia } from "./server-media.ts";
 import { guessCategory, SHOWCASE_CATS } from "./lib-showcase.ts";
 
 export interface ShowcaseItem {
@@ -42,6 +43,7 @@ export function showcaseRouter(): Router {
           void q("update showcase set category = $2 where id = $1", [it.id, it.category]).catch(() => {});
         }
       }
+      for (const it of items) if (it.kind === "video") warmMedia(it.media_url);
       res.setHeader("Cache-Control", "public, max-age=60");
       res.json({ items });
     })

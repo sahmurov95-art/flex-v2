@@ -149,13 +149,32 @@ async function makePoster(video: Buffer): Promise<Buffer | null> {
     const src = path.join(dir, "in.mp4");
     const out = path.join(dir, "out.jpg");
     await fs.writeFile(src, video);
-    await run("ffmpeg", ["-v", "error", "-ss", "0.3", "-i", src, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "5", "-y", out]);
+    await run("ffmpeg", ["-v", "error", "-ss", "0.3", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", "-y", out]);
     return await fs.readFile(out);
   } catch {
     return null;
   } finally {
     fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+/** Make (once) and store the poster of a video; safe to call many times. */
+const posterBusy = new Map<string, Promise<Buffer | null>>();
+export function ensurePoster(id: string): Promise<Buffer | null> {
+  let p = posterBusy.get(id);
+  if (!p) {
+    p = (async () => {
+      const have = await one<{ data: Buffer }>("select data from media_posters where media_id = $1", [id]);
+      if (have) return have.data;
+      const v = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1", [id]);
+      if (!v || !v.mime_type.startsWith("video/")) return null;
+      const jpg = await makePoster(v.data);
+      if (jpg) await q("insert into media_posters (media_id, data) values ($1, $2) on conflict do nothing", [id, jpg]);
+      return jpg;
+    })().finally(() => posterBusy.delete(id));
+    posterBusy.set(id, p);
+  }
+  return p;
 }
 
 // ---- Routes & timers ------------------------------------------------------------------------------
@@ -225,18 +244,11 @@ export function growthRouter(): Router {
     ah(async (req, res) => {
       const id = req.params.id;
       if (!UUID_RE.test(id)) throw new HttpError(404, "Tapılmadı.");
-      let poster = await one<{ data: Buffer }>("select data from media_posters where media_id = $1", [id]);
-      if (!poster) {
-        const v = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1", [id]);
-        if (!v || !v.mime_type.startsWith("video/")) throw new HttpError(404, "Tapılmadı.");
-        const jpg = await makePoster(v.data);
-        if (!jpg) throw new HttpError(404, "Tapılmadı.");
-        await q("insert into media_posters (media_id, data) values ($1, $2) on conflict do nothing", [id, jpg]);
-        poster = { data: jpg };
-      }
+      const poster = await ensurePoster(id);
+      if (!poster) throw new HttpError(404, "Tapılmadı.");
       res.setHeader("Content-Type", "image/jpeg");
       res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      res.send(poster.data);
+      res.send(poster);
     })
   );
 

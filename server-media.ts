@@ -17,7 +17,8 @@ import { recordError } from "./server-system.ts";
 import { notify } from "./server-push.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { guessCategory } from "./lib-showcase.ts";
-import { concatClips, lastFrame, probeClip } from "./server-videotools.ts";
+import { ensurePoster } from "./server-growth.ts";
+import { concatClips, faststart, lastFrame, needsFaststart, probeClip } from "./server-videotools.ts";
 
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 const VIDEO_ASPECTS = new Set(["16:9", "9:16"]);
@@ -325,25 +326,98 @@ async function runVideo(opts: {
 // Routes
 // ---------------------------------------------------------------------------
 
+// ---- media cache (≈160 MB, least recently used out) ----
+const MEDIA_CACHE_MAX = 160 * 1024 * 1024;
+const mediaCache = new Map<string, { mime_type: string; data: Buffer }>();
+let mediaCacheBytes = 0;
+const mediaLoading = new Map<string, Promise<{ mime_type: string; data: Buffer } | null>>();
+
+function cachePut(id: string, row: { mime_type: string; data: Buffer }) {
+  if (row.data.length > 40 * 1024 * 1024) return;
+  mediaCache.set(id, row);
+  mediaCacheBytes += row.data.length;
+  for (const [k, v] of mediaCache) {
+    if (mediaCacheBytes <= MEDIA_CACHE_MAX) break;
+    mediaCache.delete(k);
+    mediaCacheBytes -= v.data.length;
+  }
+}
+
+function loadMedia(id: string) {
+  const hit = mediaCache.get(id);
+  if (hit) {
+    mediaCache.delete(id);
+    mediaCache.set(id, hit); // most recent last
+    return Promise.resolve(hit);
+  }
+  let p = mediaLoading.get(id);
+  if (!p) {
+    p = (async () => {
+      const row = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1", [id]);
+      if (!row) return null;
+      if (row.mime_type === "video/mp4" && needsFaststart(row.data)) {
+        try {
+          row.data = await faststart(row.data);
+          await q("update media set data = $1 where id = $2", [row.data, id]);
+        } catch (e) {
+          console.warn("[media] faststart failed:", (e as Error).message);
+        }
+      }
+      cachePut(id, row);
+      return row;
+    })().finally(() => mediaLoading.delete(id));
+    mediaLoading.set(id, p);
+  }
+  return p;
+}
+
+/** Gallery videos: fix + cache + poster in the background, once per process (first visitor doesn't wait). */
+const warmed = new Set<string>();
+export function warmMedia(url: string) {
+  const id = mediaIdOf(url);
+  if (!id || warmed.has(id)) return;
+  warmed.add(id);
+  void loadMedia(id).then(() => ensurePoster(id)).catch(() => warmed.delete(id));
+}
+
 export function mediaRouter(): Router {
   const r = express.Router();
 
   // Public by unguessable id so <img>/<video> tags work without headers.
+  // Fast video start (owner 2026-12-22 'videolar çox gec açılır'): byte ranges (iPhone asks for them and otherwise
+  // waits for the whole file), a small in-memory cache so the database isn't read for every range, ETag/304, and
+  // old MP4s with the index at the end are fixed once (faststart, stored back).
   r.get(
     "/media/:id",
     ah(async (req, res) => {
       if (!UUID_RE.test(req.params.id)) throw new HttpError(404, "Tapılmadı.");
-      const row = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1", [
-        req.params.id,
-      ]);
+      const row = await loadMedia(req.params.id);
       if (!row) throw new HttpError(404, "Tapılmadı.");
-      res.setHeader("Content-Type", row.mime_type);
+      const etag = `"${req.params.id}"`;
+      res.setHeader("Content-Type", row.mime_type === "text/plain" ? "text/plain; charset=utf-8" : row.mime_type);
       res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("ETag", etag);
+      res.setHeader("Accept-Ranges", "bytes");
       res.setHeader("X-Content-Type-Options", "nosniff");
       // User uploads are served from our origin: never let them run script against it.
       res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'");
-      if (row.mime_type === "text/plain") res.setHeader("Content-Type", "text/plain; charset=utf-8");
-      res.send(row.data);
+      if (req.headers["if-none-match"] === etag) return void res.status(304).end();
+      const total = row.data.length;
+      const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+      if (m && (m[1] || m[2])) {
+        let start = m[1] ? Number(m[1]) : Math.max(0, total - Number(m[2]));
+        let end = m[1] && m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+        if (start >= total || start > end) {
+          res.setHeader("Content-Range", `bytes */${total}`);
+          return void res.status(416).end();
+        }
+        res.status(206);
+        res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+        res.setHeader("Content-Length", String(end - start + 1));
+        return void res.end(req.method === "HEAD" ? undefined : row.data.subarray(start, end + 1));
+      }
+      res.setHeader("Content-Length", String(total));
+      res.end(req.method === "HEAD" ? undefined : row.data);
     })
   );
 
@@ -766,6 +840,9 @@ async function completeJob(ctx: JobCtx, mediaUrl: string, used: string, duration
     meta: { engine: used, ...(ctx.aspect ? { aspectRatio: ctx.aspect } : {}), ...(ctx.extendSrc ? { extended: true } : {}) },
   });
   await q("update video_jobs set status = 'done', media_url = $2, message_id = $3 where id = $1", [ctx.id, finalUrl, msg.id]).catch(() => {});
+  // Warm it up so the card opens at once: index moved to the front + cached + poster made.
+  const fid = mediaIdOf(finalUrl);
+  if (fid) void loadMedia(fid).then(() => ensurePoster(fid)).catch(() => {});
   void notify(ctx.userId, "🎬 Video hazırdır", ctx.prompt.slice(0, 120), `/#/c/${ctx.convId}`);
   return { mediaUrl: finalUrl, messageId: msg.id };
 }

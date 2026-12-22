@@ -87,3 +87,33 @@ export const concatClips = (a: Buffer, b: Buffer) =>
     await run("ffmpeg", args, 180_000);
     return fs.readFile(out);
   });
+
+/**
+ * True when an MP4's index ('moov') sits after the picture data ('mdat'): then a phone must download the WHOLE file
+ * before it can show the first frame (owner 2026-12-22 'videolar çox gec açılır'). Only top-level boxes are read.
+ */
+export function needsFaststart(buf: Buffer): boolean {
+  let off = 0;
+  let sawMdat = false;
+  while (off + 8 <= buf.length) {
+    let size = buf.readUInt32BE(off);
+    const type = buf.toString("latin1", off + 4, off + 8);
+    if (size === 1 && off + 16 <= buf.length) size = Number(buf.readBigUInt64BE(off + 8));
+    else if (size === 0) size = buf.length - off;
+    if (type === "moov") return sawMdat;
+    if (type === "mdat") sawMdat = true;
+    if (size < 8) return false;
+    off += size;
+  }
+  return false;
+}
+
+/** Same video with the index moved to the front (no re-encode — a copy, takes well under a second). */
+export const faststart = (clip: Buffer) =>
+  withDir(async (dir) => {
+    const f = path.join(dir, "in.mp4");
+    const out = path.join(dir, "out.mp4");
+    await fs.writeFile(f, clip);
+    await run("ffmpeg", ["-v", "error", "-i", f, "-map", "0", "-c", "copy", "-movflags", "+faststart", "-y", out], 60_000);
+    return fs.readFile(out);
+  });
