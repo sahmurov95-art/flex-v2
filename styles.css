@@ -3065,3 +3065,25 @@ button.feed-act.ava { background: none; border: 0; padding: 0; }
 @keyframes menu-in { from { opacity: 0; transform: scale(0.95); } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } }
 @keyframes msg-pop { from { transform: translateY(8px); } }
+/* toast lives on <body> now — above the Lent/feed (z 900) and sheets */
+.toast.toast-top { z-index: 2000; }
+.feed-cm .send-btn.mic.arming { background: #ef4444 !important; color: #fff !important; animation: mic-arm 0.9s ease-in-out infinite; }
+@keyframes mic-arm { 50% { opacity: 0.6; } }
+
+/* ---- ROOT FIX for 'səhifələrə keçəndə dalğalanma' (owner 2026-12-22) ----
+   Opening a screen used to slide every card/tile/list item up by 4–6 px, the admin tiles even one after another
+   (staggered delays) — the page 'waved'. Like a native app, a new screen's content now appears IN PLACE.
+   These names are the content-entry animations; redefining them last makes them no-ops everywhere.
+   Overlays keep their own motion (sheet-up, menu-in, toast-in), and the live chat turn keeps msg-pop. */
+@keyframes rise { from { transform: none; } }
+@keyframes soft-in { from { transform: none; } }
+@keyframes libIn { from { transform: none; } }
+@keyframes slide-in { from { transform: none; } }
+@keyframes rise-solid { from { transform: none; } }
+@keyframes slide-in-solid { from { transform: none; } }
+@keyframes chip-in { from { transform: none; } }
+@keyframes pane-from-r { from { transform: none; } }
+@keyframes pane-from-l { from { transform: none; } }
+@keyframes exOptsIn { from { transform: none; } }
+.today-grid > *, .stats > *, .suggestion { animation-delay: 0s !important; }
+.settings-detail { will-change: auto; }

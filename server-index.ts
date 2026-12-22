@@ -25,7 +25,7 @@ import { errorsRouter } from "./server-errors.ts";
 import { teamsRouter } from "./server-teams.ts";
 import { gatewaysRouter } from "./server-gateways.ts";
 import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
-import { growthRouter, recordVisit, startGrowthJobs } from "./server-growth.ts";
+import { growthRouter, startGrowthJobs } from "./server-growth.ts";
 import { startAdminNotifyJobs } from "./server-adminnotify.ts";
 import { servicesRouter } from "./server-services.ts";
 import { financeRouter } from "./server-finance.ts";
@@ -386,7 +386,6 @@ ${md.parse(doc.body[lang]) as string}
       app.get("*", async (req, res) => {
         noCache(res);
         if (!SPA_PATH.test(req.path)) return void res.status(404).type("html").send(NOT_FOUND_HTML);
-        if (req.path === "/" || req.path === "/index.html") recordVisit(req);
         // iPhone takes the home-screen launch image from this HTML and picks it by the PHONE's light/dark mode.
         // The app stores its own theme in a tiny "flex_theme" cookie, so we hand iOS only that theme's images.
         const theme = /(?:^|;\s*)flex_theme=(dark|light|black)\b/.exec(String(req.headers.cookie ?? ""))?.[1];

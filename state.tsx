@@ -1,6 +1,7 @@
 import { forgetChat } from "./lib-chatcache";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api } from "./lib-api";
 import type { AppConfig, Conversation, User } from "./lib-api";
 import { detectLang, hasDict, isLang, isRtl, registerDict, translator } from "./lib-i18n";
@@ -255,7 +256,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppCtx.Provider value={value}>
       {children}
-      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      {/* body portal: inside #root (position:fixed in the home-screen app) a toast sat UNDER the Lent/feed (z 900) and was invisible */}
+      {toastMsg && createPortal(<div className="toast toast-top" role="status">{toastMsg}</div>, document.body)}
     </AppCtx.Provider>
   );
 }

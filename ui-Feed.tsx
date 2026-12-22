@@ -969,10 +969,23 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
   const [recSecs, setRecSecs] = useState(0);
   const recRef = useRef<{ mr: MediaRecorder; stream: MediaStream; chunks: Blob[]; send: boolean; timer: number } | null>(null);
   const stopTracks = () => recRef.current?.stream.getTracks().forEach((tr) => tr.stop());
+  const [arming, setArming] = useState(false);
   const startRec = async () => {
-    if (rec || busy) return;
+    if (rec || busy || arming) return;
+    const sess0 = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    // ROOT CAUSE (owner 2026-12-22 'mikrofona basıram effektsizdi'): the Feed sets Safari's audio session to
+    // 'playback' (sound with the silent switch on) — in that mode iPhone does not give the microphone.
+    // Switch to play-and-record BEFORE asking for the mic.
+    if (sess0) sess0.type = "play-and-record";
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      if (sess0) sess0.type = "playback";
+      return toast(t("feedMicUnsupported"));
+    }
+    setArming(true);
+    haptic();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      setArming(false);
       const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((x) => MediaRecorder.isTypeSupported?.(x)) ?? "";
       const mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 48000 } : undefined);
       const st = { mr, stream, chunks: [] as Blob[], send: false, timer: 0 };
@@ -1014,8 +1027,12 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
         setRecSecs(s0);
         if (s0 >= 60) finishRec(true); // 1 minute max
       }, 250);
-    } catch {
-      toast(t("feedMicDenied"));
+    } catch (e) {
+      setArming(false);
+      stopTracks();
+      if (sess0) sess0.type = "playback";
+      const name = (e as { name?: string })?.name ?? "";
+      toast(name === "NotAllowedError" || name === "SecurityError" ? t("feedMicDenied") : `${t("feedMicUnsupported")}${name ? ` (${name})` : ""}`);
     }
   };
   const startedAt = useRef(0);
@@ -1170,7 +1187,14 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
             )}
             {!rec && !editing && !text.trim() ? (
               // empty box → mic (voice comment), like WhatsApp
-              <button type="button" className="send-btn mic" aria-label={t("feedVoice")} disabled={busy} onClick={() => void startRec()}>
+              <button type="button" className={`send-btn mic${arming ? " arming" : ""}`} aria-label={t("feedVoice")} disabled={busy}
+                onMouseDown={(e) => e.preventDefault()}
+                onTouchEnd={(e) => {
+                  // start straight from the touch (a click can be lost inside the pull-down panel on iPhone)
+                  e.preventDefault();
+                  void startRec();
+                }}
+                onClick={() => void startRec()}>
                 <IconMic size={18} />
               </button>
             ) : (

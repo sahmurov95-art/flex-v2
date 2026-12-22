@@ -15,10 +15,10 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 import express from "express";
 import type { Request, Router } from "express";
-import { config } from "./server-config.ts";
+import { config, isAdminEmail } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
-import { requireAdmin, requireUser } from "./server-auth.ts";
+import { requireAdmin, requireUser, userFromToken } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { actionMail, emailConfigured, sendEmail } from "./server-email.ts";
 import { buildChatBackup, emailChatBackup } from "./server-chatbackup.ts";
@@ -84,7 +84,9 @@ async function sendWelcomeMails() {
 
 const BOT_UA = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|headless|lighthouse|monitor|curl|wget|python|axios|node-fetch/i;
 
-/** Counts a page view of the public site. No cookie, nothing stored that identifies the visitor. */
+/** OLD server-side count (every HTML load of "/") — no longer called: it counted scanners with browser-like
+ *  user agents, the owner's own devices and every mobile-network IP change as new visitors (owner 2026-12-22
+ *  asked whether 37/day was real). Kept only for reference; real visitors come from the /visit beacon below. */
 export function recordVisit(req: Request) {
   const ua = String(req.get("user-agent") ?? "");
   if (!ua || BOT_UA.test(ua) || req.get("x-purpose") === "preview" || req.get("sec-purpose")?.includes("prefetch")) return;
@@ -181,6 +183,28 @@ export function ensurePoster(id: string): Promise<Buffer | null> {
 
 export function growthRouter(): Router {
   const r = express.Router();
+
+  // REAL visitor beacon: sent by the app itself after 2 s on a visible page (bots without JS never send it),
+  // once per device per day (random device id kept on the device, hashed with a daily salt → not trackable).
+  // Admins are not counted.
+  r.post(
+    "/visit",
+    ah(async (req, res) => {
+      res.json({ ok: true });
+      const ua = String(req.get("user-agent") ?? "");
+      const d = String(req.body?.d ?? "");
+      if (!ua || BOT_UA.test(ua) || !/^[A-Za-z0-9_-]{16,64}$/.test(d)) return;
+      const auth = String(req.headers.authorization ?? "");
+      if (auth.startsWith("Bearer ")) {
+        const u = await userFromToken(auth.slice(7).trim()).catch(() => null);
+        if (u && isAdminEmail(u.email)) return;
+      }
+      const day = new Date().toISOString().slice(0, 10);
+      const salt = crypto.createHmac("sha256", config.sessionSecret || "flex").update(`visit:${day}`).digest();
+      const hash = crypto.createHmac("sha256", salt).update(`dev|${d}`).digest("base64url").slice(0, 22);
+      q("insert into visits (day, hash) values ($1, $2) on conflict do nothing", [day, hash]).catch(() => {});
+    })
+  );
 
   // The app tells us its UI language (used for e-mails).
   r.post(

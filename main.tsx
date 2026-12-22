@@ -168,3 +168,38 @@ fontsReady.then(() =>
 
 applyTextSize();
 applySidebarWidth();
+
+// Real visitor count (owner 2026-12-22 'ziyarətçi həqiqətən olub?'): one beacon per device per day, sent only
+// after the page has been visible for 2 s — bots and scanners that never run the app are not counted.
+(() => {
+  const day = new Date().toISOString().slice(0, 10);
+  const send = () => {
+    try {
+      if (localStorage.getItem("flex.visitDay") === day) return;
+      let d = localStorage.getItem("flex.dev") ?? "";
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(d)) {
+        const a = new Uint8Array(16);
+        crypto.getRandomValues(a);
+        d = Array.from(a, (x) => x.toString(16).padStart(2, "0")).join("");
+        localStorage.setItem("flex.dev", d);
+      }
+      localStorage.setItem("flex.visitDay", day);
+      const tok = localStorage.getItem("flex.token");
+      void fetch("/api/visit", {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json", ...(tok ? { authorization: `Bearer ${tok}` } : {}) },
+        body: JSON.stringify({ d }),
+      }).catch(() => {});
+    } catch {
+      /* private mode */
+    }
+  };
+  let timer = 0;
+  const arm = () => {
+    window.clearTimeout(timer);
+    if (document.visibilityState === "visible") timer = window.setTimeout(send, 2000);
+  };
+  document.addEventListener("visibilitychange", arm);
+  arm();
+})();
