@@ -529,8 +529,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   const runImage = async (prompt: string, attachment: Attachment | null) => {
     setBusy(true);
+    const ctrl = new AbortController();
+    imageAbort.current = ctrl;
     try {
       const r = await api<{ conversationId: string; title: string; message: Message; credits: number }>("/image", {
+        signal: ctrl.signal,
         body: {
           prompt,
           aspectRatio: opts.aspectRatio,
@@ -544,9 +547,13 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       patchLast(() => r.message);
       playSound("mediaReady");
     } catch (e) {
-      playSound("error");
-      patchLast((m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+      if ((e as Error).name === "AbortError") patchLast((m) => ({ ...m, kind: "text", pending: false, content: t("mediaStopped") }));
+      else {
+        playSound("error");
+        patchLast((m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+      }
     } finally {
+      imageAbort.current = null;
       setBusy(false);
       touchConversation();
     }
@@ -557,8 +564,10 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   /** Polls a video job until done/failed. Leaving the chat stops polling; the job is remembered (saveVideoJob), so
    *  coming back shows the live progress card again instead of an empty spot (owner 2026-12-22). */
   const pollVideo = async (jobId: string, owner: string, cardId: string) => {
+    cardJobs.current.set(cardId, jobId);
     for (;;) {
       await new Promise((res) => setTimeout(res, 4000));
+      if (stoppedCards.current.has(cardId)) return;
       let s: { status: string; mediaUrl?: string; messageId?: string; error?: string };
       try {
         s = await api<{ status: string; mediaUrl?: string; messageId?: string; error?: string }>(`/video/${jobId}`);
@@ -607,16 +616,45 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       adoptConversation(r.conversationId, r.title, !convRef.current);
       setCredits(r.credits);
       setBusy(false);
+      if (stoppedCards.current.has(cardId)) return cancelJob(r.conversationId, r.jobId);
       saveVideoJob(r.conversationId, r.jobId);
       await pollVideo(r.jobId, r.conversationId, cardId);
     } catch (e) {
-      patchById(cardId, (m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+      if (!stoppedCards.current.has(cardId)) patchById(cardId, (m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
     } finally {
       setBusy(false);
     }
   };
 
   // "Uzat" under a video: continue it by +5/+10 s; the joined video arrives as a new message.
+  // Stop button on image/video progress cards
+  const cardJobs = useRef(new Map<string, string>());
+  const stoppedCards = useRef(new Set<string>());
+  const imageAbort = useRef<AbortController | null>(null);
+  const cancelJob = (conv: string | null, jobId: string) => {
+    if (conv) dropVideoJob(conv, jobId);
+    void api(`/video/${jobId}/cancel`, { method: "POST" }).catch(() => {});
+  };
+  const stopMediaRef = useRef<(id: string) => void>(() => {});
+  stopMediaRef.current = (id) => {
+    const card = messages.find((x) => x.id === id);
+    if (!card?.pending) return;
+    if (card.kind === "image") {
+      imageAbort.current?.abort();
+      return;
+    }
+    stoppedCards.current.add(id);
+    patchById(id, (m) => ({ ...m, kind: "text", pending: false, content: t("mediaStopped") }));
+    const jobId = cardJobs.current.get(id);
+    if (jobId) cancelJob(convRef.current, jobId);
+    setBusy(false);
+  };
+  useEffect(() => {
+    const on = (e: Event) => stopMediaRef.current((e as CustomEvent<{ id: string }>).detail.id);
+    window.addEventListener("flex:media-stop", on);
+    return () => window.removeEventListener("flex:media-stop", on);
+  }, []);
+
   const extendRef = useRef<(d: { messageId: string; duration: string; prompt: string }) => void>(() => {});
   extendRef.current = async ({ messageId, duration, prompt }) => {
     if (busy) return toast(t("waitAnswer"));
@@ -637,6 +675,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       });
       setCredits(r.credits);
       setBusy(false);
+      if (stoppedCards.current.has(cardId)) return cancelJob(r.conversationId, r.jobId);
       saveVideoJob(r.conversationId, r.jobId);
       await pollVideo(r.jobId, r.conversationId, cardId);
     } catch (e) {

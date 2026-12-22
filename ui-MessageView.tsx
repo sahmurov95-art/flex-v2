@@ -255,7 +255,7 @@ const Markdown = memo(function Markdown({ text }: { text: string }) {
 /** Live progress while an image / video is being made (owner 2026-12-22 'donub qalmasın, iş getdiyi görünsün'):
  *  drifting colour light, a stage line that changes every few seconds, elapsed time and a bar that eases toward
  *  ~95 % over the usual duration (it never claims to be done before the result arrives). */
-function MediaProgress({ kind, since, aspect }: { kind: "image" | "video"; since?: string; aspect?: unknown }) {
+function MediaProgress({ kind, since, aspect, onStop }: { kind: "image" | "video"; since?: string; aspect?: unknown; onStop?: () => void }) {
   const { t } = useApp();
   const start = useRef(since ? Date.parse(since) || Date.now() : Date.now());
   const [now, setNow] = useState(Date.now());
@@ -282,6 +282,12 @@ function MediaProgress({ kind, since, aspect }: { kind: "image" | "video"; since
         <div className="mp-bar"><span style={{ width: `${pct}%` }} /></div>
         <span className="mp-time">{clock}</span>
       </div>
+      {/* started by mistake? (owner 2026-12-22 'səhvən gedibsə dayandırmaq olsun') */}
+      {onStop && (
+        <button type="button" className="mp-stop" onClick={onStop}>
+          {t("mpStop")}
+        </button>
+      )}
     </div>
   );
 }
@@ -544,7 +550,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
 
         {m.kind === "image" &&
           (m.pending ? (
-            <MediaProgress kind="image" since={m.created_at} aspect={m.meta?.aspectRatio} />
+            <MediaProgress kind="image" since={m.created_at} aspect={m.meta?.aspectRatio} onStop={() => window.dispatchEvent(new CustomEvent("flex:media-stop", { detail: { id: m.id } }))} />
           ) : (
             m.media_url && (
               <div className="media-card fixed" style={mediaBox(m.meta?.aspectRatio ?? imgAr, "1:1")}>
@@ -560,7 +566,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
 
         {m.kind === "video" &&
           (m.pending ? (
-            <MediaProgress kind="video" since={m.created_at} aspect={m.meta?.aspectRatio} />
+            <MediaProgress kind="video" since={m.created_at} aspect={m.meta?.aspectRatio} onStop={() => window.dispatchEvent(new CustomEvent("flex:media-stop", { detail: { id: m.id } }))} />
           ) : (
             m.media_url && (
               <>

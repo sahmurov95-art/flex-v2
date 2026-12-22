@@ -182,6 +182,7 @@ export async function waitFal(statusUrl: string, responseUrl: string, maxMs = 10
       if (out.video?.url) return out.video.url;
       throw new Error(`Motion engine: ${JSON.stringify(out.detail ?? out).slice(0, 300)}`);
     }
+    if (status === "CANCELLED" || status === "CANCELED") throw new Error("cancelled");
     if (status === "FAILED" || status === "ERROR") {
       const resp = await fetch(responseUrl, { headers }).catch(() => null);
       const body = resp ? await resp.text().catch(() => "") : "";
@@ -450,6 +451,11 @@ export function mediaRouter(): Router {
       const credits = spend.credits;
       const conv = await ensureConversation(user.id, req.body?.conversationId, prompt, req.body?.temporary === true);
 
+      // The user pressed Stop (the request was closed): don't save the picture, give the credits back.
+      let gone = false;
+      res.on("close", () => {
+        if (!res.writableEnded) gone = true;
+      });
       try {
         // Strongest first: GPT Image (when set up, text-only) → Meta Muse Image 2 on fal (when FAL_KEY) → Google; Studio = FLUX.2 pro.
         let img: { mimeType: string; base64: string; caption: string };
@@ -483,6 +489,10 @@ export function mediaRouter(): Router {
           used = { kind: "image", model: IMAGE_MODEL };
         }
         recordAiUsage({ kind: used.kind, model: used.model, units: 1, userId: user.id });
+        if (gone) {
+          await spend.refund().catch(() => {});
+          return;
+        }
         const mediaUrl = await saveMedia(user.id, img.mimeType, markAiGenerated(img.mimeType, img.base64));
         await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "image", aspectRatio } });
         const msg = await addMessage(conv.id, {
@@ -553,6 +563,7 @@ export function mediaRouter(): Router {
 
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
       jobs.set(job.id, job);
+      jobRefunds.set(job.id, () => spend.refund());
       const secs = opts.duration === "10s" ? 10 : 5;
       await q(
         "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs, aspect) values ($1, $2, $3, $4, $5, $6, $7, $8)",
@@ -564,6 +575,7 @@ export function mediaRouter(): Router {
       const runChain = async (): Promise<{ mediaUrl: string; used: string }> => {
         let last: unknown = null;
         for (const e of chain) {
+          if (cancelledJobs.has(job.id)) throw new Error("cancelled");
           try {
             return { mediaUrl: await runVideo({ ...opts, engine: e, onQueued: (st, rs) => saveQueued(job.id, st, rs) }), used: e };
           } catch (err) {
@@ -585,6 +597,7 @@ export function mediaRouter(): Router {
         })
         .catch(async (err) => {
           job.status = "failed";
+          if (cancelledJobs.has(job.id)) return void (job.error = "Video dayandırıldı.");
           job.error = failText(err, user.email);
           await failJob(job.id, job.error, "running", () => spend.refund());
         });
@@ -641,12 +654,13 @@ export function mediaRouter(): Router {
 
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
       jobs.set(job.id, job);
+      jobRefunds.set(job.id, () => spend.refund());
       await q(
         "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs, extend_src, aspect) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
         [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, src.conversation_id, (wish || orig?.content || "").slice(0, 500), secs, srcId, info.height > info.width ? "9:16" : "16:9"]
       ).catch(() => {});
       const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: src.conversation_id, prompt: wish || orig?.content || "", secs, extendSrc: srcId, aspect: info.height > info.width ? "9:16" : "16:9" };
-      withSlot(user.id, () => runVideo({
+      withSlot(user.id, () => cancelledJobs.has(job.id) ? Promise.reject(new Error("cancelled")) : runVideo({
         engine: "motion",
         prompt,
         aspectRatio: info.height > info.width ? "9:16" : "16:9",
@@ -664,6 +678,7 @@ export function mediaRouter(): Router {
         })
         .catch(async (err) => {
           job.status = "failed";
+          if (cancelledJobs.has(job.id)) return void (job.error = "Video dayandırıldı.");
           job.error = failText(err, user.email);
           await failJob(job.id, job.error, "running", () => spend.refund());
         });
@@ -687,6 +702,38 @@ export function mediaRouter(): Router {
     })
   );
 
+  // Stop a video that was started by mistake: fal is asked to cancel, the job never finishes, credits go back.
+  r.post(
+    "/video/:jobId/cancel",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const id = req.params.jobId;
+      if (!UUID_RE.test(id)) throw new HttpError(404, "İş tapılmadı.");
+      const row = await one<{ cost: number | string; via: string | null; fal_status: string | null }>(
+        "select cost, via, fal_status from video_jobs where id = $1 and user_id = $2",
+        [id, req.user!.id]
+      );
+      if (!row && !jobs.has(id)) throw new HttpError(404, "İş tapılmadı.");
+      const upd = await q<{ id: string }>(
+        "update video_jobs set status = 'cancelled', error = 'Dayandırıldı' where id = $1 and status in ('running', 'resuming') returning id",
+        [id]
+      ).catch(() => [] as Array<{ id: string }>);
+      if (!upd.length) return void res.json({ ok: false }); // already finished (or finishing)
+      cancelledJobs.add(id);
+      const job = jobs.get(id);
+      if (job) Object.assign(job, { status: "failed", error: "Video dayandırıldı." });
+      if (row?.fal_status && isFal(row.fal_status))
+        void fetch(row.fal_status.replace(/\/status\/?$/, "/cancel"), { method: "PUT", headers: falHeaders() }).catch(() => {});
+      const refund = jobRefunds.get(id);
+      const cost = Number(row?.cost ?? 0);
+      if (refund) await refund().catch((e) => recordError("video-kredit", e));
+      else if (cost > 0 && row?.via !== "creem") await refundCredits(req.user!.id, cost, "video").catch(() => {});
+      else if (cost > 0) recordError("video-kredit", new Error(`Dayandırılan videonun krediti əl ilə qaytarılmalıdır: ${id}`));
+      jobRefunds.delete(id);
+      res.json({ ok: true });
+    })
+  );
+
   r.get(
     "/video/:jobId",
     requireUser,
@@ -700,7 +747,7 @@ export function mediaRouter(): Router {
         [req.params.jobId, req.user!.id]
       );
       if (!row) throw new HttpError(404, "İş tapılmadı.");
-      res.json({ status: row.status === "done" || row.status === "failed" ? row.status : "running", mediaUrl: row.media_url ?? undefined, messageId: row.message_id ?? undefined, error: row.error ?? undefined });
+      res.json({ status: row.status === "done" || row.status === "failed" ? row.status : row.status === "cancelled" ? "failed" : "running", mediaUrl: row.media_url ?? undefined, messageId: row.message_id ?? undefined, error: row.status === "cancelled" ? "Video dayandırıldı." : row.error ?? undefined });
     })
   );
 
@@ -769,6 +816,10 @@ const MAX_PARALLEL = 3;
 const MAX_QUEUED = 8;
 const activeSlots = new Map<string, number>();
 const slotWaiters = new Map<string, Array<() => void>>();
+/** Jobs the user stopped (owner 2026-12-22 'səhvən gedibsə dayandırmaq olsun') + how to give their credits back. */
+const cancelledJobs = new Set<string>();
+const jobRefunds = new Map<string, () => Promise<unknown>>();
+
 async function withSlot<T>(userId: string, fn: () => Promise<T>): Promise<T> {
   if ((activeSlots.get(userId) ?? 0) < MAX_PARALLEL) activeSlots.set(userId, (activeSlots.get(userId) ?? 0) + 1);
   else await new Promise<void>((resolve) => slotWaiters.set(userId, [...(slotWaiters.get(userId) ?? []), resolve]));
