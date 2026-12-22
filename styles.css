@@ -2786,3 +2786,7 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .media-card.fixed { display: block; }
 .media-card.fixed img, .media-card.fixed video { width: 100%; height: 100%; max-height: none; object-fit: cover; background: #000; }
 .media-pending.mp { max-width: 100%; }
+.ex-card-media { position: relative; }
+.ex-feature .feature-btn { top: 8px; left: 8px; }
+.ex-feature .feature-cat { top: 42px; left: 8px; }
+.ex-card-media video { width: 100%; height: 100%; object-fit: cover; display: block; }

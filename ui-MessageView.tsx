@@ -17,6 +17,7 @@ import { canSpeak, copyText, currentlySpeaking, haptic, plainForSpeech, speak } 
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
 import { FeatureToggle } from "./ui-Showcase";
+import { InlineVideo } from "./ui-InlineVideo";
 import type { Proposal } from "./ui-Proposal";
 
 
@@ -564,15 +565,12 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
             m.media_url && (
               <>
                 <div className="media-card fixed" style={mediaBox(m.meta?.aspectRatio ?? vidAr, "16:9")}>
-                  <video
+                  <InlineVideo
                     src={m.media_url}
-                    poster={`${m.media_url}/poster`}
+                    poster={m.media_url.startsWith("/api/media/") ? `${m.media_url}/poster` : undefined}
                     controls
-                    playsInline
-                    preload="metadata"
-                    onLoadedMetadata={(e) => {
-                      setVidLen(e.currentTarget.duration || 0);
-                      const v = e.currentTarget;
+                    onMeta={(v) => {
+                      setVidLen(v.duration || 0);
                       if (!m.meta?.aspectRatio && v.videoWidth) setVidAr(`${v.videoWidth}:${v.videoHeight}`);
                     }}
                   />

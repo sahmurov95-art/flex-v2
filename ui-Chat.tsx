@@ -309,15 +309,28 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   // Opening a chat must land on the LAST message (owner 2026-12-22 'ortalardan başlamasın'): pictures, videos,
   // formulas and diagrams finish loading after the first scroll and push the bottom down — keep following the bottom
   // while they grow, until the user scrolls up or sends (anchor mode).
+  // Only right after a chat opens (≤ 4 s) and only until the finger touches the screen — following the bottom any
+  // longer fought the user's own scrolling and made the thread shake (owner 2026-12-22 'çox titrəyir').
+  const followUntil = useRef(0);
+  useEffect(() => {
+    followUntil.current = Date.now() + 4000;
+  }, [conversationId]);
   useEffect(() => {
     const el = scrollRef.current;
     const inner = el?.firstElementChild;
     if (!el || !inner || typeof ResizeObserver === "undefined") return;
+    const stopFollow = () => (followUntil.current = 0);
+    el.addEventListener("touchstart", stopFollow, { passive: true });
+    el.addEventListener("wheel", stopFollow, { passive: true });
     const ro = new ResizeObserver(() => {
-      if (stickRef.current && !anchorRef.current) el.scrollTop = el.scrollHeight;
+      if (Date.now() < followUntil.current && stickRef.current && !anchorRef.current) el.scrollTop = el.scrollHeight;
     });
     ro.observe(inner);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("touchstart", stopFollow);
+      el.removeEventListener("wheel", stopFollow);
+    };
   }, []);
 
   const pendingText = useRef("");

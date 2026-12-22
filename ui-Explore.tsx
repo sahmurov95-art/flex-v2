@@ -10,7 +10,8 @@ import { useApp } from "./state";
 import { api } from "./lib-api";
 import { FlexMark } from "./ui-Logo";
 import { IconArrowUp, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
-import { useShowcase } from "./ui-Showcase";
+import { FeatureToggle, useShowcase } from "./ui-Showcase";
+import { InlineVideo } from "./ui-InlineVideo";
 import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { Viewer, type LibraryItem } from "./ui-Library";
 
@@ -293,10 +294,12 @@ export function ExploreHome({
           (mine ?? []).map((it, idx) => (
             <button key={it.id} type="button" className="ex-card" onClick={() => setViewIdx(idx)}>
               <div className="ex-card-media">
-                {it.kind === "video" ? (
-                  <img src={`${it.media_url}/poster`} alt="" loading="lazy" decoding="async" onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")} />
-                ) : (
-                  <img src={it.media_url} alt="" loading="lazy" decoding="async" />
+                {it.kind === "video" ? <LazyVideo src={it.media_url} /> : <img src={it.media_url} alt="" loading="lazy" decoding="async" />}
+                {/* admin: make it public right here (owner 2026-12-22 'təzə menyuda admin üçün düymə') */}
+                {user?.isAdmin && (
+                  <span className="ex-feature" onClick={(e) => e.stopPropagation()}>
+                    <FeatureToggle messageId={it.id} />
+                  </span>
                 )}
               </div>
               <div className="ex-card-foot">
@@ -415,15 +418,7 @@ export function ExploreHome({
 
 /** Card video that plays only while on screen (several autoplaying videos made phones stutter). */
 function LazyVideo({ src }: { src: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const v = ref.current;
-    if (!v || !("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { threshold: 0.4 });
-    io.observe(v);
-    return () => io.disconnect();
-  }, []);
-  return <video ref={ref} src={src} muted loop playsInline preload="metadata" />;
+  return <InlineVideo src={src} poster={src.startsWith("/api/media/") ? `${src}/poster` : undefined} />;
 }
 
 /** A labelled row of tappable choices (all options visible — owner: a hidden select read as "no 10 s"). */
