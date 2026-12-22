@@ -22,7 +22,8 @@ const listeners = new Set<(items: ShowcaseItem[]) => void>();
 function load(force = false): Promise<ShowcaseItem[]> {
   if (cache && !force) return Promise.resolve(cache);
   if (!loading || force)
-    loading = api<{ items: ShowcaseItem[] }>("/showcase")
+    // force = right after the admin changed something: skip the 60 s HTTP cache so the button flips at once
+    loading = api<{ items: ShowcaseItem[] }>(force ? `/showcase?fresh=${Date.now()}` : "/showcase")
       .then((r) => {
         cache = r.items;
         listeners.forEach((l) => l(r.items));

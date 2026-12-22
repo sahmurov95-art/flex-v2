@@ -34,7 +34,14 @@ export function showcaseRouter(): Router {
          where ($1::text is null or kind = $1) order by sort desc, created_at desc limit 60`,
         [kind]
       );
-      for (const it of items) if (!it.category) it.category = guessCategory(it.prompt);
+      for (const it of items) {
+        if (!it.category) it.category = guessCategory(it.prompt);
+        // fix items filed under "cars" by the old word match ("carpet" → car)
+        else if (it.category === "cars" && guessCategory(it.prompt) !== "cars") {
+          it.category = guessCategory(it.prompt);
+          void q("update showcase set category = $2 where id = $1", [it.id, it.category]).catch(() => {});
+        }
+      }
       res.setHeader("Cache-Control", "public, max-age=60");
       res.json({ items });
     })

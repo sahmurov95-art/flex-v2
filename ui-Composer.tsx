@@ -297,9 +297,10 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                   {videoCost ? ` · ${opts.duration === "10s" ? videoCost * 2 : videoCost}` : ""}
                 </button>
                 <button type="button" className="tag-tog" aria-label={t("videoSound")} onClick={() => set({ videoSound: opts.videoSound === "music" ? "ambient" : "music" })}>
-                  {opts.videoSound === "music" ? t("soundMusic") : t("soundAmbient")}
+                  <span className="tog-long">{opts.videoSound === "music" ? t("soundMusic") : t("soundAmbient")}</span>
+                  <span className="tog-short">{opts.videoSound === "music" ? t("soundShortMusic") : t("soundShortAmbient")}</span>
                 </button>
-                <select value={opts.videoEngine} onChange={(e) => set({ videoEngine: e.target.value })} aria-label={t("engine")}>
+                <select className="engine-sel" value={opts.videoEngine} onChange={(e) => set({ videoEngine: e.target.value })} aria-label={t("engine")}>
                   <option value="auto">{t("engineAuto")}{pricing ? ` · ${pricing.videoCreditCost}` : ""}</option>
                   {config?.runwayVideo && (
                     <option value="runway">Runway Gen-4.5{pricing?.runwayVideoCreditCost ? ` · ${pricing.runwayVideoCreditCost}` : ` · ${t("strongest")}`}</option>

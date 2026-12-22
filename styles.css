@@ -2773,3 +2773,12 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .msg-body > .vx-btn { margin-top: 8px; }
 .tag-tog { border: 0; background: rgba(139,92,246,.16); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 650; height: 26px; padding: 0 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .ex-go-cost { margin-left: 6px; font-weight: 500; opacity: .6; font-size: 13px; }
+/* Composer video row fits a phone (owner 'aşağıdakı yazı ekrandan kənara çıxmasın') */
+.tog-short { display: none; }
+@media (max-width: 560px) {
+  .composer-bar .tag .engine-sel { display: none; } /* Auto (strongest) stays the default */
+  .composer-bar .tag .tog-long { display: none; }
+  .composer-bar .tag .tog-short { display: inline; }
+  .composer-bar .tag { gap: 4px; }
+  .tag-tog { padding: 0 8px; font-size: 12px; }
+}
