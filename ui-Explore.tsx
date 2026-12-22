@@ -139,10 +139,14 @@ export function ExploreHome({
   const ideas = tab === "mine" ? [] : IDEAS[tab] ?? [];
   const tabs: Array<[string, TKey]> = loggedIn && mine && mine.length ? [["mine", "exTabMine"], ...TABS] : TABS;
   // Real results: every featured one on Popular, the rest in their own tab (category set when featured).
-  // Popular = the ones the admin starred; while none are starred, every featured result.
-  const anyPopular = (showcase ?? []).some((i) => i.popular);
+  // Popular = EVERY real result, the admin's ★ picks first (owner 2026-12-22 'nə düzəlibsə hamısı orada olsun').
   const made =
-    tab === "mine" ? [] : (showcase ?? []).filter((i) => (tab === "popular" ? !anyPopular || i.popular : i.category === tab)).slice(0, 24);
+    tab === "mine"
+      ? []
+      : (showcase ?? [])
+          .filter((i) => tab === "popular" || i.category === tab)
+          .sort((a, b) => Number(Boolean(b.popular)) - Number(Boolean(a.popular)))
+          .slice(0, 40);
   const togglePopular = async (it: { message_id: string; popular?: boolean }) => {
     try {
       await api(`/showcase/by-message/${it.message_id}`, { method: "PATCH", body: { popular: !it.popular } });
@@ -304,7 +308,9 @@ export function ExploreHome({
       {(["video", "image", "code"] as const).map((k) => {
         const mineK = tab === "mine" ? (mine ?? []).map((it, idx) => ({ it, idx })).filter((x) => x.it.kind === k) : [];
         const madeK = made.map((it, idx) => ({ it, idx })).filter((x) => x.it.kind === k);
-        const ideasK = ideas.filter((c) => (k === "code" ? c.kind !== "video" && c.kind !== "image" : c.kind === k));
+        // idea cards (coloured) only fill a row that has fewer than 3 real results
+        const realCount = mineK.length + madeK.length;
+        const ideasK = realCount >= 3 ? [] : ideas.filter((c) => (k === "code" ? c.kind !== "video" && c.kind !== "image" : c.kind === k));
         if (!mineK.length && !madeK.length && !ideasK.length) return null;
         const I = k === "video" ? IconVideo : k === "image" ? IconImage : KIND_ICON.code;
         return (
