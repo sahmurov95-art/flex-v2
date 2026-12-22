@@ -10,6 +10,8 @@ import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconArrowUp, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
 import { useShowcase } from "./ui-Showcase";
+import { cachedLibrary, loadLibrary } from "./lib-chatcache";
+import { Viewer, type LibraryItem } from "./ui-Library";
 
 export type ExploreMode = "chat" | "image" | "video" | "code";
 
@@ -94,6 +96,15 @@ export function ExploreHome({
   });
   const ta = useRef<HTMLTextAreaElement>(null);
   const showcase = useShowcase();
+  // Your own images/videos ('Mənimkilər' tab — replaces the separate Library screen, owner 2026-12-22).
+  const [mine, setMine] = useState<LibraryItem[] | null>(() => (loggedIn ? (cachedLibrary() as LibraryItem[] | null) : null));
+  const [viewIdx, setViewIdx] = useState<number | null>(null);
+  useEffect(() => {
+    if (!loggedIn) return;
+    loadLibrary()
+      .then((r) => setMine(r as LibraryItem[]))
+      .catch(() => setMine((cur) => cur ?? []));
+  }, [loggedIn]);
   const plan = (user as { plan?: string } | null)?.plan ?? "free";
   const credits = (user as { credits?: number } | null)?.credits ?? 0;
 
@@ -120,9 +131,10 @@ export function ExploreHome({
     ["tools", IconGrid, "exTools", "/tools"],
     ["base", IconFolder, "exBase", "/base"],
   ];
-  const ideas = IDEAS[tab] ?? [];
+  const ideas = tab === "mine" ? [] : IDEAS[tab] ?? [];
+  const tabs: Array<[string, TKey]> = loggedIn && mine && mine.length ? [["mine", "exTabMine"], ...TABS] : TABS;
   // Real results: every featured one on Popular, the rest in their own tab (category set when featured).
-  const made = (showcase ?? []).filter((i) => tab === "popular" || i.category === tab).slice(0, tab === "popular" ? 8 : 12);
+  const made = tab === "mine" ? [] : (showcase ?? []).filter((i) => tab === "popular" || i.category === tab).slice(0, tab === "popular" ? 8 : 12);
 
   return (
     <div className="ex">
@@ -244,7 +256,7 @@ export function ExploreHome({
       </nav>
 
       <div className="ex-tabs" role="tablist">
-        {TABS.map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`ex-tab${tab === id ? " on" : ""}`} onClick={() => setTab(id)}>
             {t(label)}
           </button>
@@ -252,6 +264,24 @@ export function ExploreHome({
       </div>
 
       <div className="ex-cards">
+        {tab === "mine" &&
+          (mine ?? []).map((it, idx) => (
+            <button key={it.id} type="button" className="ex-card" onClick={() => setViewIdx(idx)}>
+              <div className="ex-card-media">
+                {it.kind === "video" ? (
+                  <img src={`${it.media_url}/poster`} alt="" loading="lazy" decoding="async" onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")} />
+                ) : (
+                  <img src={it.media_url} alt="" loading="lazy" decoding="async" />
+                )}
+              </div>
+              <div className="ex-card-foot">
+                <span className="ex-card-title">{it.prompt}</span>
+                <span className="ex-kind">
+                  {it.kind === "video" ? <IconVideo size={13} /> : <IconImage size={13} />} {t(KIND_LABEL[it.kind])}
+                </span>
+              </div>
+            </button>
+          ))}
         {made.map((it) => (
           <button key={it.id} type="button" className="ex-card" onClick={() => pick(it.prompt, it.kind)}>
             <div className="ex-card-media">
@@ -330,6 +360,16 @@ export function ExploreHome({
         ))}
       </div>
       {loggedIn && <p className="ex-hint">{t("exSwipeHint")}</p>}
+      {viewIdx !== null && mine && mine[viewIdx] && (
+        <Viewer
+          items={mine}
+          index={viewIdx}
+          onIndex={setViewIdx}
+          onClose={() => setViewIdx(null)}
+          onOpenChat={(id) => onNavigate(`/c/${id}`)}
+          labels={{ download: t("download"), openChat: t("libOpenChat") }}
+        />
+      )}
     </div>
   );
 }

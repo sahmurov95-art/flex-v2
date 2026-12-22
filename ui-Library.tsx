@@ -4,7 +4,7 @@ import { useApp } from "./state";
 import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { IconChevronLeft, IconChevronRight, IconDownload, IconImage, IconVideo, IconX } from "./ui-Icons";
 
-interface Item {
+export interface LibraryItem {
   id: string;
   kind: "image" | "video";
   media_url: string;
@@ -18,7 +18,7 @@ type Filter = "all" | "image" | "video";
 export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { t, user } = useApp();
   const free = !!user && !user.isAdmin && user.plan === "free";
-  const [items, setItems] = useState<Item[] | null>(() => cachedLibrary());
+  const [items, setItems] = useState<LibraryItem[] | null>(() => cachedLibrary());
   const [filter, setFilter] = useState<Filter>("all");
   const [openIdx, setOpenIdx] = useState<number | null>(null);
 
@@ -36,7 +36,7 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
 
   const shown = (items ?? []).filter((i) => filter === "all" || i.kind === filter);
   const open = openIdx === null ? null : shown[openIdx] ?? null;
-  const setOpen = (i: Item | null) => setOpenIdx(i ? shown.indexOf(i) : null);
+  const setOpen = (i: LibraryItem | null) => setOpenIdx(i ? shown.indexOf(i) : null);
 
   return (
     <div className="settings scroll">
@@ -110,7 +110,7 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
  * Full-screen viewer, like the Photos app: swipe left / right for the next / previous item
  * (the picture follows your finger), swipe down to close. Arrow keys and Esc on a computer.
  */
-function Viewer({
+export function Viewer({
   items,
   index,
   onIndex,
@@ -118,7 +118,7 @@ function Viewer({
   onOpenChat,
   labels,
 }: {
-  items: Item[];
+  items: LibraryItem[];
   index: number;
   onIndex: (i: number) => void;
   onClose: () => void;
@@ -208,7 +208,7 @@ function Viewer({
     }
   };
 
-  const slide = (it: Item | undefined, pos: -1 | 0 | 1) =>
+  const slide = (it: LibraryItem | undefined, pos: -1 | 0 | 1) =>
     it ? (
       <div className="lib-slide" style={{ transform: `translateX(${pos * 100}%)` }} key={it.id}>
         {it.kind === "image" ? (

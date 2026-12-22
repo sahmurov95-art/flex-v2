@@ -350,7 +350,7 @@ export function App() {
       : r.name === "templates" ? ""
       : r.name === "base" ? ""
       : r.name === "tools" ? ""
-      : r.name === "explore" ? "" // Explore ⇄ chat: swipe right on Explore opens the chat
+      : r.name === "explore" ? libFrom.current // Explore ⇄ chat: swipe right goes back to the chat you came from
       : null;
   const swipeBack = () => {
     const parent = parentOf(route);
@@ -363,15 +363,11 @@ export function App() {
   const swipeForward = () => {
     const next = fwdStack.current.pop();
     if (!next) {
-      // Empty new chat: swipe left opens Explore (owner 2026-12-22 'yana sürüşdürəndə keçək').
-      if (route.name === "chat" && !route.id) {
-        navigate("/explore");
-        return;
-      }
-      // In a chat, swipe left opens your library of images and videos.
+      // Any chat: swipe left opens Explore (owner 2026-12-22 'daimi keçid olsun' — the separate Library screen is gone;
+      // your own images/videos are Explore's 'Mənimkilər' tab). Swipe right on Explore comes back to this chat.
       if (route.name === "chat") {
         libFrom.current = (location.hash || "#/").replace(/^#/, "").replace(/^\/$/, "");
-        navigate("/library");
+        navigate("/explore");
       }
       return;
     }

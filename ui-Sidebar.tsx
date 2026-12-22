@@ -10,7 +10,7 @@ import { useApp, useDismiss } from "./state";
 import { playSound } from "./lib-sound";
 import { isIosApp } from "./lib-native";
 import { FlexMark } from "./ui-Logo";
-import { IconArchive, IconBookmark, IconCheck, IconChevronDown, IconClock, IconDownload, IconFile, IconFolder, IconGlobe, IconGrid, IconHelp, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconServer, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconX, IconZap, IconSparkle } from "./ui-Icons";
+import { IconArchive, IconBookmark, IconCheck, IconChevronDown, IconClock, IconDownload, IconFile, IconFolder, IconGlobe, IconHelp, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconServer, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconX, IconZap, IconSparkle } from "./ui-Icons";
 import { SORTED_LANGUAGES } from "./lib-i18n";
 
 interface Props {
@@ -238,12 +238,6 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             <IconVideo size={15} />
           </span>
           {t("navCreateVideo")}
-        </button>
-          <button className="nav-item" onClick={() => onNavigate("/library")}>
-          <span className="new-dot ghost">
-            <IconGrid size={15} />
-          </span>
-          {t("library")}
         </button>
           <button className="nav-item" onClick={() => onNavigate("/base")}>
           <span className="new-dot ghost">
