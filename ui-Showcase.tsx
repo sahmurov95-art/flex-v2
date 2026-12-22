@@ -16,6 +16,7 @@ export interface ShowcaseItem {
   likes?: number;
   comments?: number;
   author?: string | null;
+  author_avatar?: string | null;
 }
 
 // One shared, cached copy of the gallery (+ which messages are featured, for the admin toggle).

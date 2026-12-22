@@ -55,7 +55,7 @@ ${P} mətn yazışması, kod yazma, şəkil və video yaratma, səsli söhbət k
 - **Söhbətlərinizi model öyrətmək üçün istifadə etmirik**, siz özünüz "Flex-i yaxşılaşdırmağa kömək et" seçimini açmasanız. Açsanız belə, yalnız 👍 bəyəndiyiniz cavablar adsız saxlanılır.
 - Girişin qanuni olmasına və başqalarının hüquqlarını (müəllif hüququ, şəxsi həyat, ticarət nişanı) pozmamasına siz cavabdehsiniz.
 - Süni intellekt oxşar sorğulara oxşar nəticələr verə bilər. Başqa istifadəçilərin aldığı oxşar nəticələr sizin məzmununuz sayılmır.
-- **Kəşf et-də paylaşım.** Öz videonuzu «Kəşf et-də paylaş» ilə özünüz paylaşa bilərsiniz. Admin yoxladıqdan sonra video, promptunuz və adınız (ad + soyadın ilk hərfi) bütün istifadəçilərə görünür; başqaları onu bəyənə və rəy yaza bilər. Bunun üçün bizə videonu Flex-də göstərmək hüququ verirsiniz. Paylaşımı istənilən vaxt silə bilərsiniz. Rəylər də hamıya açıqdır; təhqiredici və qanunsuz rəylər silinir.
+- **Kəşf et-də paylaşım.** Öz videonuzu «Kəşf et-də paylaş» ilə özünüz paylaşa bilərsiniz. Admin yoxladıqdan sonra video, promptunuz, adınız (ad + soyadın ilk hərfi) və profil şəkliniz bütün istifadəçilərə görünür; başqaları onu bəyənə və rəy yaza bilər. Bunun üçün bizə videonu Flex-də göstərmək hüququ verirsiniz. Paylaşımı istənilən vaxt silə bilərsiniz. Rəylər də hamıya açıqdır; təhqiredici və qanunsuz rəylər silinir.
 
 ## 5. Süni intellekt nəticələrinin dəqiqliyi
 ${P} səhv, natamam və ya köhnəlmiş məlumat verə bilər. Nəticələr tibbi, hüquqi, maliyyə və ya digər peşəkar məsləhət deyil. Vacib qərarlardan əvvəl məlumatı yoxlayın. Ətraflı: [Süni intellekt bildirişi](/ai-notice).
@@ -140,7 +140,7 @@ ${P} offers chat, coding help, image and video generation and voice conversation
 - **We do not use your chats to train models** unless you turn on "Help improve Flex" yourself. Even then, only answers you rate 👍 are kept, anonymously.
 - You are responsible for making sure your input is lawful and doesn't infringe anyone's rights, such as copyright, privacy or trademarks.
 - AI may produce similar outputs for similar requests. Similar outputs that other users receive are not your content.
-- **Sharing to Explore.** You can choose to share your own video with “Share to Explore”. After an admin review the video, your prompt and your name (first name + initial) are visible to all users, who can like and comment on it. You give us the right to show that video inside Flex. You can remove the post at any time. Comments are public too; abusive or unlawful comments are removed.
+- **Sharing to Explore.** You can choose to share your own video with “Share to Explore”. After an admin review the video, your prompt, your name (first name + initial) and your profile picture are visible to all users, who can like and comment on it. You give us the right to show that video inside Flex. You can remove the post at any time. Comments are public too; abusive or unlawful comments are removed.
 
 ## 5. Accuracy of AI output
 ${P} can be wrong, incomplete or out of date. Output is not medical, legal, financial or other professional advice. Check important information before you rely on it. See the [AI notice](/ai-notice).
@@ -230,7 +230,7 @@ const privacy: LegalDoc = {
 - Yaradılan cavablar, şəkillər və videolar.
 - Söhbət başlıqları.
 - "Baza" bölməsinə yüklədiyiniz fayllar (qiymət cədvəlləri, müqavilələr, məhsul məlumatları). Onlar yalnız sizin söhbətlərinizdə, komanda bazası isə yalnız komandanızın üzvlərinin söhbətlərində istifadə olunur. Faylı silən kimi bazadan da silinir.
-- Kəşf et-də özünüz paylaşdığınız videolar, bəyənmələriniz və yazdığınız rəylər. Paylaşılan video, prompt, adınız (ad + soyadın ilk hərfi) və rəyləriniz digər istifadəçilərə görünür; bəyənmələrinizin yalnız sayı görünür.
+- Kəşf et-də özünüz paylaşdığınız videolar, bəyənmələriniz və yazdığınız rəylər. Paylaşılan video, prompt, adınız (ad + soyadın ilk hərfi), profil şəkliniz və rəyləriniz digər istifadəçilərə görünür; bəyənmələrinizin yalnız sayı görünür.
 
 **Səsli söhbət**
 - Səsiniz cavab yaratmaq üçün real vaxtda Google-a ötürülür.
@@ -345,7 +345,7 @@ Məxfilik sualları üçün: **${E}**`,
 - Generated answers, images and videos.
 - Chat titles.
 - Files you upload to the "Base" (price lists, contracts, product info). They are used only in your own chats; a team base only in your team members' chats. Deleting a file removes it from the base.
-- Videos you choose to share to Explore, your likes and your comments. A shared video, its prompt, your name (first name + initial) and your comments are visible to other users; for likes only the count is shown.
+- Videos you choose to share to Explore, your likes and your comments. A shared video, its prompt, your name (first name + initial), your profile picture and your comments are visible to other users; for likes only the count is shown.
 
 **Voice**
 - Your voice is streamed to Google in real time to generate replies.

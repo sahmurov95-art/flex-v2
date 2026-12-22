@@ -2914,3 +2914,22 @@ html.feed-open, html.feed-open body { overflow: hidden; }
 
 .feed-video.wide { object-fit: contain; background: transparent; }
 .feed-bg { position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(28px) brightness(.55); transform: translateZ(0); pointer-events: none; }
+
+/* Feed — TikTok-like rail + chrome that fades (owner 2026-12-22) */
+.feed-rail { right: 6px; gap: 16px; bottom: calc(env(safe-area-inset-bottom) + 22px); }
+.feed-act svg { width: auto; height: auto; }
+.feed-act span { font-size: 12.5px; }
+.feed-act.ava { margin-bottom: 4px; }
+.feed-act.ava .feed-ava { border: 2px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); object-fit: cover; }
+.feed-ava { object-fit: cover; }
+.feed-disc { width: 48px; height: 48px; border-radius: 50%; border: 0; padding: 0; margin-top: 6px; display: grid; place-items: center; background: conic-gradient(from 0deg, #222, #444, #222, #444, #222); box-shadow: 0 2px 10px rgba(0,0,0,.45); }
+.feed-disc span { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #8b5cf6, #3b82f6); color: #fff; }
+.feed-disc.spin { animation: feedSpin 5s linear infinite; }
+@keyframes feedSpin { to { transform: rotate(360deg); } }
+.feed-info { right: 78px; bottom: calc(env(safe-area-inset-bottom) + 22px); }
+.feed-author { gap: 10px; font-size: 16px; }
+.feed-use-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; border: 0; color: #fff; background: rgba(139,92,246,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.feed-top { transition: opacity .4s ease; }
+.feed-root.idle .feed-top { opacity: 0; pointer-events: none; }
+.feed-paused { color: rgba(255,255,255,.6); }
+.feed-paused svg { fill: currentColor; stroke: none; }

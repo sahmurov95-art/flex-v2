@@ -109,12 +109,12 @@ export function feedRouter(): Router {
     "/comments/:messageId",
     ah(async (req, res) => {
       checkId(req.params.messageId);
-      const rows = await q<{ id: string; text: string; created_at: string; name: string; user_id: string | null }>(
-        `select c.id, c.text, c.created_at, u.name, c.user_id from feed_comments c left join users u on u.id = c.user_id
+      const rows = await q<{ id: string; text: string; created_at: string; name: string; user_id: string | null; avatar_url: string | null }>(
+        `select c.id, c.text, c.created_at, u.name, u.avatar_url, c.user_id from feed_comments c left join users u on u.id = c.user_id
          where c.message_id = $1 and not c.hidden order by c.created_at desc limit 200`,
         [req.params.messageId]
       );
-      res.json({ items: rows.map((x) => ({ id: x.id, text: x.text, at: x.created_at, name: shortName(x.name), userId: x.user_id })) });
+      res.json({ items: rows.map((x) => ({ id: x.id, text: x.text, at: x.created_at, name: shortName(x.name), avatar: x.avatar_url, userId: x.user_id })) });
     })
   );
 
@@ -133,8 +133,8 @@ export function feedRouter(): Router {
         [req.params.messageId, uid(req), text]
       );
       await q(`update showcase set comments = comments + 1 where message_id = $1`, [req.params.messageId]);
-      const u = await one<{ name: string }>(`select name from users where id = $1`, [uid(req)]);
-      res.json({ item: { id: row!.id, text, at: row!.created_at, name: shortName(u?.name), userId: uid(req) } });
+      const u = await one<{ name: string; avatar_url: string | null }>(`select name, avatar_url from users where id = $1`, [uid(req)]);
+      res.json({ item: { id: row!.id, text, at: row!.created_at, name: shortName(u?.name), avatar: u?.avatar_url ?? null, userId: uid(req) } });
     })
   );
 

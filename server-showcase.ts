@@ -33,7 +33,8 @@ export function showcaseRouter(): Router {
       const kind = req.query.kind === "image" || req.query.kind === "video" ? String(req.query.kind) : null;
       const items = await q<ShowcaseItem>(
         `select s.id, s.message_id, s.kind, s.media_url, s.prompt, s.meta, s.category, s.popular, s.likes, s.comments,
-                case when s.owner_id is null then null else u.name end as author
+                case when s.owner_id is null then null else u.name end as author,
+                case when s.owner_id is null then null else u.avatar_url end as author_avatar
          from showcase s left join users u on u.id = s.owner_id
          where s.status = 'live' and ($1::text is null or s.kind = $1)
            and (s.owner_id is null or exists (select 1 from messages m where m.id = s.message_id))

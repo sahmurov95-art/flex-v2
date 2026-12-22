@@ -18,6 +18,7 @@ export interface FeedPost {
   likes?: number;
   comments?: number;
   author?: string | null;
+  author_avatar?: string | null;
 }
 
 // ---- my likes / shares (one shared copy) ----
@@ -52,6 +53,14 @@ export function useFeedMe(enabled: boolean): Me | null {
 }
 const notifyMe = () => meListeners.forEach((l) => l());
 
+/** Round profile picture: the user's photo, else their initial; Flex's own posts show the Flex mark. */
+function Avatar({ name, src, size = 44 }: { name?: string | null; src?: string | null; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  if (!name) return <span className="feed-ava flex" style={{ width: size, height: size }}><FlexMark size={Math.round(size * 0.5)} /></span>;
+  if (src && !broken) return <img className="feed-ava" style={{ width: size, height: size }} src={src} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  return <span className="feed-ava" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>{name[0]}</span>;
+}
+
 const poster = (src: string) => (src.startsWith("/api/media/") ? `${src}/poster` : undefined);
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(n));
 
@@ -70,6 +79,18 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
   const [cmFor, setCmFor] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null); // expanded prompt
   const tapTimer = useRef(0);
+  // ✕ / sound fade away after a moment like TikTok; any touch brings them back
+  const [idle, setIdle] = useState(false);
+  const idleTimer = useRef(0);
+  const wake = useCallback(() => {
+    setIdle(false);
+    window.clearTimeout(idleTimer.current);
+    idleTimer.current = window.setTimeout(() => setIdle(true), 2500);
+  }, []);
+  useEffect(() => {
+    wake();
+    return () => window.clearTimeout(idleTimer.current);
+  }, [wake]);
 
   // open on the tapped video, instantly
   useLayoutEffect(() => {
@@ -180,7 +201,7 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
   };
 
   return createPortal(
-    <div className="feed-root" role="dialog" aria-modal="true">
+    <div className={`feed-root${idle ? " idle" : ""}`} role="dialog" aria-modal="true" onTouchStart={wake} onMouseMove={wake}>
       <div className="feed-scroll" ref={scroller} onScroll={onScroll}>
         {posts.map((p, i) => {
           const near = Math.abs(i - active) <= 1;
@@ -221,36 +242,50 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
               {i === active && burst > 0 && <span key={burst} className="feed-burst"><IconHeart size={96} /></span>}
 
               <div className="feed-rail" onClick={(e) => e.stopPropagation()}>
+                <div className="feed-act ava">
+                  <Avatar name={p.author ?? null} src={p.author_avatar} size={46} />
+                </div>
                 <button type="button" className={`feed-act${liked ? " on" : ""}`} aria-label={t("feedLike")} onClick={() => void like(p.message_id)}>
-                  <IconHeart size={30} />
+                  <IconHeart size={34} />
                   <span>{fmt(c.likes)}</span>
                 </button>
                 <button type="button" className="feed-act" aria-label={t("feedComments")} onClick={() => setCmFor(p.message_id)}>
-                  <IconChat size={28} />
+                  <IconChat size={32} />
                   <span>{fmt(c.comments)}</span>
                 </button>
                 <button type="button" className="feed-act" aria-label={t("feedShare")} onClick={() => void share(p)}>
-                  <IconShare size={27} />
+                  <IconShare size={31} />
                   <span>{t("feedShare")}</span>
                 </button>
+                {/* like TikTok's spinning sound disc: tap = make this video yourself */}
                 <button
                   type="button"
-                  className="feed-act use"
+                  className={`feed-disc${i === active && !paused ? " spin" : ""}`}
                   aria-label={t("exUse")}
                   onClick={() => {
                     onUse(p.prompt);
                     close();
                   }}
                 >
-                  <IconSparkle size={26} />
-                  <span>{t("exUse")}</span>
+                  <span>
+                    <FlexMark size={16} />
+                  </span>
                 </button>
               </div>
 
               <div className="feed-info" onClick={(e) => e.stopPropagation()}>
                 <div className="feed-author">
-                  {p.author ? <span className="feed-ava">{p.author[0]}</span> : <span className="feed-ava flex"><FlexMark size={14} /></span>}
                   <strong>{p.author ?? "Flex"}</strong>
+                  <button
+                    type="button"
+                    className="feed-use-hint"
+                    onClick={() => {
+                      onUse(p.prompt);
+                      close();
+                    }}
+                  >
+                    <IconSparkle size={12} /> {t("exUse")}
+                  </button>
                 </div>
                 {p.prompt && (
                   <p className={`feed-prompt${open === p.message_id ? " open" : ""}`} onClick={() => setOpen((o) => (o === p.message_id ? null : p.message_id))}>
@@ -283,7 +318,7 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
   );
 }
 
-type Cm = { id: string; text: string; at: string; name: string; userId: string | null };
+type Cm = { id: string; text: string; at: string; name: string; avatar?: string | null; userId: string | null };
 
 function Comments({ messageId, onClose, onCount }: { messageId: string; onClose: () => void; onCount: (delta: number) => void }) {
   const { t, user, toast } = useApp();
@@ -336,7 +371,7 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
           ) : (
             items.map((c) => (
               <div key={c.id} className="feed-cm-item">
-                <span className="feed-ava">{c.name[0]}</span>
+                <Avatar name={c.name} src={c.avatar} size={32} />
                 <div>
                   <b>{c.name}</b>
                   <p>{c.text}</p>
