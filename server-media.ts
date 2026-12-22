@@ -821,8 +821,13 @@ async function completeJob(ctx: JobCtx, mediaUrl: string, used: string, duration
     const newId = mediaIdOf(mediaUrl);
     const [a, b] = await Promise.all([mediaBytes(ctx.extendSrc), newId ? mediaBytes(newId) : null]);
     if (a && b) {
-      const joined = await concatClips(a, b);
-      finalUrl = await saveMedia(ctx.userId, "video/mp4", joined.toString("base64"));
+      try {
+        const joined = await concatClips(a, b);
+        finalUrl = await saveMedia(ctx.userId, "video/mp4", joined.toString("base64"));
+      } catch (e) {
+        // never lose the paid new part: deliver it on its own and tell the admin
+        recordError("video-uzat", e);
+      }
     }
   }
   const secs = parseInt(duration, 10) || ctx.secs || 5;
