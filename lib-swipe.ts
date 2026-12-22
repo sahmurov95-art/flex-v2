@@ -27,6 +27,9 @@ export function useSwipeNavigation(opts: {
 
     let mode: "open" | "close" | "back" | "forward" | null = null;
     let armed = false;
+    // Release curve whose start speed is 3× its average — duration is set to 3 × distance / finger speed,
+    // so the screen leaves at exactly the finger's speed and only slows down (no jump forward at release).
+    const SOFT = "cubic-bezier(0.2, 0.6, 0.35, 1)";
     let startX = 0;
     let startY = 0;
     let startT = 0;
@@ -146,8 +149,8 @@ export function useSwipeNavigation(opts: {
           // the menu finishes at the finger's speed with one soft decelerating curve (no fixed-time jump)
           const cur = m === "open" ? Math.max(0, dx) : width + Math.min(0, dx);
           const rest = Math.abs((finalOpen ? width : 0) - cur);
-          const ms = Math.round(Math.min(340, Math.max(160, rest / Math.max(0.9, Math.abs(v)))));
-          const curve = `transform ${ms}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+          const ms = Math.round(Math.min(380, Math.max(200, (3 * rest) / Math.max(0.3, Math.abs(v)))));
+          const curve = `transform ${ms}ms ${SOFT}`;
           target.style.transition = curve;
           target.style.transform = finalOpen ? "translateX(0)" : "translateX(-100%)";
           if (bd) {
@@ -166,9 +169,9 @@ export function useSwipeNavigation(opts: {
           // middle; then the new screen eases in from a short distance.
           const dir = m === "back" ? 1 : -1;
           const remaining = Math.max(0, width - Math.abs(dx));
-          const speed = Math.max(1.1, Math.abs(v));
-          const outMs = Math.round(Math.min(260, Math.max(130, remaining / speed)));
-          target.style.transition = `transform ${outMs}ms cubic-bezier(0.25, 0.9, 0.3, 1)`;
+          const speed = Math.max(0.5, Math.abs(v));
+          const outMs = Math.round(Math.min(320, Math.max(180, (3 * remaining) / speed)));
+          target.style.transition = `transform ${outMs}ms ${SOFT}`;
           target.style.transform = `translateX(${dir * width}px)`;
           window.setTimeout(() => {
             const root = target.parentElement ?? document.body;
@@ -185,17 +188,22 @@ export function useSwipeNavigation(opts: {
                 target.style.willChange = "";
               }
               if (!next) return document.documentElement.classList.remove("sb-moving");
+              // short, calm entry (8 %), started only after the new screen has painted twice so its
+              // first frames are never dropped (a dropped start looked like a small jerk)
               next.style.transition = "none";
               next.style.willChange = "transform";
-              next.style.transform = `translateX(${-dir * width * 0.22}px)`;
-              void next.offsetWidth; // commit the start position in this same frame
-              next.style.transition = "transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)";
-              next.style.transform = "";
-              window.setTimeout(() => {
-                next.style.transition = "";
-                next.style.willChange = "";
-                document.documentElement.classList.remove("sb-moving");
-              }, 360);
+              next.style.transform = `translateX(${-dir * width * 0.08}px)`;
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  next.style.transition = "transform 0.28s cubic-bezier(0.25, 0.8, 0.3, 1)";
+                  next.style.transform = "";
+                  window.setTimeout(() => {
+                    next.style.transition = "";
+                    next.style.willChange = "";
+                    document.documentElement.classList.remove("sb-moving");
+                  }, 300);
+                }),
+              );
             };
             const mo = new MutationObserver(enter);
             mo.observe(root, { childList: true, subtree: true });
