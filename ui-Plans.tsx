@@ -7,7 +7,7 @@ import { ShowcaseStrip } from "./ui-Showcase";
 import { isIosApp } from "./lib-native";
 
 export interface PublicPlan {
-  id: "free" | "plus" | "pro" | "max";
+  id: "free" | "plus" | "pro" | "max" | "ultra";
   name: string;
   tagline: string;
   priceMonthUsd: number;
@@ -159,7 +159,7 @@ export function PlansSection() {
           </div>
 
           <div className="plan-grid">
-            {cat.plans.map((pl) => {
+            {cat.plans.filter((pl) => !yearly || pl.id === "free" || pl.priceYearUsd > 0 || pl.priceYearAzn > 0).map((pl) => {
               const isCurrent = pl.id === (user?.plan ?? "free");
               const usd = yearly ? pl.priceYearUsd : pl.priceMonthUsd;
               const azn = yearly ? pl.priceYearAzn : pl.priceMonthAzn;
@@ -167,8 +167,8 @@ export function PlansSection() {
                 method === "local" ? pl.id !== "free" && azn > 0
                 : cat.providers.card && pl.purchasable && (!yearly || pl.year);
               return (
-                <div key={pl.id} id={`plan-${pl.id}`} className={`plan-card${pl.id === "plus" ? " featured" : ""}${isCurrent ? " current" : ""}${focusPlan === pl.id ? " plan-focus" : ""}`}>
-                  {pl.id === "plus" && <span className="plan-badge">{t("mostPopular")}</span>}
+                <div key={pl.id} id={`plan-${pl.id}`} className={`plan-card${pl.id === "pro" ? " featured" : ""}${isCurrent ? " current" : ""}${focusPlan === pl.id ? " plan-focus" : ""}`}>
+                  {pl.id === "pro" && <span className="plan-badge">{t("mostPopular")}</span>}
                   <div className="plan-name">{localizeServer(pl.name)}</div>
                   <div className="faint plan-tag">{localizeServer(pl.tagline)}</div>
                   <div className="plan-price">

@@ -3,7 +3,7 @@ import { api } from "./lib-api";
 import { useApp } from "./state";
 
 interface Plan {
-  id: "free" | "plus" | "pro" | "max";
+  id: "free" | "plus" | "pro" | "max" | "ultra";
   name: string;
   tagline: string;
   priceMonthUsd: number;
@@ -225,6 +225,7 @@ export function AdminPlans() {
           <select className="input" style={{ flex: "1 1 90px" }} value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}>
             <option value="plus">Plus</option>
             <option value="max">Max</option>
+            <option value="ultra">Ultra</option>
             <option value="pro">Pro</option>
           </select>
           <input className="input" style={{ flex: "0 1 80px" }} type="number" min="0" max="36" value={grant.months} onChange={(e) => setGrant({ ...grant, months: Number(e.target.value) })} />

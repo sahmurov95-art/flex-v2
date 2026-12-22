@@ -360,7 +360,11 @@ export function chatRouter(): Router {
       if (aiBudget.state === "over")
         throw aiBudget.pool
           ? new HttpError(429, "Bu ay üçün pulsuz istifadə yeri doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "FREE_POOL")
-          : new HttpError(429, "Bu ayın AI istifadə limiti doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "USAGE_CAP");
+          : aiBudget.limit === "session"
+            ? new HttpError(429, `5 saatlıq istifadə limiti doldu. Təxminən ${Math.max(1, Math.ceil((Date.parse(aiBudget.resetAt ?? "") - Date.now()) / 60_000) || 1)} dəqiqəyə yenilənir.`, "SESSION_CAP")
+            : aiBudget.limit === "week"
+              ? new HttpError(429, `Həftəlik istifadə limiti doldu. Təxminən ${Math.max(1, Math.ceil((Date.parse(aiBudget.resetAt ?? "") - Date.now()) / 3_600_000) || 1)} saata yenilənir.`, "WEEK_CAP")
+              : new HttpError(429, "Bu ayın AI istifadə limiti doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "USAGE_CAP");
       const economy = aiBudget.state === "economy";
       const wantsPro = code || body.model === "flex-pro";
       // Flex Pro is a paid feature: free users quietly get Flex Flash.
@@ -378,7 +382,7 @@ export function chatRouter(): Router {
       const regenerate = Boolean(body.regenerate);
       // Partner model (Claude / GPT): paid plans only, plain chat (search / Python stay on Gemini).
       const picked = plan.proModel && !research && !analyze && !economy ? partnerModel(body.model) : null;
-      const chosen = picked && picked.proOnly && plan.id !== "pro" && plan.id !== "max" ? null : picked; // Fable: Pro / Max only
+      const chosen = picked && picked.proOnly && plan.id !== "pro" && plan.id !== "max" && plan.id !== "ultra" ? null : picked; // Fable: Pro / Max / Ultra
       // Best tool for the job (owner 2026-12-21): a paid user asks for code / a website and did NOT pick a partner model
       // themselves → the strongest coder answers automatically: Plus → Sonnet, Pro/Max → Opus (Fable only when picked —
       // it would empty the user's AI budget in a few messages). GitHub/repo work stays on Gemini (connector tools).
@@ -391,7 +395,7 @@ export function chatRouter(): Router {
         getSettings().engines.autoCode !== false &&
         (code || CODE_INTENT.test(content)) &&
         !/github|\brepo\b|pull request|\bcommit\b/i.test(content)
-          ? partnerModel(plan.id === "pro" || plan.id === "max" ? "claude-opus" : "claude-sonnet") ?? partnerModel("claude-sonnet")
+          ? partnerModel(plan.id === "pro" || plan.id === "max" || plan.id === "ultra" ? "claude-opus" : "claude-sonnet") ?? partnerModel("claude-sonnet")
           : null;
       const partner = chosen ?? autoCoder;
 

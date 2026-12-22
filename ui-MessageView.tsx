@@ -661,7 +661,7 @@ function RetryModelSheet({ current, onPick, onClose }: { current: string; onPick
     ...(paid ? ([["flex-pro", t("modelPro"), t("modelProDesc")]] as Array<[string, string, string]>) : []),
     ...(paid
       ? (config?.partnerModels ?? [])
-          .filter((p) => !p.proOnly || user?.isAdmin || user?.plan === "pro" || user?.plan === "max")
+          .filter((p) => !p.proOnly || user?.isAdmin || user?.plan === "pro" || user?.plan === "max" || user?.plan === "ultra")
           .map((p) => [p.key, p.label, lang === "az" ? p.desc.az : fromEn(p.desc.en, lang)] as [string, string, string])
       : []),
   ];

@@ -341,6 +341,44 @@ export async function userMonthCostUsd(userId: string): Promise<number> {
 }
 
 /**
+ * Claude-style rolling windows (owner 2026-12-22): this user's chat + voice cost in the last 5 hours ("session") and
+ * the last 7 days ("week"), plus the oldest usage time in each window — the window frees up 5 h / 7 d after that.
+ * Same pricing as userMonthCostUsd. Cached 20 s per user.
+ */
+const windowCache = new Map<string, { at: number; v: WindowUsage }>();
+export interface WindowUsage { sessionUsd: number; sessionOldest: number | null; weekUsd: number; weekOldest: number | null }
+export async function userWindowUsage(userId: string): Promise<WindowUsage> {
+  const hit = windowCache.get(userId);
+  if (hit && Date.now() - hit.at < 20_000) return hit.v;
+  const p = (await getCostSettings()).prices;
+  const rows = await q<{ kind: UsageKind; model: string; recent: boolean; input: string; output: string; units: string; oldest: string }>(
+    `select kind, model, (created_at >= now() - interval '5 hours') as recent,
+            coalesce(sum(input_tokens), 0)::text as input, coalesce(sum(output_tokens), 0)::text as output,
+            coalesce(sum(units), 0)::text as units, min(created_at)::text as oldest
+       from ai_usage
+      where user_id = $1 and kind = any($2::text[]) and created_at >= now() - interval '7 days'
+      group by kind, model, recent`,
+    [userId, BUDGET_KINDS]
+  );
+  const pro = CHAT_MODELS["flex-pro"].id;
+  const v: WindowUsage = { sessionUsd: 0, sessionOldest: null, weekUsd: 0, weekOldest: null };
+  for (const r of rows) {
+    const x = { input: Number(r.input), output: Number(r.output), units: Number(r.units) };
+    const usd = r.kind === "chat" && r.model === pro ? (x.input / 1e6) * (p.textProInPerM ?? 2) + (x.output / 1e6) * (p.textProOutPerM ?? 12) : costOf(r.kind, x, p);
+    const t = Date.parse(r.oldest);
+    v.weekUsd += usd;
+    if (Number.isFinite(t)) v.weekOldest = v.weekOldest === null ? t : Math.min(v.weekOldest, t);
+    if (r.recent) {
+      v.sessionUsd += usd;
+      if (Number.isFinite(t)) v.sessionOldest = v.sessionOldest === null ? t : Math.min(v.sessionOldest, t);
+    }
+  }
+  windowCache.set(userId, { at: Date.now(), v });
+  if (windowCache.size > 5000) windowCache.clear();
+  return v;
+}
+
+/**
  * Everything free-plan users cost us this month (chat, voice, images, video), all together — the "free pool".
  * Admins and users with an active paid plan are left out. Cached for 2 minutes.
  */

@@ -21,7 +21,7 @@ import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { fulfilPurchase, localGateways, priceOf } from "./server-gateways.ts";
 import { createCreemOrder, creemCheckout, ensureCreemWallet, creemConfigured, creemTestMode, creemWebhookRouter } from "./server-creem.ts";
 
-export type PlanId = "free" | "plus" | "pro" | "max";
+export type PlanId = "free" | "plus" | "pro" | "max" | "ultra";
 
 export interface Plan {
   id: PlanId;
@@ -71,6 +71,17 @@ export interface BillingSettings {
   team: TeamOffer;
 }
 
+/*
+ * Plans like Claude's (owner 2026-12-22 'Claude kimi, dəqiq hesabla, ziyana getmədən'): limits are measured in COST,
+ * not message counts — a rolling 5-hour session and a 7-day week (see usageBudget), plus the monthly hard cap.
+ * session = week / 3.6, week = usageCapUsd / 4.33. Loss rule per plan (Creem 3.9 % + $0.40):
+ *   monthlyCredits × $0.016 + usageCapUsd ≤ ~80 % of the net price (monthly AND yearly/12).
+ *   Plus  $9.99  (yr $99.99): 150 cr + $3.5 = $5.90  vs net $9.20 / $7.97  → ≥ $2.07 profit even fully used
+ *   Pro   $19.99 (yr $199.99): 300 cr + $7  = $11.80 vs net $18.81 / $15.98 → ≥ $4.18
+ *   Max   $99.99 (yr $999):  1500 cr + $40 = $64.00 vs net $95.70 / $79.92 → ≥ $15.92
+ *   Ultra $199.99 (monthly only): 3000 cr + $96 = $144 vs net $191.79 → ≥ $47.79
+ * Message counts stay only as a hidden abuse backstop.
+ */
 const DEFAULTS: BillingSettings = {
   plans: [
     {
@@ -82,13 +93,13 @@ const DEFAULTS: BillingSettings = {
       priceMonthAzn: 0,
       priceYearAzn: 0,
       monthlyCredits: 0,
-      dailyMessages: 40,
+      dailyMessages: 80,
       proModel: false,
       voiceMinutes: 15,
       usageCapUsd: 0.7,
-      poolUsd: 20,
+      poolUsd: 10,
       // Free = conversation only; images, video and code mode are paid (owner 2026-12-21).
-      features: ["Flex Flash ilə söhbət", "Gündə 40 mesaj", "Ayda 15 dəq səsli söhbət", "PDF və fayl oxuma", "Şablonlar və fayl alətləri"],
+      features: ["Flex Flash ilə söhbət", "Hər 5 saatda və hər həftə məhdud istifadə", "Ayda 15 dəq səsli söhbət", "PDF və fayl oxuma", "Şablonlar və fayl alətləri"],
       priceIdMonth: "",
       priceIdYear: "",
       enabled: true,
@@ -98,15 +109,15 @@ const DEFAULTS: BillingSettings = {
       name: "Plus",
       tagline: "Gündəlik iş və yaradıcılıq üçün",
       priceMonthUsd: 9.99,
-      priceYearUsd: 99,
+      priceYearUsd: 99.99,
       priceMonthAzn: 17,
       priceYearAzn: 170,
-      monthlyCredits: 200,
-      dailyMessages: 300,
+      monthlyCredits: 150,
+      dailyMessages: 600,
       proModel: true,
       voiceMinutes: 60,
-      usageCapUsd: 4,
-      features: ["Flex Pro və Claude (Sonnet, Opus, Haiku)", "Şəkil və video yaratma", "Kod rejimi", "Hər ay 200 kredit", "Gündə 300 mesaj", "Ayda 60 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"],
+      usageCapUsd: 3.5,
+      features: ["Pulsuzdan çox istifadə — hər 5 saatda və hər həftə", "Flex Pro və Claude (Sonnet, Opus, Haiku)", "Şəkil və video yaratma", "Hər ay 150 kredit", "Kod rejimi", "Ayda 60 dəq səsli söhbət", "Veb axtarış rejimi"],
       priceIdMonth: "",
       priceIdYear: "",
       enabled: true,
@@ -114,17 +125,17 @@ const DEFAULTS: BillingSettings = {
     {
       id: "pro",
       name: "Pro",
-      tagline: "Peşəkarlar və komandalar üçün",
-      priceMonthUsd: 24.99,
-      priceYearUsd: 249,
-      priceMonthAzn: 42,
-      priceYearAzn: 420,
-      monthlyCredits: 500,
-      dailyMessages: 1000,
+      tagline: "Hər gün işləyənlər üçün",
+      priceMonthUsd: 19.99,
+      priceYearUsd: 199.99,
+      priceMonthAzn: 34,
+      priceYearAzn: 340,
+      monthlyCredits: 300,
+      dailyMessages: 1500,
       proModel: true,
-      voiceMinutes: 200,
-      usageCapUsd: 11,
-      features: ["Plus-dakı hər şey", "Claude Fable 5.2 — ən güclü model", "Hər ay 500 kredit", "Gündə 1000 mesaj", "Ayda 200 dəq səsli söhbət", "Runway video"],
+      voiceMinutes: 150,
+      usageCapUsd: 7,
+      features: ["Plus-dakı hər şey", "Plus-dan 2 dəfə çox istifadə", "Claude Fable 5.2 — ən güclü model", "Hər ay 300 kredit", "Ayda 150 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri"],
       priceIdMonth: "",
       priceIdYear: "",
       enabled: true,
@@ -132,17 +143,35 @@ const DEFAULTS: BillingSettings = {
     {
       id: "max",
       name: "Max",
-      tagline: "Ən güclü modellərlə hər gün çox işləyənlər üçün",
+      tagline: "Bütün gün işləyənlər üçün",
       priceMonthUsd: 99.99,
       priceYearUsd: 999,
       priceMonthAzn: 170,
       priceYearAzn: 1700,
-      monthlyCredits: 2500,
-      dailyMessages: 3000,
+      monthlyCredits: 1500,
+      dailyMessages: 5000,
       proModel: true,
-      voiceMinutes: 600,
-      usageCapUsd: 36,
-      features: ["Pro-dakı hər şey", "Pro-dan ~3 dəfə çox Claude Fable və Opus", "Hər ay 2500 kredit", "Gündə 3000 mesaj", "Ayda 600 dəq səsli söhbət", "Yeni funksiyalara ilk giriş"],
+      voiceMinutes: 500,
+      usageCapUsd: 40,
+      features: ["Pro-dakı hər şey", "Pro-dan ~5 dəfə çox istifadə", "Hər ay 1500 kredit", "Ayda 500 dəq səsli söhbət", "Yüklənmə vaxtı prioritet", "Yeni funksiyalara ilk giriş"],
+      priceIdMonth: "",
+      priceIdYear: "",
+      enabled: true,
+    },
+    {
+      id: "ultra",
+      name: "Ultra",
+      tagline: "Ən çox istifadə üçün",
+      priceMonthUsd: 199.99,
+      priceYearUsd: 0,
+      priceMonthAzn: 340,
+      priceYearAzn: 0,
+      monthlyCredits: 3000,
+      dailyMessages: 12000,
+      proModel: true,
+      voiceMinutes: 1000,
+      usageCapUsd: 96,
+      features: ["Max-dakı hər şey", "Pro-dan ~13 dəfə çox istifadə", "Hər ay 3000 kredit", "Ayda 1000 dəq səsli söhbət"],
       priceIdMonth: "",
       priceIdYear: "",
       enabled: true,
@@ -162,8 +191,14 @@ export async function getBilling(): Promise<BillingSettings> {
   if (cache) return cache;
   const row = await one<{ value: Partial<BillingSettings> }>("select value from settings where key = 'billing'");
   // Values the owner never changed (still the old launch defaults) move to the new, loss-proof defaults (2026-12-21).
+  // (2026-12-22: the 2026-12-21 defaults move to the Claude-style plans too, unless the owner changed them.)
   const OLD: Record<string, Partial<Plan>> = {
-    free: { monthlyCredits: 20 },
+    free: { monthlyCredits: 20, dailyMessages: 40, poolUsd: 20 },
+    plus: { monthlyCredits: 200, dailyMessages: 300, usageCapUsd: 4, priceYearUsd: 99, tagline: "Gündəlik iş və yaradıcılıq üçün" },
+    pro: { priceMonthUsd: 24.99, priceYearUsd: 249, priceMonthAzn: 42, priceYearAzn: 420, monthlyCredits: 500, dailyMessages: 1000, voiceMinutes: 200, usageCapUsd: 11, tagline: "Peşəkarlar və komandalar üçün" },
+    max: { monthlyCredits: 2500, dailyMessages: 3000, voiceMinutes: 600, usageCapUsd: 36, tagline: "Ən güclü modellərlə hər gün çox işləyənlər üçün" },
+  };
+  const OLDER: Record<string, Partial<Plan>> = {
     plus: { monthlyCredits: 400, dailyMessages: 500, voiceMinutes: 300 },
     pro: { monthlyCredits: 1200, dailyMessages: 2000, voiceMinutes: 1200 },
   };
@@ -172,10 +207,16 @@ export async function getBilling(): Promise<BillingSettings> {
     plus: JSON.stringify(["Flex Pro — ən güclü model", "Hər ay 400 kredit", "Gündə 500 mesaj", "Ayda 300 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"]),
     pro: JSON.stringify(["Plus-dakı hər şey", "Hər ay 1200 kredit", "Gündə 2000 mesaj", "Ayda 1200 dəq səsli söhbət", "Runway video", "Yeni funksiyalara ilk giriş"]),
   };
+  const OLD_FEATURES_2: Record<string, string> = {
+    free: JSON.stringify(["Flex Flash ilə söhbət", "Gündə 40 mesaj", "Ayda 15 dəq səsli söhbət", "PDF və fayl oxuma", "Şablonlar və fayl alətləri"]),
+    plus: JSON.stringify(["Flex Pro və Claude (Sonnet, Opus, Haiku)", "Şəkil və video yaratma", "Kod rejimi", "Hər ay 200 kredit", "Gündə 300 mesaj", "Ayda 60 dəq səsli söhbət", "GitHub qoşulması və kod dəyişiklikləri", "Veb axtarış rejimi"]),
+    pro: JSON.stringify(["Plus-dakı hər şey", "Claude Fable 5.2 — ən güclü model", "Hər ay 500 kredit", "Gündə 1000 mesaj", "Ayda 200 dəq səsli söhbət", "Runway video"]),
+    max: JSON.stringify(["Pro-dakı hər şey", "Pro-dan ~3 dəfə çox Claude Fable və Opus", "Hər ay 2500 kredit", "Gündə 3000 mesaj", "Ayda 600 dəq səsli söhbət", "Yeni funksiyalara ilk giriş"]),
+  };
   const plans = DEFAULTS.plans.map((d) => {
     const saved: Partial<Plan> = { ...(row?.value?.plans?.find((p) => p.id === d.id) ?? {}) };
-    for (const [k, v] of Object.entries(OLD[d.id] ?? {})) if ((saved as Record<string, unknown>)[k] === v) delete (saved as Record<string, unknown>)[k];
-    if (saved.features && JSON.stringify(saved.features) === OLD_FEATURES[d.id]) delete saved.features;
+    for (const old of [OLD, OLDER]) for (const [k, v] of Object.entries(old[d.id] ?? {})) if ((saved as Record<string, unknown>)[k] === v) delete (saved as Record<string, unknown>)[k];
+    if (saved.features && (JSON.stringify(saved.features) === OLD_FEATURES[d.id] || JSON.stringify(saved.features) === OLD_FEATURES_2[d.id])) delete saved.features;
     return { ...d, ...saved, id: d.id };
   });
   const packs = (row?.value?.packs ?? DEFAULTS.packs).map((p) => ({ ...DEFAULTS.packs[0], ...p }));
@@ -283,14 +324,47 @@ export async function assertDailyMessages(u: UserRow): Promise<void> {
 }
 
 /** Where the user stands against this month's AI budget for chat + voice (see Plan.usageCapUsd). Admins: always ok. */
-export async function usageBudget(u: UserRow): Promise<{ state: "ok" | "economy" | "over"; spent: number; cap: number; pool?: boolean }> {
+export interface UsageWindows {
+  session: { pct: number; resetAt: string | null };
+  week: { pct: number; resetAt: string | null };
+  month: { pct: number };
+}
+/** Claude-style caps from the monthly budget: week = month / 4.33, 5-hour session = week / 3.6. */
+export function windowCaps(cap: number) {
+  const week = cap / 4.33;
+  return { month: cap, week, session: week / 3.6 };
+}
+
+export async function usageWindows(u: UserRow, plan?: Plan): Promise<UsageWindows> {
+  const p = plan ?? (await planOf(u as UserRow & BillingUser));
+  const caps = windowCaps(Number(p.usageCapUsd) > 0 ? Number(p.usageCapUsd) : 1);
+  const { userWindowUsage, userMonthCostUsd } = await import("./server-costs.ts");
+  const [w, month] = await Promise.all([userWindowUsage(u.id).catch(() => null), userMonthCostUsd(u.id).catch(() => 0)]);
+  const pct = (x: number, c: number) => Math.min(100, Math.round((x / c) * 100));
+  return {
+    session: { pct: w ? pct(w.sessionUsd, caps.session) : 0, resetAt: w?.sessionOldest ? new Date(w.sessionOldest + 5 * 3600_000).toISOString() : null },
+    week: { pct: w ? pct(w.weekUsd, caps.week) : 0, resetAt: w?.weekOldest ? new Date(w.weekOldest + 7 * 86_400_000).toISOString() : null },
+    month: { pct: pct(month, caps.month) },
+  };
+}
+
+/**
+ * Loss guard + Claude-style limits: 'over' when the 5-hour session, the week or the month is used up (`limit` says
+ * which, `resetAt` when it frees up); 'economy' (Flash only) from 60 % of the month or 85 % of the week.
+ */
+export async function usageBudget(
+  u: UserRow
+): Promise<{ state: "ok" | "economy" | "over"; spent: number; cap: number; pool?: boolean; limit?: "session" | "week" | "month"; resetAt?: string | null }> {
   const plan = await planOf(u as UserRow & BillingUser);
   if (isAdminEmail(u.email)) return { state: "ok", spent: 0, cap: plan.usageCapUsd };
   if (plan.id === "free" && (await freePoolExhausted())) return { state: "over", spent: 0, cap: 0, pool: true };
   const cap = Number(plan.usageCapUsd) > 0 ? Number(plan.usageCapUsd) : 1;
-  const { userMonthCostUsd } = await import("./server-costs.ts");
-  const spent = await userMonthCostUsd(u.id).catch(() => 0);
-  return { state: spent >= cap ? "over" : spent >= cap * 0.6 ? "economy" : "ok", spent, cap };
+  const w = await usageWindows(u, plan);
+  const spent = (w.month.pct / 100) * cap;
+  if (w.month.pct >= 100) return { state: "over", spent, cap, limit: "month" };
+  if (w.week.pct >= 100) return { state: "over", spent, cap, limit: "week", resetAt: w.week.resetAt };
+  if (w.session.pct >= 100) return { state: "over", spent, cap, limit: "session", resetAt: w.session.resetAt };
+  return { state: w.month.pct >= 60 || w.week.pct >= 85 ? "economy" : "ok", spent, cap };
 }
 
 /** True when all free users together have used this month's free budget (Plan free → poolUsd). */
@@ -436,6 +510,9 @@ export function billingRouter(): Router {
         if (pro) Object.assign(plan, { dailyMessages: pro.dailyMessages, voiceMinutes: pro.voiceMinutes, monthlyCredits: pro.monthlyCredits });
       }
       const unlimited = plan.dailyMessages >= 1_000_000;
+      // Claude-style windows (cost-based). Admin preview measures the admin's own use against the Pro plan.
+      const winPlan = adminPreview ? (await getBilling()).plans.find((p) => p.id === "pro") ?? plan : plan;
+      const windows = await usageWindows(u, winPlan).catch(() => null);
       res.setHeader("Cache-Control", "private, no-store");
       res.json({
         plan: { id: plan.id, name: plan.name },
@@ -443,6 +520,7 @@ export function billingRouter(): Router {
         adminPreview,
         daily: { used: d?.n ?? 0, limit: plan.dailyMessages, resetAt: dayReset.toISOString() },
         week: { used: w?.n ?? 0 },
+        windows,
         // Admin preview: credits are never taken from admins, so show a fresh Pro month instead of an old balance.
         credits: { left: adminPreview ? plan.monthlyCredits : u.credits + Number((u as { creem_credits?: number }).creem_credits ?? 0), monthly: plan.monthlyCredits, refillAt: new Date(refilled + 30 * 86_400_000).toISOString() },
         voice: { used: Math.round(Number(v?.m ?? 0) * 10) / 10, limit: plan.voiceMinutes, resetAt: monthReset.toISOString() },
@@ -545,7 +623,7 @@ export function billingRouter(): Router {
       }
       const planId = String(req.body?.plan ?? "") as PlanId;
       const months = Math.round(Number(req.body?.months));
-      if (!UUID_RE.test(userId) || !["free", "plus", "pro", "max"].includes(planId) || !(months >= 0 && months <= 36)) throw new HttpError(400, "Yanlış sorğu.");
+      if (!UUID_RE.test(userId) || !["free", "plus", "pro", "max", "ultra"].includes(planId) || !(months >= 0 && months <= 36)) throw new HttpError(400, "Yanlış sorğu.");
       if (planId === "free" || months === 0) {
         await q("update users set plan = 'free', plan_until = null where id = $1", [userId]);
       } else {

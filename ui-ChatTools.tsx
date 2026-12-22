@@ -34,6 +34,8 @@ interface Usage {
   adminPreview?: boolean;
   daily: { used: number; limit: number; resetAt: string };
   week: { used: number };
+  /** Claude-style cost windows: rolling 5-hour session, 7-day week, month (2026-12-22). */
+  windows?: { session: { pct: number; resetAt: string | null }; week: { pct: number; resetAt: string | null }; month: { pct: number } } | null;
   credits: { left: number; monthly: number; refillAt: string };
   voice: { used: number; limit: number; resetAt: string };
 }
@@ -67,6 +69,7 @@ const pct = (used: number, limit: number) => (limit > 0 ? Math.min(100, Math.max
 function headline(u: Usage): number {
   if (u.unlimited) return 0;
   const creditsUsed = u.credits.monthly > 0 ? pct(u.credits.monthly - Math.min(u.credits.left, u.credits.monthly), u.credits.monthly) : 0;
+  if (u.windows) return Math.max(u.windows.session.pct, u.windows.week.pct, creditsUsed);
   return Math.max(pct(u.daily.used, u.daily.limit), creditsUsed);
 }
 /** Flex "heat" colour: blue while there's plenty left → violet → magenta → red as it fills up. */
@@ -159,18 +162,35 @@ export function UsageSection() {
   );
 }
 
-/** Small strip above the composer once 80% of today's messages are used. */
+/** Small strip above the composer once 80 % of the 5-hour session (or the week) is used — like Claude. */
 export function UsageBanner({ tick }: { tick: number }) {
   const { t, lang } = useApp();
+  const resetIn = useResetIn();
   const u = useUsage(tick);
-  if (!u || u.unlimited || u.daily.limit <= 0) return null;
+  if (!u || u.unlimited || u.adminPreview) return null;
+  const w = u.windows;
+  if (w) {
+    const weekly = w.week.pct >= Math.max(80, w.session.pct);
+    const p = weekly ? w.week.pct : w.session.pct;
+    const at = weekly ? w.week.resetAt : w.session.resetAt;
+    if (p < 80) return null;
+    const out = p >= 100;
+    const key = weekly ? (out ? "usageWeekOut" : "usageWeekNear") : out ? "usageSessionOut" : "usageSessionNear";
+    return (
+      <div className={`usage-banner${out ? " out" : ""}`}>
+        <span>{t(key as never).replace("{p}", String(p)).replace("{t}", at ? resetIn(at) : "—")}</span>
+        {!isIosApp() && u.plan.id !== "ultra" && <a href="#/settings/credits">{t("upgrade")}</a>}
+      </div>
+    );
+  }
+  if (u.daily.limit <= 0) return null;
   const left = Math.max(0, u.daily.limit - u.daily.used);
   if (u.daily.used / u.daily.limit < 0.8) return null;
   const when = fmtTime(u.daily.resetAt, false, lang);
   return (
     <div className={`usage-banner${left === 0 ? " out" : ""}`}>
       <span>{left === 0 ? t("usageBannerOut").replace("{t}", when) : t("usageBannerLeft").replace("{n}", String(left)).replace("{t}", when)}</span>
-      {!isIosApp() && u.plan.id !== "pro" && u.plan.id !== "max" && <a href="#/settings/credits">{t("upgrade")}</a>}
+      {!isIosApp() && u.plan.id !== "ultra" && <a href="#/settings/credits">{t("upgrade")}</a>}
     </div>
   );
 }
@@ -187,7 +207,15 @@ function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
   const hoursGone = Math.max(1, new Date().getUTCHours() + new Date().getUTCMinutes() / 60);
   const hoursLeft = (new Date(u.daily.resetAt).getTime() - Date.now()) / 3_600_000;
   const projected = u.daily.used + (u.daily.used / hoursGone) * hoursLeft;
-  const warn = dailyP >= 100 ? t("usageOut") : projected >= u.daily.limit && u.daily.used >= 3 ? t("usageWarn") : null;
+  const warn = u.windows
+    ? u.windows.session.pct >= 100 || u.windows.week.pct >= 100
+      ? t("usageOut")
+      : null
+    : dailyP >= 100
+      ? t("usageOut")
+      : projected >= u.daily.limit && u.daily.used >= 3
+        ? t("usageWarn")
+        : null;
   const goUpgrade = () => {
     onLeave?.();
     location.hash = "/settings/credits";
@@ -197,11 +225,26 @@ function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
       {u.adminPreview && <div className="usage-note">{t("usageAdminNote")}</div>}
       {warn && <div className="usage-warn">{warn}</div>}
       <div className="usage-plan-head"><span>{t("usagePlan")}</span><b>{localizeServer(u.plan.name)}</b></div>
-      <Bar label={t("usageToday")} p={dailyP} sub={`${u.daily.used} / ${u.daily.limit} ${t("usageMsgs")} · ${t("usageResetsIn")} ${resetIn(u.daily.resetAt)} (${fmt(u.daily.resetAt, false)})`} />
+      {u.windows ? (
+        <>
+          <Bar
+            label={t("usageSession")}
+            p={u.windows.session.pct}
+            sub={u.windows.session.resetAt && u.windows.session.pct > 0 ? `${t("usageResetsIn")} ${resetIn(u.windows.session.resetAt)} (${fmt(u.windows.session.resetAt, false)})` : t("usageSessionIdle")}
+          />
+          <Bar
+            label={t("usageWeekly")}
+            p={u.windows.week.pct}
+            sub={u.windows.week.resetAt && u.windows.week.pct > 0 ? `${t("usageResetsIn")} ${resetIn(u.windows.week.resetAt)} (${fmt(u.windows.week.resetAt, true)})` : t("usageWeekIdle")}
+          />
+        </>
+      ) : (
+        <Bar label={t("usageToday")} p={dailyP} sub={`${u.daily.used} / ${u.daily.limit} ${t("usageMsgs")} · ${t("usageResetsIn")} ${resetIn(u.daily.resetAt)} (${fmt(u.daily.resetAt, false)})`} />
+      )}
       <div className="sheet-label">{t("usageMonthly")}</div>
       <Bar label={t("usageCredits")} p={creditsP} sub={`${u.credits.left} ${t("usageLeft")} · ${t("usageRefill")} ${fmt(u.credits.refillAt, true)}`} />
       {u.voice.limit > 0 && <Bar label={t("usageVoice")} p={voiceP} sub={`${u.voice.used} / ${u.voice.limit} ${t("usageMin")} · ${t("usageResets")} ${fmt(u.voice.resetAt, true)}`} />}
-      <div className="usage-week">{t("usageWeek")}: {u.week.used}</div>
+      {!u.windows && <div className="usage-week">{t("usageWeek")}: {u.week.used}</div>}
       {!isIosApp() && <button className="usage-upgrade" onClick={goUpgrade}>
         <IconPlus size={18} />
         <span>{u.plan.id === "free" ? t("upgrade") : t("usageBuy")}</span>

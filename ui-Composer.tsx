@@ -436,7 +436,7 @@ function ModelSheet({
           m.key,
           m.label,
           (lang === "az" ? m.desc.az : fromEn(m.desc.en, lang)).replace(/\s*·\s*Pro\s*$/, ""),
-          locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro" && user.plan !== "max"),
+          locked || (!!m.proOnly && !!user && !user.isAdmin && user.plan !== "pro" && user.plan !== "max" && user.plan !== "ultra"),
           m.proOnly ? "pro" : "plus",
         ] as const
     ),

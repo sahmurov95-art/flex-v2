@@ -30,7 +30,7 @@ export function readAloudRouter(): Router {
       const admin = isAdminEmail(user.email);
       if (!admin) {
         if ((await planOf(user)).id === "free") throw new HttpError(403, "Təbii səs ödənişli planlardadır.", "PAID_ONLY");
-        if ((await usageBudget(user)).state !== "ok") throw new HttpError(429, "Təbii səs bu ay üçün limitə çatıb.", "USAGE_CAP");
+        if ((await usageBudget(user)).state !== "ok") throw new HttpError(429, "Təbii səs bu ay üçün limitə çatıb.", "USAGE_CAP"); // also session/week caps
       }
       const text = String(req.body?.text ?? "").trim().slice(0, TTS_MAX_CHARS);
       const lang = String(req.body?.lang ?? "az").toLowerCase().slice(0, 2);
