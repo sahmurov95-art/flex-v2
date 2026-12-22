@@ -2848,3 +2848,17 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
   background: radial-gradient(120% 60% at 0% 0%, rgba(139,92,246,.14), transparent 60%), radial-gradient(100% 60% at 100% 100%, rgba(236,72,153,.1), transparent 60%), var(--bg-elev); }
 .plan-badge { background: linear-gradient(135deg, #8b5cf6, #ec4899); color: #fff; box-shadow: 0 6px 16px -6px rgba(139,92,246,.7); }
 .plan-card.featured .btn-primary { background: linear-gradient(135deg, #8b5cf6, #6366f1) !important; color: #fff !important; box-shadow: 0 10px 24px -10px rgba(139,92,246,.8) !important; }
+
+/* ---- No blinking on screen changes (owner 2026-12-22 'keçidlərdə axıcılıq, yanıb sönmə olmasın') ----
+   Content that appears with a screen only MOVES in; it never starts invisible (opacity 0 → 1 read as a flash on
+   every navigation). Overlays (menus, toasts, sheets) keep their own fades. Later @keyframes of the same name win. */
+@keyframes soft-in { from { transform: translateY(4px); } }
+@keyframes rise { from { transform: translateY(6px); } }
+@keyframes libIn { from { transform: translateY(4px); } }
+@keyframes chip-in { from { transform: translateY(5px); } to { transform: none; } }
+@keyframes pane-from-r { from { transform: translateX(36px); } }
+@keyframes pane-from-l { from { transform: translateX(-36px); } }
+@keyframes slide-in { from { transform: translateX(24px); } }
+@keyframes exOptsIn { from { transform: translateY(-4px); } to { transform: none; } }
+/* screens paint on the app background at once (no transparent first frame) */
+main.main, .settings-detail, .ex-page { background: var(--bg); }

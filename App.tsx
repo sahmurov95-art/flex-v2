@@ -384,6 +384,13 @@ export function App() {
       import("./ui-Library");
       import("./ui-Projects");
       import("./ui-VoiceOverlay");
+      // every screen the menu can open — no blank frame while a screen's code downloads (owner 'yanıb sönmə olmasın')
+      import("./ui-Explore");
+      import("./ui-Tools");
+      import("./ui-Templates");
+      import("./ui-Base");
+      import("./ui-Saved");
+      import("./ui-Share");
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const id = w.requestIdleCallback ? w.requestIdleCallback(warm, { timeout: 4000 }) : window.setTimeout(warm, 2500);
