@@ -3013,3 +3013,9 @@ button.feed-act.ava { background: none; border: 0; padding: 0; }
 .feed-fast svg { fill: currentColor; }
 /* comments panel follows the finger when pulled down (lib-gestures) */
 .feed-cm { touch-action: pan-y; }
+/* comment editing happens in the bottom box (owner 'redaktə edəndə ekran dəyişməsin') */
+.feed-cm-box { flex-wrap: wrap; }
+.feed-cm-editbar { flex-basis: 100%; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #c4b5fd; padding: 0 4px 2px; }
+.feed-cm-editbar span { flex: 1; }
+.feed-cm-editbar button { background: none; border: 0; color: inherit; padding: 4px; display: grid; place-items: center; }
+.feed-cm-editing { opacity: .55; }

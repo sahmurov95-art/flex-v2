@@ -480,10 +480,11 @@ export function Feed({
       className={`feed-root${idle ? " idle" : ""}`}
       role="dialog"
       aria-modal="true"
-      onMouseMove={wake}
+      onMouseMove={(e) => !(e.target as HTMLElement).closest(".feed-cm-back") && wake()}
       onClickCapture={unlockSound}
       onTouchStart={(e) => {
-        wake();
+        // touching inside the comments/profile panel must not bring back ✕/sound/flag behind it (screen 'jumped')
+        if (!(e.target as HTMLElement).closest(".feed-cm-back")) wake();
         const tch = e.touches[0];
         swipe.current = tch && !(e.target as HTMLElement).closest(".feed-cm-back") ? { x: tch.clientX, y: tch.clientY, t: performance.now() } : null;
       }}
@@ -708,6 +709,7 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const boxRef = useRef<HTMLInputElement>(null);
   const [orig, setOrig] = useState<Set<string>>(() => new Set()); // comments shown in their original language
   // keyboard open → the panel is pinned to exactly the VISIBLE area (iOS pans the page up by about the keyboard
   // height, so 'innerHeight − height − offsetTop' read 0 and the input stayed under the keyboard)
@@ -716,11 +718,19 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const sync = () => {
+    let raf = 0;
+    const apply = () => {
+      raf = 0;
       const open = window.innerHeight - vv.height > 80;
-      setVbox(open ? { top: Math.round(vv.offsetTop), h: Math.round(vv.height) } : null);
+      const top = Math.round(vv.offsetTop);
+      const h = Math.round(vv.height);
+      // same box → no re-render (repeated updates made the panel twitch while typing/editing)
+      setVbox((cur) => (!open ? null : cur && Math.abs(cur.top - top) < 2 && Math.abs(cur.h - h) < 2 ? cur : { top, h }));
     };
-    const later = () => [60, 250, 500].forEach((ms) => window.setTimeout(sync, ms));
+    const sync = () => {
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    const later = () => window.setTimeout(sync, 320);
     vv.addEventListener("resize", sync);
     vv.addEventListener("scroll", sync);
     window.addEventListener("focusin", later);
@@ -807,25 +817,7 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
                   <Avatar name={c.name} src={c.avatar} size={32} />
                   <div>
                     <b>{c.name}</b>
-                    {editing?.id === c.id ? (
-                      <div className="feed-cm-edit">
-                        <input
-                          autoFocus
-                          value={editing.text}
-                          maxLength={500}
-                          onChange={(e) => setEditing({ id: c.id, text: e.target.value })}
-                          onKeyDown={(e) => e.key === "Enter" && void saveEdit()}
-                        />
-                        <button type="button" className="chip on" onClick={() => void saveEdit()}>
-                          {t("save")}
-                        </button>
-                        <button type="button" className="chip" onClick={() => setEditing(null)}>
-                          {t("cancel")}
-                        </button>
-                      </div>
-                    ) : (
-                      <p>{translated && !showOrig ? c.tr : c.text}</p>
-                    )}
+                    <p className={editing?.id === c.id ? "feed-cm-editing" : undefined}>{translated && !showOrig ? c.tr : c.text}</p>
                     <span className="feed-cm-meta">
                       {c.edited && <em>{t("feedEdited")}</em>}
                       {translated && (
@@ -847,7 +839,16 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
                   </div>
                   <div className="feed-cm-acts">
                     {mine && editing?.id !== c.id && (
-                      <button type="button" className="icon-btn" aria-label={t("feedEdit")} onClick={() => setEditing({ id: c.id, text: c.text })}>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={t("feedEdit")}
+                        onMouseDown={(e) => e.preventDefault() /* keep the keyboard if it is already up */}
+                        onClick={() => {
+                          setEditing({ id: c.id, text: c.text });
+                          requestAnimationFrame(() => boxRef.current?.focus({ preventScroll: true }));
+                        }}
+                      >
                         <IconPencil size={15} />
                       </button>
                     )}
@@ -871,11 +872,26 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
             className="feed-cm-box"
             onSubmit={(e) => {
               e.preventDefault();
-              void send();
+              void (editing ? saveEdit() : send());
             }}
           >
-            <input value={text} maxLength={500} placeholder={t("feedCommentPh")} onChange={(e) => setText(e.target.value)} enterKeyHint="send" />
-            <button type="submit" className="send-btn" disabled={!text.trim() || busy} aria-label={t("feedCommentPh")}>
+            {editing && (
+              <div className="feed-cm-editbar">
+                <IconPencil size={13} /> <span>{t("feedEdit")}</span>
+                <button type="button" aria-label={t("cancel")} onMouseDown={(e) => e.preventDefault()} onClick={() => setEditing(null)}>
+                  <IconX size={14} />
+                </button>
+              </div>
+            )}
+            <input
+              ref={boxRef}
+              value={editing ? editing.text : text}
+              maxLength={500}
+              placeholder={t("feedCommentPh")}
+              onChange={(e) => (editing ? setEditing({ ...editing, text: e.target.value }) : setText(e.target.value))}
+              enterKeyHint={editing ? "done" : "send"}
+            />
+            <button type="submit" className="send-btn" onMouseDown={(e) => e.preventDefault()} disabled={!(editing ? editing.text : text).trim() || busy} aria-label={t("feedCommentPh")}>
               <IconArrowUp size={18} />
             </button>
           </form>
