@@ -430,7 +430,7 @@ function ApiKeys() {
 function I18nStatus() {
   const { toast } = useApp();
   const [st, setSt] = useState<{ total: number; items: Array<{ lang: string; have: number }>; warming: boolean } | null>(null);
-  const load = () => api<typeof st>("/i18n/admin/status").then(setSt).catch(() => {});
+  const load = () => api<typeof st>("/i18n/admin/status").then((r) => setSt(r && Array.isArray(r.items) ? r : null)).catch(() => {});
   useEffect(() => {
     void load();
     const t = setInterval(load, 20_000);
