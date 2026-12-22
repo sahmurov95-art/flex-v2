@@ -979,7 +979,10 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
           <form
             className="feed-cm-box"
             onSubmit={(e) => {
+              // never a real form submit — iPhone closes the keyboard on that (owner: after sending the screen must
+              // stay as it was while typing, keyboard up)
               e.preventDefault();
+              boxRef.current?.focus({ preventScroll: true });
               void (editing ? saveEdit() : send());
             }}
           >
@@ -998,8 +1001,23 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
               placeholder={t("feedCommentPh")}
               onChange={(e) => (editing ? setEditing({ ...editing, text: e.target.value }) : setText(e.target.value))}
               enterKeyHint={editing ? "done" : "send"}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                e.preventDefault(); // send without submitting the form → the keyboard stays open
+                void (editing ? saveEdit() : send());
+              }}
             />
-            <button type="submit" className="send-btn" onMouseDown={(e) => e.preventDefault()} disabled={!(editing ? editing.text : text).trim() || busy} aria-label={t("feedCommentPh")}>
+            <button
+              type="button"
+              className="send-btn"
+              onMouseDown={(e) => e.preventDefault()}
+              onTouchEnd={(e) => {
+                // tap the arrow: keep focus in the box (keyboard stays) and send
+                e.preventDefault();
+                boxRef.current?.focus({ preventScroll: true });
+                void (editing ? saveEdit() : send());
+              }}
+              onClick={() => void (editing ? saveEdit() : send())} disabled={!(editing ? editing.text : text).trim() || busy} aria-label={t("feedCommentPh")}>
               <IconArrowUp size={18} />
             </button>
           </form>
