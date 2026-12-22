@@ -11,11 +11,29 @@ import { IconVideo, IconX } from "./ui-Icons";
 
 type Tab = "foryou" | "new";
 
+// MAX SPEED (owner 'toxunan kimi açılsın'): the first page of both tabs is fetched while you are still on Explore,
+// with the first posters, so swiping to the Lent shows a video at once instead of a loading frame
+const pre: Partial<Record<Tab, Promise<FeedPost[]>>> = {};
+const got: Partial<Record<Tab, { at: number; items: FeedPost[] }>> = {};
+export function prefetchLent() {
+  for (const tab of ["foryou", "new"] as const) {
+    if (pre[tab] || (got[tab] && Date.now() - got[tab]!.at < 60_000)) continue;
+    pre[tab] = api<{ items: FeedPost[] }>(`/feed/list?tab=${tab}&offset=0`)
+      .then((r) => {
+        got[tab] = { at: Date.now(), items: r.items };
+        for (const p of r.items.slice(0, 3)) if (p.media_url.startsWith("/api/media/")) new Image().src = `${p.media_url}/poster`;
+        return r.items;
+      })
+      .finally(() => delete pre[tab]);
+  }
+}
+const fresh = (tab: Tab) => (got[tab] && Date.now() - got[tab]!.at < 120_000 ? got[tab]!.items : null);
+
 export function LentPage({ onClose, onUse, onMake }: { onClose: () => void; onUse: (prompt: string) => void; onMake: () => void }) {
   const { t } = useApp();
   const [tab, setTab] = useState<Tab>("foryou");
   // both tabs are kept loaded, so switching (tap or swipe left/right) is instant — no black loading frame
-  const [data, setData] = useState<Record<Tab, FeedPost[] | null>>({ foryou: null, new: null });
+  const [data, setData] = useState<Record<Tab, FeedPost[] | null>>(() => ({ foryou: fresh("foryou"), new: fresh("new") }));
   const [enter, setEnter] = useState<"left" | "right" | undefined>(undefined);
   const loading = useRef<Record<Tab, boolean>>({ foryou: false, new: false });
   const ended = useRef<Record<Tab, boolean>>({ foryou: false, new: false });
@@ -43,7 +61,9 @@ export function LentPage({ onClose, onUse, onMake }: { onClose: () => void; onUs
   }, []);
 
   useEffect(() => {
-    void load("foryou", true).then(() => load("new", true));
+    // prefetched lists show at once; a fresh copy replaces them only for tabs that had nothing
+    if (!dataRef.current.foryou) void load("foryou", true).then(() => !dataRef.current.new && load("new", true));
+    else if (!dataRef.current.new) void load("new", true);
   }, [load]);
 
   const go = (next: Tab) => {

@@ -18,6 +18,7 @@ import { userFromToken } from "./server-auth.ts";
 import crypto from "node:crypto";
 import { ai, CHAT_MODELS, isRetryable, LANGUAGE_NAMES, modelAttempts } from "./server-ai.ts";
 import { recordAiUsage } from "./server-costs.ts";
+import { warmMedia } from "./server-media.ts";
 
 /** "Şərif Şahmurov" → "Şərif Ş." — a post shows the author's first name only. */
 export const shortName = (name: string | null | undefined) => {
@@ -304,6 +305,9 @@ export function feedRouter(): Router {
                limit 20 offset $1`,
               [offset, v.key]
             );
+      // max speed (owner 'toxunan kimi açılsın'): the first clips of every page are pulled into the media memory
+      // cache + poster right away, so the phone's first byte request is answered from RAM
+      for (const r of rows.slice(0, 8)) if (r.media_url) warmMedia(r.media_url);
       res.json({ items: shape(rows) });
     })
   );

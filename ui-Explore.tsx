@@ -15,6 +15,7 @@ import { InlineVideo } from "./ui-InlineVideo";
 import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { Viewer, type LibraryItem } from "./ui-Library";
 import { Feed, ShareFeedChip } from "./ui-Feed";
+import { prefetchLent } from "./ui-Lent";
 import { IconChat as IconCm, IconHeart, IconPlay } from "./ui-Icons";
 
 export type ExploreMode = "chat" | "image" | "video" | "code";
@@ -114,6 +115,11 @@ export function ExploreHome({
     api<{ items: typeof pending }>("/feed/pending")
       .then((r) => setPending(r.items))
       .catch(() => {});
+  // the Lent is one swipe away — fetch its first videos while the user looks at Explore
+  useEffect(() => {
+    const id = window.setTimeout(prefetchLent, 600);
+    return () => window.clearTimeout(id);
+  }, []);
   useEffect(() => {
     if (user?.isAdmin) void loadPending();
     // eslint-disable-next-line react-hooks/exhaustive-deps

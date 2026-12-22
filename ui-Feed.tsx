@@ -382,6 +382,26 @@ export function Feed({
       setSound(false);
       void v.play().catch(() => {});
     });
+    // MAX SPEED (owner 'toxunan kimi açılsın'): iPhone ignores preload on paused videos, so the next and previous
+    // clips get a silent play → pause right away; that makes Safari buffer their start and the swipe opens instantly
+    const warm = window.setTimeout(() => {
+      for (const i of [active + 1, active - 1]) {
+        const n = vids.current.get(i);
+        if (!n || n.dataset.warm === n.dataset.src || n.readyState >= 3) continue;
+        n.dataset.warm = n.dataset.src;
+        n.muted = true;
+        void n
+          .play()
+          .then(() => {
+            if (activeRef.current !== i) {
+              n.pause();
+              n.currentTime = 0;
+            }
+          })
+          .catch(() => {});
+      }
+    }, 350);
+    return () => window.clearTimeout(warm);
   }, [active, sound, paused]);
 
   // thin progress line (rAF on the current video only)
