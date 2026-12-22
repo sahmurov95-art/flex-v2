@@ -471,7 +471,18 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const pollVideo = async (jobId: string, owner: string) => {
     for (;;) {
       await new Promise((res) => setTimeout(res, 4000));
-      const s = await api<{ status: string; mediaUrl?: string; messageId?: string; error?: string }>(`/video/${jobId}`);
+      let s: { status: string; mediaUrl?: string; messageId?: string; error?: string };
+      try {
+        s = await api<{ status: string; mediaUrl?: string; messageId?: string; error?: string }>(`/video/${jobId}`);
+      } catch (e) {
+        if (convRef.current !== owner) return;
+        // A network blip (phone locked, weak signal, server restarting) must not kill the progress card — try again.
+        // 404 = the server no longer knows the job (restarted mid-job): reload the chat once to pick up a finished video.
+        if (e instanceof ApiError && e.status === 404) {
+          dropVideoJob(owner);
+          s = { status: "failed", error: "Video yaradılmadı. Təsviri dəyişib yenidən cəhd edin." };
+        } else continue;
+      }
       if (convRef.current !== owner) return; // user navigated away; result is saved server-side
       if (s.status === "done") {
         dropVideoJob(owner);
