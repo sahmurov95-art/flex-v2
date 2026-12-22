@@ -451,7 +451,7 @@ export function mediaRouter(): Router {
       if (!enabled) throw new HttpError(403, "Bu video mühərriki hazırda söndürülüb.");
 
       const running = [...jobs.values()].filter((j) => j.userId === user.id && j.status === "running").length;
-      if (running >= 2) throw new HttpError(429, "Eyni anda ən çox 2 video hazırlana bilər.");
+      if (running >= MAX_QUEUED) throw new HttpError(429, `Eyni anda ən çox ${MAX_QUEUED} video hazırlana bilər.`);
 
       const opts = {
         engine,
@@ -502,7 +502,7 @@ export function mediaRouter(): Router {
         }
         throw last ?? new Error("Video yaradılmadı.");
       };
-      runChain()
+      withSlot(user.id, runChain)
         .then(async ({ mediaUrl, used }) => {
           // Another instance (after a deploy) may already have picked this job up — only one finishes it.
           if (!(await claimJob(job.id, "running"))) return void jobs.delete(job.id);
@@ -545,7 +545,7 @@ export function mediaRouter(): Router {
       const info = await probeClip(srcBytes);
       if (info.duration + secs > 30.5) throw new HttpError(400, "Video ən çox 30 saniyə ola bilər.");
       const running = [...jobs.values()].filter((j) => j.userId === user.id && j.status === "running").length;
-      if (running >= 2) throw new HttpError(429, "Eyni anda ən çox 2 video hazırlana bilər.");
+      if (running >= MAX_QUEUED) throw new HttpError(429, `Eyni anda ən çox ${MAX_QUEUED} video hazırlana bilər.`);
 
       // What happens next: the user's words, else "continue naturally"; the original prompt keeps the scene consistent.
       const orig = await one<{ content: string }>(
@@ -572,7 +572,7 @@ export function mediaRouter(): Router {
         [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, src.conversation_id, (wish || orig?.content || "").slice(0, 500), secs, srcId]
       ).catch(() => {});
       const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: src.conversation_id, prompt: wish || orig?.content || "", secs, extendSrc: srcId };
-      runVideo({
+      withSlot(user.id, () => runVideo({
         engine: "motion",
         prompt,
         aspectRatio: info.height > info.width ? "9:16" : "16:9",
@@ -582,7 +582,7 @@ export function mediaRouter(): Router {
         attachment: { mimeType: "image/png", data: frame.toString("base64") },
         userId: user.id,
         onQueued: (st, rs) => saveQueued(job.id, st, rs),
-      })
+      }))
         .then(async (mediaUrl) => {
           if (!(await claimJob(job.id, "running"))) return void jobs.delete(job.id);
           const done = await completeJob(ctx, mediaUrl, "motion", duration);
@@ -685,6 +685,25 @@ interface RecRow {
 async function refundJob(r: { id: string; user_id: string; cost: number; via: string }) {
   if (r.cost > 0 && r.via === "local") await refundCredits(r.user_id, r.cost, "video").catch(() => {});
   else if (r.cost > 0) recordError("video-kredit", new Error(`Creem wallet: ${r.cost} credits to return manually to user ${r.user_id} (job ${r.id})`));
+}
+
+// ---- Several videos at once (owner 2026-12-22 'birdən çox video düzəldəndə xəta verməsin') -------------------------
+// Up to MAX_PARALLEL of a user's videos render at the same time; the rest wait their turn (the card keeps showing
+// progress) instead of failing. More than MAX_QUEUED in flight → a clear message.
+const MAX_PARALLEL = 3;
+const MAX_QUEUED = 8;
+const activeSlots = new Map<string, number>();
+const slotWaiters = new Map<string, Array<() => void>>();
+async function withSlot<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  if ((activeSlots.get(userId) ?? 0) < MAX_PARALLEL) activeSlots.set(userId, (activeSlots.get(userId) ?? 0) + 1);
+  else await new Promise<void>((resolve) => slotWaiters.set(userId, [...(slotWaiters.get(userId) ?? []), resolve]));
+  try {
+    return await fn();
+  } finally {
+    const next = slotWaiters.get(userId)?.shift();
+    if (next) next(); // the slot passes straight to the next waiting video
+    else activeSlots.set(userId, Math.max(0, (activeSlots.get(userId) ?? 1) - 1));
+  }
 }
 
 // ---- Video job lifecycle (shared by the live path and the restart recovery) ----------------------------------

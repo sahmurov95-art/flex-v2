@@ -53,13 +53,17 @@ const tempChats = new Set<string>();
 const sameThread = (a: Message[], b: Message[]) =>
   a.length === b.length && a.every((m, i) => m.id === b[i].id && m.content === b[i].content);
 
-/** Video jobs that are still running, per conversation (survives leaving the chat / reloading the app). */
+/** Video jobs that are still running, per conversation — several per chat (survives leaving the chat / reloading). */
 type VideoJob = { jobId: string; at: number };
-function videoJobs(): Record<string, VideoJob> {
+function videoJobs(): Record<string, VideoJob[]> {
   try {
-    const all = JSON.parse(localStorage.getItem("flex.videoJobs") || "{}") as Record<string, VideoJob>;
-    // forget jobs older than 30 min (the server gives up long before that)
-    for (const k of Object.keys(all)) if (Date.now() - all[k].at > 30 * 60_000) delete all[k];
+    const raw = JSON.parse(localStorage.getItem("flex.videoJobs") || "{}") as Record<string, VideoJob | VideoJob[]>;
+    const all: Record<string, VideoJob[]> = {};
+    // forget jobs older than 30 min (the server gives up long before that); old format = one job per chat
+    for (const [k, v] of Object.entries(raw)) {
+      const list = (Array.isArray(v) ? v : [v]).filter((j) => j && Date.now() - j.at < 30 * 60_000);
+      if (list.length) all[k] = list;
+    }
     return all;
   } catch {
     return {};
@@ -67,15 +71,19 @@ function videoJobs(): Record<string, VideoJob> {
 }
 function saveVideoJob(conv: string, jobId: string) {
   try {
-    localStorage.setItem("flex.videoJobs", JSON.stringify({ ...videoJobs(), [conv]: { jobId, at: Date.now() } }));
+    const all = videoJobs();
+    all[conv] = [...(all[conv] ?? []).filter((j) => j.jobId !== jobId), { jobId, at: Date.now() }];
+    localStorage.setItem("flex.videoJobs", JSON.stringify(all));
   } catch {
     /* private mode */
   }
 }
-function dropVideoJob(conv: string) {
+function dropVideoJob(conv: string, jobId?: string) {
   try {
     const all = videoJobs();
-    delete all[conv];
+    const left = jobId ? (all[conv] ?? []).filter((j) => j.jobId !== jobId) : [];
+    if (left.length) all[conv] = left;
+    else delete all[conv];
     localStorage.setItem("flex.videoJobs", JSON.stringify(all));
   } catch {
     /* ignore */
@@ -171,20 +179,20 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         setMessages((cur) => (hit && sameThread(cur, r.messages) ? cur : r.messages));
         setTitle(r.title);
         // a video still being made for this chat → show its progress card again and keep polling
-        const job = videoJobs()[conversationId];
-        if (job)
+        for (const job of videoJobs()[conversationId] ?? [])
           api<{ status: string }>(`/video/${job.jobId}`)
             .then((st) => {
               if (cancelled || convRef.current !== conversationId) return;
               if (st.status !== "running" && st.status !== "pending" && st.status !== "queued") {
-                dropVideoJob(conversationId);
+                dropVideoJob(conversationId, job.jobId);
                 if (st.status === "done") void loadChat(conversationId).then((x) => !cancelled && setMessages(x.messages));
                 return;
               }
-              setMessages((cur) => [...cur, { id: localId(), role: "assistant", kind: "video", content: "", media_url: null, meta: {}, pending: true, created_at: new Date(job.at).toISOString() }]);
-              void pollVideo(job.jobId, conversationId).catch(() => {});
+              const cardId = localId();
+              setMessages((cur) => [...cur, { id: cardId, role: "assistant", kind: "video", content: "", media_url: null, meta: {}, pending: true, created_at: new Date(job.at).toISOString() }]);
+              void pollVideo(job.jobId, conversationId, cardId).catch(() => {});
             })
-            .catch(() => dropVideoJob(conversationId));
+            .catch(() => dropVideoJob(conversationId, job.jobId));
       })
       .catch((e) => !cancelled && !hit && toast((e as Error).message))
       .finally(() => !cancelled && setLoading(false));
@@ -341,6 +349,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       drainWaiters.current.push(resolve);
       if (!flushRaf.current) flushRaf.current = requestAnimationFrame(revealTick);
     });
+  /** Patch one card by id (several videos can be in progress at once — never "the last message"). */
+  const patchById = (id: string, fn: (m: Message) => Message) =>
+    setMessages((list) => list.map((m) => (m.id === id ? fn(m) : m)));
   const patchLast = (fn: (m: Message) => Message) =>
     setMessages((list) => {
       const copy = list.slice();
@@ -483,7 +494,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   /** Polls a video job until done/failed. Leaving the chat stops polling; the job is remembered (saveVideoJob), so
    *  coming back shows the live progress card again instead of an empty spot (owner 2026-12-22). */
-  const pollVideo = async (jobId: string, owner: string) => {
+  const pollVideo = async (jobId: string, owner: string, cardId: string) => {
     for (;;) {
       await new Promise((res) => setTimeout(res, 4000));
       let s: { status: string; mediaUrl?: string; messageId?: string; error?: string };
@@ -494,28 +505,28 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         // A network blip (phone locked, weak signal, server restarting) must not kill the progress card — try again.
         // 404 = the server no longer knows the job (restarted mid-job): reload the chat once to pick up a finished video.
         if (e instanceof ApiError && e.status === 404) {
-          dropVideoJob(owner);
+          dropVideoJob(owner, jobId);
           s = { status: "failed", error: "Video yaradılmadı. Təsviri dəyişib yenidən cəhd edin." };
         } else continue;
       }
       if (convRef.current !== owner) return; // user navigated away; result is saved server-side
       if (s.status === "done") {
-        dropVideoJob(owner);
-        patchLast((m) => ({ ...m, id: s.messageId || m.id, pending: false, media_url: s.mediaUrl ?? null }));
+        dropVideoJob(owner, jobId);
+        patchById(cardId, (m) => ({ ...m, id: s.messageId || m.id, pending: false, media_url: s.mediaUrl ?? null }));
         playSound("mediaReady");
         return;
       }
       if (s.status === "failed") {
-        dropVideoJob(owner);
+        dropVideoJob(owner, jobId);
         playSound("error");
-        patchLast((m) => ({ ...m, kind: "text", pending: false, error: localizeServer(s.error || "Video yaradılmadı.") }));
+        patchById(cardId, (m) => ({ ...m, kind: "text", pending: false, error: localizeServer(s.error || "Video yaradılmadı.") }));
         api<{ user: { credits: number } }>("/auth/me").then((u) => setCredits(u.user.credits)).catch(() => {});
         return;
       }
     }
   };
 
-  const runVideo = async (prompt: string, attachment: Attachment | null) => {
+  const runVideo = async (prompt: string, attachment: Attachment | null, cardId: string) => {
     setBusy(true);
     try {
       const r = await api<{ jobId: string; conversationId: string; title: string; credits: number }>("/video", {
@@ -535,9 +546,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       setCredits(r.credits);
       setBusy(false);
       saveVideoJob(r.conversationId, r.jobId);
-      await pollVideo(r.jobId, r.conversationId);
+      await pollVideo(r.jobId, r.conversationId, cardId);
     } catch (e) {
-      patchLast((m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+      patchById(cardId, (m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
     } finally {
       setBusy(false);
     }
@@ -550,10 +561,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     const conv = convRef.current;
     if (!conv) return;
     setBusy(true);
+    const cardId = localId();
     setMessages((list) => [
       ...list,
       { id: localId(), role: "user", kind: "text", content: prompt ? `+${parseInt(duration, 10)}s · ${prompt}` : `+${parseInt(duration, 10)}s`, media_url: null, meta: { mode: "video" } },
-      { id: localId(), role: "assistant", kind: "video", content: "", media_url: null, meta: {}, pending: true, created_at: new Date().toISOString() },
+      { id: cardId, role: "assistant", kind: "video", content: "", media_url: null, meta: {}, pending: true, created_at: new Date().toISOString() },
     ]);
     anchorRef.current = true;
     try {
@@ -563,9 +575,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       setCredits(r.credits);
       setBusy(false);
       saveVideoJob(r.conversationId, r.jobId);
-      await pollVideo(r.jobId, r.conversationId);
+      await pollVideo(r.jobId, r.conversationId, cardId);
     } catch (e) {
-      patchLast((m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+      patchById(cardId, (m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
     } finally {
       setBusy(false);
     }
@@ -627,6 +639,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       media_url: null,
       meta: {},
       pending: true,
+      created_at: new Date().toISOString(),
     };
     setMessages((list) => [...list, userMsg, pending]);
     anchorRef.current = true;
@@ -634,7 +647,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     playSound("send");
 
     if (mode === "image") runImage(text, attachment);
-    else if (mode === "video") runVideo(text, attachment);
+    else if (mode === "video") runVideo(text, attachment, pending.id);
     else
       runChat({
         content: text,
