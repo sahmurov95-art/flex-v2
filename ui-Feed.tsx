@@ -122,6 +122,8 @@ export function Feed({
   const vids = useRef(new Map<number, HTMLVideoElement>());
   const bar = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(start);
+  const activeRef = useRef(active);
+  activeRef.current = active;
   const [sound, setSound] = useState(true); // the tap that opened the feed lets iPhone play with sound
   const [paused, setPaused] = useState(false);
   const [burst, setBurst] = useState(0);
@@ -145,6 +147,38 @@ export function Feed({
   const unlocked = useRef(new WeakSet<HTMLVideoElement>());
   const autoMuted = useRef(false); // iPhone refused sound (not the user) → the next tap turns it back on
   const tapTimer = useRef(0);
+  // press and hold on the video = 2× speed while held (like TikTok); letting go = normal, the tap is swallowed
+  const [fast, setFast] = useState(false);
+  const hold = useRef<{ timer: number; x: number; y: number; on: boolean; swallow: boolean }>({ timer: 0, x: 0, y: 0, on: false, swallow: false });
+  const holdStart = (x: number, y: number, target: EventTarget | null) => {
+    if ((target as HTMLElement | null)?.closest?.(".feed-rail, .feed-info, button")) return;
+    const h = hold.current;
+    window.clearTimeout(h.timer);
+    h.x = x;
+    h.y = y;
+    h.timer = window.setTimeout(() => {
+      const v = vids.current.get(activeRef.current);
+      if (!v || v.paused) return;
+      h.on = true;
+      v.playbackRate = 2;
+      setFast(true);
+      haptic();
+    }, 320);
+  };
+  const holdMove = (x: number, y: number) => {
+    const h = hold.current;
+    if (!h.on && Math.hypot(x - h.x, y - h.y) > 10) window.clearTimeout(h.timer); // a swipe, not a hold
+  };
+  const holdEnd = () => {
+    const h = hold.current;
+    window.clearTimeout(h.timer);
+    if (!h.on) return;
+    h.on = false;
+    h.swallow = true; // the click that follows the release must not pause the video
+    window.setTimeout(() => (h.swallow = false), 400);
+    for (const v of vids.current.values()) v.playbackRate = 1;
+    setFast(false);
+  };
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
   // ✕ / sound fade away after a moment like TikTok; any touch brings them back
   const [idle, setIdle] = useState(false);
@@ -333,6 +367,7 @@ export function Feed({
   useEffect(() => {
     for (const [i, v] of vids.current) {
       if (i === active) continue;
+      v.playbackRate = 1;
       v.pause();
       if (Math.abs(i - active) > 1) v.currentTime = 0;
     }
@@ -418,6 +453,7 @@ export function Feed({
   );
 
   const onTap = (p: FeedPost) => {
+    if (hold.current.swallow) return;
     if (tapTimer.current) {
       window.clearTimeout(tapTimer.current);
       tapTimer.current = 0;
@@ -476,7 +512,18 @@ export function Feed({
           const c = countOf(p);
           const liked = mine?.liked.has(p.message_id) ?? false;
           return (
-            <section key={p.message_id} className={`feed-page${isWide(p) ? " wide" : ""}`} onClick={() => onTap(p)}>
+            <section key={p.message_id} className={`feed-page${isWide(p) ? " wide" : ""}`}
+              onClick={() => onTap(p)}
+              onTouchStart={(e) => e.touches.length === 1 && holdStart(e.touches[0].clientX, e.touches[0].clientY, e.target)}
+              onTouchMove={(e) => e.touches[0] && holdMove(e.touches[0].clientX, e.touches[0].clientY)}
+              onTouchEnd={holdEnd}
+              onTouchCancel={holdEnd}
+              onMouseDown={(e) => e.button === 0 && holdStart(e.clientX, e.clientY, e.target)}
+              onMouseMove={(e) => e.buttons && holdMove(e.clientX, e.clientY)}
+              onMouseUp={holdEnd}
+              onMouseLeave={holdEnd}
+              onContextMenu={(e) => e.preventDefault()}
+            >
               {isWide(p) && poster(p.media_url) && <img className="feed-bg" src={poster(p.media_url)} alt="" aria-hidden="true" />}
               {near ? (
                 <div className="feed-slot" data-i={i} />
@@ -553,6 +600,11 @@ export function Feed({
           );
         })}
       </div>
+      {fast && (
+        <div className="feed-fast" aria-live="polite">
+          2× <IconPlay size={12} /><IconPlay size={12} />
+        </div>
+      )}
       <div className="feed-progress">
         <div ref={bar} />
       </div>

@@ -44,7 +44,7 @@ function installSheetDrag() {
     (e) => {
       if (e.touches.length !== 1) return;
       const el = e.target as HTMLElement | null;
-      const sh = el?.closest?.(".sheet") as HTMLElement | null;
+      const sh = el?.closest?.(".sheet, .feed-cm") as HTMLElement | null; // feed comments / profile panels too
       if (!sh || !isCompact()) return;
       // Typing, sliders and sideways scrollers keep their own gestures.
       if (el?.closest('input, textarea, select, [contenteditable="true"], input[type="range"], .no-sheet-drag')) return;
