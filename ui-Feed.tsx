@@ -136,6 +136,19 @@ export function preloadFeedClips(urls: string[]) {
   });
 }
 
+/** Change speed WITHOUT losing the spot: iPhone Safari can jump a clip back to the start when its playbackRate
+ *  changes — the position is kept and put back if it jumped (owner 2026-12-22 '2x başdan başlamasın'). */
+function setRateKeep(v: HTMLVideoElement, rate: number) {
+  const at = v.currentTime;
+  v.playbackRate = rate;
+  const fix = () => {
+    if (at > 0.3 && v.currentTime + 0.25 < at) v.currentTime = at;
+  };
+  requestAnimationFrame(fix);
+  window.setTimeout(fix, 120);
+  window.setTimeout(fix, 300);
+}
+
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(n));
 
 export function Feed({
@@ -216,7 +229,7 @@ export function Feed({
       const v = vids.current.get(activeRef.current);
       if (!v || v.paused) return;
       h.on = true;
-      v.playbackRate = 2;
+      setRateKeep(v, 2);
       setFast(true);
       haptic();
     }, 320);
@@ -232,7 +245,7 @@ export function Feed({
     h.on = false;
     h.swallow = true; // the click that follows the release must not pause the video
     window.setTimeout(() => (h.swallow = false), 400);
-    for (const v of vids.current.values()) v.playbackRate = 1;
+    for (const v of vids.current.values()) if (v.playbackRate !== 1) setRateKeep(v, 1);
     setFast(false);
   };
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
