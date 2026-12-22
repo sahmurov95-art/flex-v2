@@ -1,14 +1,58 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
- * A video that shows itself (owner 2026-12-22 'video səssiz oynatılsın ki müştəri avto görsün'): first frame at once
- * (poster + #t=0.1), plays muted on a loop while ≥ 40 % on screen, pauses off screen (saves battery / CPU).
+ * A video that shows itself (owner 2026-12-22 'video səssiz oynatılsın ki müştəri avto görsün'): the poster shows at
+ * once, the video plays muted on a loop while ≥ 40 % on screen and pauses off screen.
+ * Smoothness (owner 'titrəmə, donma'): the video file is only attached when the card is near the screen
+ * (≤ 800 px away) and DETACHED again when it is far — a long chat with many videos used to keep every one of them
+ * loaded in memory/decoders on the iPhone, which froze scrolling. At most MAX_PLAYING play at the same time.
  * React doesn't put `muted` on the element reliably, so it is set by hand — iPhone refuses autoplay otherwise.
- * With `controls` the user can unmute / scrub; autoplay then stops once they take over.
  */
+const MAX_PLAYING = 4;
+const playing = new Set<HTMLVideoElement>();
+function tryPlay(v: HTMLVideoElement) {
+  if (document.hidden) return;
+  if (!playing.has(v) && playing.size >= MAX_PLAYING) return;
+  playing.add(v);
+  v.play().catch(() => playing.delete(v));
+}
+function stop(v: HTMLVideoElement) {
+  playing.delete(v);
+  if (!v.paused) v.pause();
+}
+
 export function InlineVideo({ src, poster, controls, onMeta }: { src: string; poster?: string; controls?: boolean; onMeta?: (v: HTMLVideoElement) => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const userTook = useRef(false);
+  const visible = useRef(false);
+  const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || typeof IntersectionObserver === "undefined") return;
+    const nearIo = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "800px" });
+    const visIo = new IntersectionObserver(
+      ([e]) => {
+        visible.current = e.isIntersecting;
+        if (userTook.current) return;
+        if (e.isIntersecting) tryPlay(v);
+        else stop(v);
+      },
+      { threshold: 0.4 }
+    );
+    nearIo.observe(v);
+    visIo.observe(v);
+    const onVis = () => (document.hidden ? stop(v) : visible.current && !userTook.current && tryPlay(v));
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      nearIo.disconnect();
+      visIo.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+      stop(v);
+    };
+  }, []);
+
+  // attach / detach the file
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
@@ -16,33 +60,31 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
     v.defaultMuted = true;
     v.setAttribute("muted", "");
     v.setAttribute("playsinline", "");
-    if (!("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (userTook.current) return;
-        if (e.isIntersecting) v.play().catch(() => {});
-        else v.pause();
-      },
-      { threshold: 0.4 }
-    );
-    io.observe(v);
-    return () => io.disconnect();
-  }, [src]);
-  const plain = src.startsWith("blob:") || src.includes("#");
+    if (near) {
+      const url = src.startsWith("blob:") || src.includes("#") ? src : `${src}#t=0.1`;
+      if (v.getAttribute("src") !== url) v.setAttribute("src", url);
+      if (visible.current && !userTook.current) tryPlay(v);
+    } else if (v.getAttribute("src")) {
+      stop(v);
+      v.removeAttribute("src");
+      v.load(); // releases the decoder and the buffered data
+    }
+  }, [near, src]);
+
   return (
     <video
       ref={ref}
-      src={plain ? src : `${src}#t=0.1`}
       poster={poster}
       muted
       loop
       playsInline
-      preload="metadata"
+      preload={poster ? "none" : "metadata"}
       controls={controls}
       onLoadedMetadata={(e) => onMeta?.(e.currentTarget)}
       onVolumeChange={(e) => {
         if (!e.currentTarget.muted) userTook.current = true; // they turned the sound on: leave playback to them
       }}
+      onPause={(e) => playing.delete(e.currentTarget)}
     />
   );
 }

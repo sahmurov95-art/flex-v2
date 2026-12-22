@@ -289,61 +289,69 @@ export function ExploreHome({
         ))}
       </div>
 
-      <div className="ex-cards">
-        {tab === "mine" &&
-          (mine ?? []).map((it, idx) => (
-            <button key={it.id} type="button" className="ex-card" onClick={() => setViewIdx(idx)}>
-              <div className="ex-card-media">
-                {it.kind === "video" ? <LazyVideo src={it.media_url} /> : <img src={it.media_url} alt="" loading="lazy" decoding="async" />}
-                {/* admin: make it public right here (owner 2026-12-22 'təzə menyuda admin üçün düymə') */}
-                {user?.isAdmin && (
-                  <span className="ex-feature" onClick={(e) => e.stopPropagation()}>
-                    <FeatureToggle messageId={it.id} />
-                  </span>
-                )}
-              </div>
-              <div className="ex-card-foot">
-                <span className="ex-card-title">{it.prompt}</span>
-                <span className="ex-kind">
-                  {it.kind === "video" ? <IconVideo size={13} /> : <IconImage size={13} />} {t(KIND_LABEL[it.kind])}
-                </span>
-              </div>
-            </button>
-          ))}
-        {made.map((it, idx) => (
-          <button key={it.id} type="button" className="ex-card" onClick={() => setScIdx(idx)}>
-            <div className="ex-card-media">
-              {it.kind === "video" ? <LazyVideo src={it.media_url} /> : <img src={it.media_url} alt="" loading="lazy" decoding="async" />}
-              <span className="ex-made">
-                <FlexMark size={12} /> {t("exMade")}
-              </span>
+      {/* Videos on top, images below — never mixed (owner 2026-12-22 'şəkil video ayrı, alt-üst olsun') */}
+      {(["video", "image", "code"] as const).map((k) => {
+        const mineK = tab === "mine" ? (mine ?? []).map((it, idx) => ({ it, idx })).filter((x) => x.it.kind === k) : [];
+        const madeK = made.map((it, idx) => ({ it, idx })).filter((x) => x.it.kind === k);
+        const ideasK = ideas.filter((c) => (k === "code" ? c.kind !== "video" && c.kind !== "image" : c.kind === k));
+        if (!mineK.length && !madeK.length && !ideasK.length) return null;
+        const I = k === "video" ? IconVideo : k === "image" ? IconImage : KIND_ICON.code;
+        return (
+          <section key={k} className={`ex-row ex-row-${k}`}>
+            <h3 className="ex-row-h">
+              <I size={15} /> {t(k === "video" ? "exRowVideos" : k === "image" ? "exRowImages" : "exRowOther")}
+            </h3>
+            <div className="ex-cards">
+              {mineK.map(({ it, idx }) => (
+                <button key={it.id} type="button" className="ex-card" onClick={() => setViewIdx(idx)}>
+                  <div className="ex-card-media">
+                    {it.kind === "video" ? <LazyVideo src={it.media_url} /> : <img src={it.media_url} alt="" loading="lazy" decoding="async" />}
+                    {/* admin: make it public right here (owner 2026-12-22 'təzə menyuda admin üçün düymə') */}
+                    {user?.isAdmin && (
+                      <span className="ex-feature" onClick={(e) => e.stopPropagation()}>
+                        <FeatureToggle messageId={it.id} />
+                      </span>
+                    )}
+                  </div>
+                  <div className="ex-card-foot">
+                    <span className="ex-card-title">{it.prompt}</span>
+                  </div>
+                </button>
+              ))}
+              {madeK.map(({ it, idx }) => (
+                <button key={it.id} type="button" className="ex-card" onClick={() => setScIdx(idx)}>
+                  <div className="ex-card-media">
+                    {it.kind === "video" ? <LazyVideo src={it.media_url} /> : <img src={it.media_url} alt="" loading="lazy" decoding="async" />}
+                    <span className="ex-made">
+                      <FlexMark size={12} /> {t("exMade")}
+                    </span>
+                  </div>
+                  <div className="ex-card-foot">
+                    <span className="ex-card-title">{it.prompt}</span>
+                  </div>
+                </button>
+              ))}
+              {ideasK.map((c) => {
+                const CI = KIND_ICON[c.kind];
+                return (
+                  <button key={c.t + tab} type="button" className="ex-card" onClick={() => pick(t(c.p), c.kind)}>
+                    <div className="ex-card-media ex-art" style={{ ["--h" as string]: String(c.hue) }}>
+                      <CI size={34} />
+                      <p>{t(c.p)}</p>
+                    </div>
+                    <div className="ex-card-foot">
+                      <span className="ex-card-title">{t(c.t)}</span>
+                      <span className="ex-kind">
+                        <CI size={13} /> {t(KIND_LABEL[c.kind])}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-            <div className="ex-card-foot">
-              <span className="ex-card-title">{it.prompt}</span>
-              <span className="ex-kind">
-                {it.kind === "video" ? <IconVideo size={13} /> : <IconImage size={13} />} {t(KIND_LABEL[it.kind])}
-              </span>
-            </div>
-          </button>
-        ))}
-        {ideas.map((c) => {
-          const I = KIND_ICON[c.kind];
-          return (
-            <button key={c.t + tab} type="button" className="ex-card" onClick={() => pick(t(c.p), c.kind)}>
-              <div className="ex-card-media ex-art" style={{ ["--h" as string]: String(c.hue) }}>
-                <I size={34} />
-                <p>{t(c.p)}</p>
-              </div>
-              <div className="ex-card-foot">
-                <span className="ex-card-title">{t(c.t)}</span>
-                <span className="ex-kind">
-                  <I size={13} /> {t(KIND_LABEL[c.kind])}
-                </span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+          </section>
+        );
+      })}
 
       <section className="ex-promo">
         <span className="ex-promo-tag">{t("exPromoTag")}</span>
