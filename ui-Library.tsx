@@ -133,27 +133,29 @@ export function Viewer({
   const hasPrev = index > 0;
   const hasNext = index < items.length - 1;
 
-  const setTrack = (x: number, y: number, animate: boolean) => {
+  const setTrack = (x: number, y: number, animate: boolean, ms = 300) => {
     const el = track.current;
     if (!el) return;
-    el.style.transition = animate ? "transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1)" : "none";
+    el.style.transition = animate ? `transform ${ms}ms cubic-bezier(0.2, 0.6, 0.35, 1)` : "none";
     el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
   };
 
   /** Slide to the neighbour, then make it the current item. */
   const go = useCallback(
-    (dir: -1 | 1) => {
+    (dir: -1 | 1, dx = 0, v = 0) => {
       if (busy.current || (dir < 0 ? index <= 0 : index >= items.length - 1)) return setTrack(0, 0, true);
       busy.current = true;
       const w = track.current?.offsetWidth ?? window.innerWidth;
-      setTrack(-dir * w, 0, true);
+      // continue at the finger's speed (curve starts at 3× average) and only slow down
+      const ms = Math.round(Math.min(340, Math.max(200, (3 * Math.max(0, w - Math.abs(dx))) / Math.max(0.5, Math.abs(v)))));
+      setTrack(-dir * w, 0, true, ms);
       window.setTimeout(() => {
         onIndex(index + dir);
         requestAnimationFrame(() => {
           setTrack(0, 0, false);
           busy.current = false;
         });
-      }, 260);
+      }, ms);
     },
     [index, items.length, onIndex]
   );
@@ -196,8 +198,8 @@ export function Viewer({
     if (!d || !d.axis) return;
     const v = (d.axis === "x" ? d.dx : d.dy) / Math.max(1, performance.now() - d.t);
     if (d.axis === "x") {
-      if (d.dx < -70 || v < -0.45) go(1);
-      else if (d.dx > 70 || v > 0.45) go(-1);
+      if (d.dx < -70 || v < -0.45) go(1, d.dx, v);
+      else if (d.dx > 70 || v > 0.45) go(-1, d.dx, v);
       else setTrack(0, 0, true);
     } else {
       if (d.dy > 110 || v > 0.6) onClose();

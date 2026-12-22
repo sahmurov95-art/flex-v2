@@ -113,8 +113,9 @@ function installSheetDrag() {
     s.style.willChange = "";
     if (close) {
       const left = Math.max(0, h - dy);
-      const ms = Math.round(Math.max(140, Math.min(320, left / Math.max(1.2, v))));
-      s.style.transition = `transform ${ms}ms cubic-bezier(0.25, 0.9, 0.3, 1)`;
+      // SOFT curve starts at 3× its average speed → duration 3 × distance / finger speed = no jerk at release
+      const ms = Math.round(Math.max(200, Math.min(360, (3 * left) / Math.max(0.3, v))));
+      s.style.transition = `transform ${ms}ms cubic-bezier(0.2, 0.6, 0.35, 1)`;
       s.style.transform = `translateY(${h + 40}px)`;
       if (bd) {
         bd.style.transition = `opacity ${ms}ms ease`;
@@ -122,7 +123,7 @@ function installSheetDrag() {
       }
       setTimeout(() => bd?.dispatchEvent(new MouseEvent("click", { bubbles: true })), ms - 20);
     } else {
-      s.style.transition = "transform 0.42s cubic-bezier(0.34, 1.4, 0.5, 1)"; // soft spring back
+      s.style.transition = "transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)"; // calm return, no overshoot wobble
       s.style.transform = "";
       if (bd) {
         bd.style.transition = "opacity 0.3s ease";
