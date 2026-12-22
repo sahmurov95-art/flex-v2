@@ -205,6 +205,17 @@ create table if not exists feed_comment_tr (
 );
 -- Lent algorithm (owner 2026-12-22): views / finished views / 'use' taps feed the ranking; video reports hide at 3.
 alter table showcase add column if not exists views integer not null default 0;
+-- Saves ('Yadda saxla' bookmark) + share counter (owner 2026-12-22 'TikTok kimi Kaydet düyməsi, kaydedilenlər bölməsi').
+alter table showcase add column if not exists saves integer not null default 0;
+alter table showcase add column if not exists shares integer not null default 0;
+create table if not exists feed_saves (
+  message_id uuid not null,
+  user_id    uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+create index if not exists feed_saves_user_idx on feed_saves (user_id, created_at desc);
+create index if not exists feed_likes_user_idx on feed_likes (user_id, created_at desc);
 alter table showcase add column if not exists completes integer not null default 0;
 alter table showcase add column if not exists uses integer not null default 0;
 create table if not exists feed_views (

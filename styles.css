@@ -3022,3 +3022,9 @@ button.feed-act.ava { background: none; border: 0; padding: 0; }
 /* 'Lentdə paylaş' on my own video cards (Explore → Mənimkilər) */
 .ex-share { position: absolute; left: 8px; bottom: 8px; z-index: 2; }
 .ex-share .chip { font-size: 11.5px; padding: 4px 9px; background: rgba(0,0,0,.55); color: #fff; border-color: rgba(255,255,255,.18); }
+/* 'Yadda saxla' bookmark on the feed rail (gold when saved, like TikTok) */
+.feed-act.save.on { color: #facc15; }
+.feed-act.save.on svg { fill: currentColor; }
+/* pooled video slot sits over the cover picture; transparent until the video draws */
+.feed-slot { background: transparent !important; }
+.feed-page > img.feed-video { position: absolute; inset: 0; z-index: 0; }

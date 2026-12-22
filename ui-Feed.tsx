@@ -11,7 +11,7 @@ import { copyText, haptic } from "./lib-ux";
 import { mediaAudio } from "./lib-sound";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconArrowUp, IconChat, IconFlag, IconHeart, IconPencil, IconPlay, IconShare, IconSparkle, IconTrash, IconVolume, IconVolumeOff, IconX } from "./ui-Icons";
+import { IconArrowUp, IconBookmark, IconChat, IconFlag, IconHeart, IconPencil, IconPlay, IconShare, IconSparkle, IconTrash, IconVolume, IconVolumeOff, IconX } from "./ui-Icons";
 
 // landscape or tall — known BEFORE the clip shows (meta.aspectRatio or the poster's size), so poster and video
 // get the same fit and nothing shrinks/grows when the video starts (owner 'kiçilir böyüyür, titrəyir')
@@ -35,20 +35,22 @@ export interface FeedPost {
   author_avatar?: string | null;
   owner_id?: string | null;
   views?: number;
+  saves?: number;
+  shares?: number;
   meta?: Record<string, unknown>;
 }
 
 // ---- my likes / shares (one shared copy) ----
-type Me = { liked: Set<string>; shared: Map<string, string> };
+type Me = { liked: Set<string>; saved: Set<string>; shared: Map<string, string> };
 let me: Me | null = null;
 let meLoading: Promise<Me> | null = null;
 const meListeners = new Set<() => void>();
 export function loadFeedMe(force = false): Promise<Me> {
   if (me && !force) return Promise.resolve(me);
   if (!meLoading || force)
-    meLoading = api<{ liked: string[]; shared: Array<{ message_id: string; status: string }> }>("/feed/me")
-      .then((r) => (me = { liked: new Set(r.liked), shared: new Map(r.shared.map((x) => [x.message_id, x.status])) }))
-      .catch(() => (me = me ?? { liked: new Set(), shared: new Map() }))
+    meLoading = api<{ liked: string[]; saved?: string[]; shared: Array<{ message_id: string; status: string }> }>("/feed/me")
+      .then((r) => (me = { liked: new Set(r.liked), saved: new Set(r.saved ?? []), shared: new Map(r.shared.map((x) => [x.message_id, x.status])) }))
+      .catch(() => (me = me ?? { liked: new Set(), saved: new Set(), shared: new Map() }))
       .finally(() => {
         meLoading = null;
         meListeners.forEach((l) => l());
@@ -79,6 +81,57 @@ function Avatar({ name, src, size = 44 }: { name?: string | null; src?: string |
 }
 
 const poster = (src: string) => (src.startsWith("/api/media/") ? `${src}/poster` : undefined);
+// ---- one video pool for the whole app (owner 2026-12-22 'TikTok kimi, fırlamamışdan açılsın') ----
+// 4 <video> elements created once and reused by every Feed: current + next 2 + previous. They survive closing the
+// feed (paused, detached, file kept), so the Lent's first clips can start loading on Explore — before the swipe —
+// and an element iPhone unlocked for sound keeps it.
+const POOL: HTMLVideoElement[] = [];
+const unlockedEls = new WeakSet<HTMLVideoElement>();
+let onShape: ((url: string, w: number, h: number) => void) | null = null;
+function poolEls(): HTMLVideoElement[] {
+  while (POOL.length < 4) {
+    const v = document.createElement("video");
+    v.className = "feed-video";
+    v.muted = true;
+    v.setAttribute("muted", "");
+    v.playsInline = true;
+    v.setAttribute("playsinline", "");
+    v.setAttribute("webkit-playsinline", "");
+    v.loop = true;
+    v.preload = "auto";
+    v.controls = false;
+    v.setAttribute("disablepictureinpicture", "");
+    v.addEventListener("loadedmetadata", () => v.dataset.src && onShape?.(v.dataset.src, v.videoWidth, v.videoHeight));
+    POOL.push(v);
+  }
+  return POOL;
+}
+function loadInto(v: HTMLVideoElement, url: string) {
+  v.pause();
+  delete v.dataset.warm;
+  v.dataset.src = url;
+  v.poster = poster(url) ?? "";
+  v.src = url;
+}
+/** Start loading the first clips of a list before the feed opens (Explore → Lent). */
+export function preloadFeedClips(urls: string[]) {
+  if (typeof document === "undefined") return;
+  const els = poolEls();
+  for (const url of urls.slice(0, 2)) {
+    if (els.some((v) => v.dataset.src === url)) continue;
+    const v = els.find((e) => !e.isConnected && (!e.dataset.src || !urls.includes(e.dataset.src)));
+    if (!v) return;
+    loadInto(v, url);
+    // iPhone only buffers a paused video after a play: a silent play → pause pulls the first seconds in
+    void v
+      .play()
+      .then(() => {
+        if (!v.isConnected) v.pause();
+      })
+      .catch(() => {});
+  }
+}
+
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(n));
 
 export function Feed({
@@ -127,8 +180,9 @@ export function Feed({
   const [sound, setSound] = useState(true); // the tap that opened the feed lets iPhone play with sound
   const [paused, setPaused] = useState(false);
   const [burst, setBurst] = useState(0);
-  const [counts, setCounts] = useState(() => new Map<string, { likes: number; comments: number }>());
-  const countOf = (p: FeedPost) => counts.get(p.message_id) ?? { likes: p.likes ?? 0, comments: p.comments ?? 0 };
+  type Counts = { likes: number; comments: number; saves: number; shares: number };
+  const [counts, setCounts] = useState(() => new Map<string, Counts>());
+  const countOf = (p: FeedPost): Counts => counts.get(p.message_id) ?? { likes: p.likes ?? 0, comments: p.comments ?? 0, saves: p.saves ?? 0, shares: p.shares ?? 0 };
   const [profile, setProfile] = useState<string | null>(null);
   const [cmFor, setCmFor] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null); // expanded prompt
@@ -143,8 +197,6 @@ export function Feed({
   // SMOOTHNESS: a fixed pool of 3 <video> elements is reused for the current, next and previous clip
   // (moved between pages, never re-created). iPhone grants sound per element after a tap, so a reused,
   // once-unlocked element keeps sound while swiping — new elements per page made the sound drop in and out.
-  const pool = useRef<HTMLVideoElement[]>([]);
-  const unlocked = useRef(new WeakSet<HTMLVideoElement>());
   const autoMuted = useRef(false); // iPhone refused sound (not the user) → the next tap turns it back on
   const tapTimer = useRef(0);
   // press and hold on the video = 2× speed while held (like TikTok); letting go = normal, the tap is swallowed
@@ -257,65 +309,76 @@ export function Feed({
     }
   };
 
-  // assign the pooled <video> elements to active, next, previous (runs after every render; cheap when nothing changes)
+  // assign the pooled <video> elements to current, next 2, previous (runs after every render; cheap when nothing changes)
+  onShape = learnWide;
   useLayoutEffect(() => {
     const root = scroller.current;
     if (!root) return;
-    if (!pool.current.length) {
-      pool.current = [0, 1, 2].map(() => {
-        const v = document.createElement("video");
-        v.className = "feed-video";
-        v.muted = true;
-        v.setAttribute("muted", "");
-        v.playsInline = true;
-        v.setAttribute("playsinline", "");
-        v.setAttribute("webkit-playsinline", "");
-        v.loop = true;
-        v.preload = "auto";
-        v.controls = false;
-        v.setAttribute("disablepictureinpicture", "");
-        v.addEventListener("loadedmetadata", () => {
-          if (v.dataset.src) learnWide(v.dataset.src, v.videoWidth, v.videoHeight);
-        });
-        return v;
-      });
-    }
-    const want = [active, active + 1, active - 1].filter((i) => i >= 0 && i < list.length);
+    const els = poolEls();
+    const want = [active, active + 1, active + 2, active - 1].filter((i) => i >= 0 && i < list.length);
     const keep = new Map<number, HTMLVideoElement>();
-    const free: HTMLVideoElement[] = [];
-    for (const v of pool.current) {
-      const i = Number(v.dataset.i ?? -1);
-      if (want.includes(i) && !keep.has(i) && v.dataset.src === list[i].media_url) keep.set(i, v);
-      else free.push(v);
-    }
+    const used = new Set<HTMLVideoElement>();
     for (const i of want) {
-      let v = keep.get(i);
-      if (!v) {
-        v = free.shift()!;
-        v.pause();
-        v.dataset.i = String(i);
-        v.dataset.id = list[i].message_id;
-        v.dataset.src = list[i].media_url;
-        v.poster = poster(list[i].media_url) ?? "";
-        v.src = list[i].media_url;
+      const v = els.find((e) => !used.has(e) && e.dataset.src === list[i].media_url);
+      if (v) {
         keep.set(i, v);
+        used.add(v);
       }
+    }
+    const free = els.filter((e) => !used.has(e));
+    for (const i of want) {
+      if (keep.has(i)) continue;
+      const v = free.shift();
+      if (!v) break;
+      loadInto(v, list[i].media_url);
+      keep.set(i, v);
+      used.add(v);
+    }
+    for (const [i, v] of keep) {
+      v.dataset.i = String(i);
+      v.dataset.id = list[i].message_id;
       const holder = root.querySelector<HTMLElement>(`.feed-slot[data-i="${i}"]`);
       if (holder && v.parentElement !== holder) holder.appendChild(v);
     }
     for (const v of free) {
-      // unused at the ends of the list: free the decoder
-      if (!v.dataset.src) continue;
       v.pause();
-      v.removeAttribute("src");
-      v.load();
-      delete v.dataset.i;
-      delete v.dataset.src;
-      delete v.dataset.id;
-      v.remove();
+      if (v.isConnected) v.remove();
     }
     vids.current = keep;
   });
+  // closing the feed: stop and detach, keep the files (opening again is instant)
+  useEffect(
+    () => () => {
+      for (const v of POOL) {
+        v.pause();
+        v.playbackRate = 1;
+        if (v.isConnected) v.remove();
+      }
+    },
+    []
+  );
+  // inside a real tap: unlock sound on every pooled element once, and bring sound back if iPhone muted it
+  const unlockSound = () => {
+    const cur = vids.current.get(active);
+    for (const v of POOL) {
+      if (unlockedEls.has(v) || v === cur || !v.paused) continue;
+      unlockedEls.add(v);
+      const m = v.muted;
+      v.muted = false;
+      const pr = v.play();
+      v.pause();
+      v.muted = m;
+      pr?.catch(() => {});
+    }
+    if (autoMuted.current && cur) {
+      autoMuted.current = false;
+      cur.muted = false;
+      unlockedEls.add(cur);
+      void cur.play().catch(() => {});
+      setSound(true);
+    }
+  };
+
   // learn the shape of the next clips from their posters before they are on screen
   useEffect(() => {
     for (let i = Math.max(0, active - 3); i <= Math.min(list.length - 1, active + 3); i++) {
@@ -329,40 +392,6 @@ export function Feed({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, list]);
-  // closing the feed frees every decoder
-  useEffect(
-    () => () => {
-      for (const v of pool.current) {
-        v.pause();
-        v.removeAttribute("src");
-        v.load();
-        v.remove();
-      }
-    },
-    []
-  );
-  // inside a real tap: unlock sound on every pooled element once, and bring sound back if iPhone muted it
-  const unlockSound = () => {
-    const cur = vids.current.get(active);
-    for (const v of pool.current) {
-      if (unlocked.current.has(v) || v === cur || !v.paused) continue;
-      unlocked.current.add(v);
-      const m = v.muted;
-      v.muted = false;
-      const pr = v.play();
-      v.pause();
-      v.muted = m;
-      pr?.catch(() => {});
-    }
-    if (autoMuted.current && cur) {
-      autoMuted.current = false;
-      cur.muted = false;
-      unlocked.current.add(cur);
-      void cur.play().catch(() => {});
-      setSound(true);
-    }
-  };
-
   // play only the current video
   useEffect(() => {
     for (const [i, v] of vids.current) {
@@ -385,7 +414,7 @@ export function Feed({
     // MAX SPEED (owner 'toxunan kimi açılsın'): iPhone ignores preload on paused videos, so the next and previous
     // clips get a silent play → pause right away; that makes Safari buffer their start and the swipe opens instantly
     const warm = window.setTimeout(() => {
-      for (const i of [active + 1, active - 1]) {
+      for (const i of [active + 1, active + 2, active - 1]) {
         const n = vids.current.get(i);
         if (!n || n.dataset.warm === n.dataset.src || n.readyState >= 3) continue;
         n.dataset.warm = n.dataset.src;
@@ -446,9 +475,27 @@ export function Feed({
   };
   const openProfile = (ownerId: string) => setProfile(ownerId);
 
-  const base = (id: string) => {
+  const base = (id: string): Counts => {
     const p = list.find((x) => x.message_id === id);
-    return { likes: p?.likes ?? 0, comments: p?.comments ?? 0 };
+    return { likes: p?.likes ?? 0, comments: p?.comments ?? 0, saves: p?.saves ?? 0, shares: p?.shares ?? 0 };
+  };
+  // 'Yadda saxla' (bookmark): lands in Explore → Mənimkilər → Yadda saxlananlar
+  const save = async (id: string) => {
+    if (!loggedIn) return toast(t("feedLoginToComment"));
+    const was = me?.saved.has(id) ?? false;
+    const on = !was;
+    haptic();
+    me?.saved[on ? "add" : "delete"](id);
+    notifyMe();
+    setCounts((m) => { const b = m.get(id) ?? base(id); return new Map(m).set(id, { ...b, saves: Math.max(0, b.saves + (on ? 1 : -1)) }); });
+    if (on) toast(t("feedSavedToast"));
+    try {
+      const r = await api<{ saves: number }>(`/feed/save/${id}`, { method: "POST", body: { on } });
+      if (typeof r?.saves === "number") setCounts((m) => new Map(m).set(id, { ...(m.get(id) ?? base(id)), saves: r.saves }));
+    } catch {
+      me?.saved[on ? "delete" : "add"](id);
+      notifyMe();
+    }
   };
   const like = useCallback(
     async (id: string, force?: boolean) => {
@@ -462,7 +509,7 @@ export function Feed({
       setCounts((m) => { const b = m.get(id) ?? base(id); return new Map(m).set(id, { ...b, likes: Math.max(0, b.likes + (on ? 1 : -1)) }); });
       try {
         const r = await api<{ likes: number }>(`/feed/like/${id}`, { method: "POST", body: { on } });
-        setCounts((m) => new Map(m).set(id, { ...(m.get(id) ?? base(id)), likes: r.likes }));
+        if (typeof r?.likes === "number") setCounts((m) => new Map(m).set(id, { ...(m.get(id) ?? base(id)), likes: r.likes }));
       } catch {
         me?.liked[on ? "delete" : "add"](id);
         notifyMe();
@@ -489,6 +536,8 @@ export function Feed({
 
   const share = async (p: FeedPost) => {
     const url = `${location.origin}/#/explore`;
+    setCounts((m) => { const b = m.get(p.message_id) ?? base(p.message_id); return new Map(m).set(p.message_id, { ...b, shares: b.shares + 1 }); });
+    void api(`/feed/shared/${p.message_id}`, { method: "POST" }).catch(() => {});
     const nav = navigator as Navigator & { share?: (d: object) => Promise<void> };
     if (nav.share) return void nav.share({ title: "Flex", text: p.prompt.slice(0, 120), url }).catch(() => {});
     copyText(url);
@@ -529,7 +578,7 @@ export function Feed({
           const dist = Math.abs(i - active);
           // only ±2 pages carry content — hundreds of clips in the Lent stay as light as five
           if (dist > 2) return <section key={p.message_id} className="feed-page" />;
-          const near = dist <= 1;
+          const near = dist <= 2;
           const c = countOf(p);
           const liked = mine?.liked.has(p.message_id) ?? false;
           return (
@@ -546,11 +595,9 @@ export function Feed({
               onContextMenu={(e) => e.preventDefault()}
             >
               {isWide(p) && poster(p.media_url) && <img className="feed-bg" src={poster(p.media_url)} alt="" aria-hidden="true" />}
-              {near ? (
-                <div className="feed-slot" data-i={i} />
-              ) : (
-                poster(p.media_url) && <img className="feed-video" src={poster(p.media_url)} alt="" decoding="async" />
-              )}
+              {/* the cover sits under the pooled video, so a slot without a video yet is never a black page */}
+              {poster(p.media_url) && <img className="feed-video" src={poster(p.media_url)} alt="" decoding="async" />}
+              {near && <div className="feed-slot" data-i={i} />}
               {i === active && paused && (
                 <span className="feed-paused">
                   <IconPlay size={46} />
@@ -570,9 +617,13 @@ export function Feed({
                   <IconChat size={32} />
                   <span>{fmt(c.comments)}</span>
                 </button>
+                <button type="button" className={`feed-act save${mine?.saved.has(p.message_id) ? " on" : ""}`} aria-label={t("feedSave")} onClick={() => void save(p.message_id)}>
+                  <IconBookmark size={31} />
+                  <span>{fmt(c.saves)}</span>
+                </button>
                 <button type="button" className="feed-act" aria-label={t("feedShare")} onClick={() => void share(p)}>
                   <IconShare size={31} />
-                  <span>{t("feedShare")}</span>
+                  <span>{c.shares ? fmt(c.shares) : t("feedShare")}</span>
                 </button>
                 {/* like TikTok's spinning sound disc: tap = make this video yourself */}
                 <button

@@ -107,7 +107,8 @@ export function feedRouter(): Router {
     ah(async (req: AuthedRequest, res) => {
       const shared = await q<{ message_id: string; status: string }>(`select message_id, status from showcase where owner_id = $1`, [uid(req)]);
       const liked = await q<{ message_id: string }>(`select message_id from feed_likes where user_id = $1 order by created_at desc limit 2000`, [uid(req)]);
-      res.json({ shared, liked: liked.map((x) => x.message_id) });
+      const saved = await q<{ message_id: string }>(`select message_id from feed_saves where user_id = $1 order by created_at desc limit 2000`, [uid(req)]);
+      res.json({ shared, liked: liked.map((x) => x.message_id), saved: saved.map((x) => x.message_id) });
     })
   );
 
@@ -126,6 +127,36 @@ export function feedRouter(): Router {
       if (changed.length) await q(`update showcase set likes = greatest(0, likes + $2) where message_id = $1`, [req.params.messageId, on ? 1 : -1]);
       const row = await one<{ likes: number }>(`select likes from showcase where message_id = $1`, [req.params.messageId]);
       res.json({ likes: row?.likes ?? 0, on });
+    })
+  );
+
+  // 'Yadda saxla' (bookmark) — like a like, own table + counter; the post lands in my 'Yadda saxlananlar'
+  r.post(
+    "/save/:messageId",
+    requireUser,
+    likeLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      checkId(req.params.messageId);
+      const on = req.body?.on !== false;
+      const post = await one<{ id: string }>(`select id from showcase where message_id = $1 and status = 'live'`, [req.params.messageId]);
+      if (!post) throw new HttpError(404, "Paylaşım tapılmadı.");
+      const changed = on
+        ? await q(`insert into feed_saves (message_id, user_id) values ($1, $2) on conflict do nothing returning 1`, [req.params.messageId, uid(req)])
+        : await q(`delete from feed_saves where message_id = $1 and user_id = $2 returning 1`, [req.params.messageId, uid(req)]);
+      if (changed.length) await q(`update showcase set saves = greatest(0, saves + $2) where message_id = $1`, [req.params.messageId, on ? 1 : -1]);
+      const row = await one<{ saves: number }>(`select saves from showcase where message_id = $1`, [req.params.messageId]);
+      res.json({ saves: row?.saves ?? 0, on });
+    })
+  );
+
+  // share counter (the share sheet itself runs on the phone)
+  r.post(
+    "/shared/:messageId",
+    likeLimiter,
+    ah(async (req, res) => {
+      checkId(req.params.messageId);
+      const row = await one<{ shares: number }>(`update showcase set shares = shares + 1 where message_id = $1 and status = 'live' returning shares`, [req.params.messageId]);
+      res.json({ shares: row?.shares ?? 0 });
     })
   );
 
@@ -279,10 +310,26 @@ export function feedRouter(): Router {
     const anon = crypto.createHash("sha256").update(`${req.ip}|${req.headers["user-agent"] ?? ""}`).digest("hex").slice(0, 24);
     return { id: null as string | null, key: `a:${anon}` };
   };
-  const LIST_COLS = `s.id, s.message_id, s.kind, s.media_url, s.prompt, s.meta, s.category, s.popular, s.likes, s.comments, s.views, s.uses,
+  const LIST_COLS = `s.id, s.message_id, s.kind, s.media_url, s.prompt, s.meta, s.category, s.popular, s.likes, s.comments, s.views, s.uses, s.saves, s.shares,
     s.owner_id, case when s.owner_id is null then null else u.name end as author, case when s.owner_id is null then null else u.avatar_url end as author_avatar`;
   const LIVE = `s.status = 'live' and s.kind = 'video' and (s.owner_id is null or exists (select 1 from messages m where m.id = s.message_id))`;
   const shape = (rows: Array<Record<string, unknown>>) => rows.map((x) => ({ ...x, author: x.author ? shortName(String(x.author)) : null }));
+
+  // My saved / liked videos (Explore → Mənimkilər rows), newest first
+  r.get(
+    "/collection",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const table = req.query.kind === "liked" ? "feed_likes" : "feed_saves";
+      const rows = await q(
+        `select ${LIST_COLS} from ${table} c join showcase s on s.message_id = c.message_id left join users u on u.id = s.owner_id
+         where c.user_id = $1 and ${LIVE} order by c.created_at desc limit 60`,
+        [uid(req)]
+      );
+      for (const r0 of rows.slice(0, 4)) if ((r0 as { media_url?: string }).media_url) warmMedia((r0 as { media_url: string }).media_url);
+      res.json({ items: shape(rows) });
+    })
+  );
 
   // "Sənin üçün" = engagement score that decays with age; already-seen videos sink for this viewer. "Yeni" = newest.
   r.get(
@@ -297,7 +344,7 @@ export function feedRouter(): Router {
           : await q(
               `select ${LIST_COLS} from showcase s left join users u on u.id = s.owner_id where ${LIVE}
                order by (
-                 (1 + s.likes * 3 + s.comments * 4 + s.completes * 2 + s.uses * 5 + s.views * 0.3 + case when s.popular then 25 else 0 end)
+                 (1 + s.likes * 3 + s.comments * 4 + s.saves * 4 + s.shares * 3 + s.completes * 2 + s.uses * 5 + s.views * 0.3 + case when s.popular then 25 else 0 end)
                  * (0.5 + least(1.0, (s.completes + 1)::float / (s.views + 2)))
                  / power(extract(epoch from now() - s.created_at) / 3600 + 2, 1.3)
                  * case when exists (select 1 from feed_views fv where fv.message_id = s.message_id and fv.viewer = $2 and fv.day > current_date - 3) then 0.25 else 1 end

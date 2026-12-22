@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
-import { Feed, type FeedPost } from "./ui-Feed";
+import { Feed, preloadFeedClips, type FeedPost } from "./ui-Feed";
 import { IconVideo, IconX } from "./ui-Icons";
 
 type Tab = "foryou" | "new";
@@ -15,13 +15,19 @@ type Tab = "foryou" | "new";
 // with the first posters, so swiping to the Lent shows a video at once instead of a loading frame
 const pre: Partial<Record<Tab, Promise<FeedPost[]>>> = {};
 const got: Partial<Record<Tab, { at: number; items: FeedPost[] }>> = {};
-export function prefetchLent() {
+export function prefetchLent(clips = true) {
   for (const tab of ["foryou", "new"] as const) {
-    if (pre[tab] || (got[tab] && Date.now() - got[tab]!.at < 60_000)) continue;
+    if (pre[tab]) continue;
+    if (got[tab] && Date.now() - got[tab]!.at < 60_000) {
+      if (clips && tab === "foryou") preloadFeedClips(got[tab]!.items.slice(0, 2).map((p) => p.media_url));
+      continue;
+    }
     pre[tab] = api<{ items: FeedPost[] }>(`/feed/list?tab=${tab}&offset=0`)
       .then((r) => {
         got[tab] = { at: Date.now(), items: r.items };
         for (const p of r.items.slice(0, 3)) if (p.media_url.startsWith("/api/media/")) new Image().src = `${p.media_url}/poster`;
+        // the first two 'Sənin üçün' clips start loading into the shared video pool — the Lent opens playing
+        if (clips && tab === "foryou") preloadFeedClips(r.items.slice(0, 2).map((p) => p.media_url));
         return r.items;
       })
       .finally(() => delete pre[tab]);

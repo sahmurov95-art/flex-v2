@@ -9,12 +9,12 @@ import type { TKey } from "./lib-i18n";
 import { useApp } from "./state";
 import { api } from "./lib-api";
 import { FlexMark } from "./ui-Logo";
-import { IconArrowUp, IconStar, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
+import { IconBookmark, IconArrowUp, IconStar, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
 import { FeatureToggle, reloadShowcase, useShowcase } from "./ui-Showcase";
 import { InlineVideo } from "./ui-InlineVideo";
 import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { Viewer, type LibraryItem } from "./ui-Library";
-import { Feed, ShareFeedChip } from "./ui-Feed";
+import { Feed, ShareFeedChip, type FeedPost } from "./ui-Feed";
 import { prefetchLent } from "./ui-Lent";
 import { IconChat as IconCm, IconHeart, IconPlay } from "./ui-Icons";
 
@@ -109,6 +109,15 @@ export function ExploreHome({
   const [scIdx, setScIdx] = useState<number | null>(null);
   // Videos open in the TikTok-style feed (owner 2026-12-22); images keep the viewer.
   const [feedAt, setFeedAt] = useState<number | null>(null);
+  // My saved / liked Lent videos — rows under my own videos in 'Mənimkilər' (owner 2026-12-22 'kaydedilenlər, beğenilenlər')
+  const [saved, setSaved] = useState<FeedPost[]>([]);
+  const [liked, setLiked] = useState<FeedPost[]>([]);
+  const [coll, setColl] = useState<{ list: FeedPost[]; start: number } | null>(null);
+  const loadColl = () => {
+    if (!loggedIn) return;
+    void api<{ items: FeedPost[] }>("/feed/collection?kind=saved").then((r) => setSaved(r.items)).catch(() => {});
+    void api<{ items: FeedPost[] }>("/feed/collection?kind=liked").then((r) => setLiked(r.items)).catch(() => {});
+  };
   // Admin: users' shares waiting for review.
   const [pending, setPending] = useState<Array<{ message_id: string; media_url: string; prompt: string; author: string | null }>>([]);
   const loadPending = () =>
@@ -129,6 +138,7 @@ export function ExploreHome({
     setPending((x) => x.filter((p) => p.message_id !== id));
     if (approve) void reloadShowcase();
   };
+  useEffect(loadColl, [loggedIn]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loggedIn) return;
     loadLibrary()
@@ -176,7 +186,7 @@ export function ExploreHome({
     ["base", IconFolder, "exBase", "/base"],
   ];
   const ideas = tab === "mine" ? [] : IDEAS[tab] ?? [];
-  const tabs: Array<[string, TKey]> = loggedIn && mine && mine.length ? [["mine", "exTabMine"], ...TABS] : TABS;
+  const tabs: Array<[string, TKey]> = loggedIn && ((mine && mine.length) || saved.length || liked.length) ? [["mine", "exTabMine"], ...TABS] : TABS;
   // Real results: every featured one on Popular, the rest in their own tab (category set when featured).
   // Popular = EVERY real result, the admin's ★ picks first (owner 2026-12-22 'nə düzəlibsə hamısı orada olsun').
   const made =
@@ -480,6 +490,35 @@ export function ExploreHome({
           </section>
         );
       })}
+      {tab === "mine" &&
+        ([
+          ["saved", saved, "exRowSaved", IconBookmark],
+          ["liked", liked, "exRowLiked", IconHeart],
+        ] as const).map(([k, items, label, I]) =>
+          items.length ? (
+            <section key={k} className="ex-row ex-row-coll">
+              <h3 className="ex-row-h">
+                <I size={15} /> {t(label)}
+              </h3>
+              <div className="ex-cards">
+                {items.map((it, idx) => (
+                  <button key={it.message_id} type="button" className="ex-card" onClick={() => setColl({ list: [...items], start: idx })}>
+                    <div className="ex-card-media">
+                      <LazyVideo src={it.media_url} />
+                    </div>
+                    <div className="ex-card-foot">
+                      <span className="ex-card-title">{it.prompt}</span>
+                      <span className="ex-card-stats">
+                        {it.author && <em>{it.author}</em>}
+                        <IconHeart size={12} /> {it.likes ?? 0}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null
+        )}
 
       <section className="ex-promo">
         <span className="ex-promo-tag">{t("exPromoTag")}</span>
@@ -536,6 +575,17 @@ export function ExploreHome({
             if (it) pick(it.prompt, it.kind);
           }}
           labels={{ download: t("download"), openChat: t("exUse") }}
+        />
+      )}
+      {coll && (
+        <Feed
+          posts={coll.list}
+          start={coll.start}
+          onClose={() => {
+            setColl(null);
+            loadColl(); // un-saved / un-liked ones leave the row
+          }}
+          onUse={(p) => pick(p, "video")}
         />
       )}
       {feedAt !== null && madeVideos.length > 0 && (
