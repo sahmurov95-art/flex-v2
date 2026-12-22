@@ -8,6 +8,7 @@ import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
+import { guessCategory, SHOWCASE_CATS } from "./lib-showcase.ts";
 
 export interface ShowcaseItem {
   id: string;
@@ -16,7 +17,9 @@ export interface ShowcaseItem {
   media_url: string;
   prompt: string;
   meta: Record<string, unknown>;
+  category: string;
 }
+
 
 export function showcaseRouter(): Router {
   const r = express.Router();
@@ -27,10 +30,11 @@ export function showcaseRouter(): Router {
     ah(async (req, res) => {
       const kind = req.query.kind === "image" || req.query.kind === "video" ? String(req.query.kind) : null;
       const items = await q<ShowcaseItem>(
-        `select id, message_id, kind, media_url, prompt, meta from showcase
-         where ($1::text is null or kind = $1) order by sort desc, created_at desc limit 24`,
+        `select id, message_id, kind, media_url, prompt, meta, category from showcase
+         where ($1::text is null or kind = $1) order by sort desc, created_at desc limit 60`,
         [kind]
       );
+      for (const it of items) if (!it.category) it.category = guessCategory(it.prompt);
       res.setHeader("Cache-Control", "public, max-age=60");
       res.json({ items });
     })
@@ -57,12 +61,32 @@ export function showcaseRouter(): Router {
         [msg.conversation_id, msg.created_at]
       );
       const item = await one<ShowcaseItem>(
-        `insert into showcase (message_id, kind, media_url, prompt, meta) values ($1, $2, $3, $4, $5)
+        `insert into showcase (message_id, kind, media_url, prompt, meta, category) values ($1, $2, $3, $4, $5, $6)
          on conflict (message_id) do update set prompt = excluded.prompt
-         returning id, message_id, kind, media_url, prompt, meta`,
-        [msg.id, msg.kind, msg.media_url, (prev?.content ?? "").slice(0, 1000), JSON.stringify({ ...(prev?.meta ?? {}), ...(msg.meta ?? {}) })]
+         returning id, message_id, kind, media_url, prompt, meta, coalesce(category, $6) as category`,
+        [
+          msg.id,
+          msg.kind,
+          msg.media_url,
+          (prev?.content ?? "").slice(0, 1000),
+          JSON.stringify({ ...(prev?.meta ?? {}), ...(msg.meta ?? {}) }),
+          guessCategory(prev?.content ?? ""),
+        ]
       );
       res.json({ item });
+    })
+  );
+
+  // Admin moves a featured result to another Explore tab.
+  r.patch(
+    "/by-message/:messageId",
+    requireUser,
+    requireAdmin,
+    ah(async (req, res) => {
+      const cat = String(req.body?.category ?? "");
+      if (!UUID_RE.test(req.params.messageId) || !(SHOWCASE_CATS as readonly string[]).includes(cat)) throw new HttpError(400, "Yanlış sorğu.");
+      await q("update showcase set category = $2 where message_id = $1", [req.params.messageId, cat]);
+      res.json({ ok: true });
     })
   );
 

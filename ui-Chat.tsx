@@ -41,6 +41,7 @@ const DEFAULT_OPTS: ComposerOptions = {
   videoAspect: "16:9",
   duration: "5s",
   videoEngine: "auto",
+  videoSound: "music",
 };
 
 let tempId = 0;
@@ -92,6 +93,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         ...DEFAULT_OPTS,
         model: (localStorage.getItem("flex.model") as ComposerOptions["model"]) || "flex-flash",
         effort: effort && ["fast", "balanced", "deep", "max"].includes(effort) ? effort : "balanced",
+        videoSound: localStorage.getItem("flex.videoSound") === "ambient" ? "ambient" : "music",
         ...(startMode ? { mode: startMode } : {}),
       };
     } catch {
@@ -127,10 +129,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     try {
       localStorage.setItem("flex.model", opts.model);
       localStorage.setItem("flex.effort", opts.effort);
+      localStorage.setItem("flex.videoSound", opts.videoSound);
     } catch {
       /* ignore */
     }
-  }, [opts.model, opts.effort]);
+  }, [opts.model, opts.effort, opts.videoSound]);
 
   // Video engine defaults to "auto": the server picks the strongest engine that works right now (owner 2026-12-21).
 
@@ -194,7 +197,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   // Templates / voice-to-document open a new chat that sends a ready message (sessionStorage flex.compose).
   useEffect(() => {
     if (conversationId) return;
-    let job: { text?: string; template?: string; mode?: string } | null = null;
+    let job: { text?: string; template?: string; mode?: string; opts?: Partial<ComposerOptions> } | null = null;
     try {
       job = JSON.parse(sessionStorage.getItem("flex.compose") || "null");
       sessionStorage.removeItem("flex.compose");
@@ -205,7 +208,15 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     const j = job;
     // Explore → "Kod" mode asks for code (paid plans; the server routes code to the auto-coder).
     const extra = j.template ? { template: j.template } : j.mode === "code" && user && user.plan !== "free" ? { code: true } : {};
-    setTimeout(() => sendRef.current(j.text!, extra), 60); // no cleanup: StrictMode re-runs effects
+    // Explore's size / length / sound picks carry over before sending.
+    const o = j.opts ?? {};
+    const pick: Partial<ComposerOptions> = {};
+    if (typeof o.aspectRatio === "string" && ["1:1", "16:9", "9:16", "4:3", "3:4"].includes(o.aspectRatio)) pick.aspectRatio = o.aspectRatio;
+    if (o.videoAspect === "16:9" || o.videoAspect === "9:16") pick.videoAspect = o.videoAspect;
+    if (o.duration === "5s" || o.duration === "10s") pick.duration = o.duration;
+    if (o.videoSound === "music" || o.videoSound === "ambient") pick.videoSound = o.videoSound;
+    if (Object.keys(pick).length) setOpts((cur) => ({ ...cur, ...pick }));
+    setTimeout(() => sendRef.current(j.text!, extra), 80); // no cleanup: StrictMode re-runs effects
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const on = (e: Event) => sendRef.current(String((e as CustomEvent<string>).detail ?? ""));
@@ -511,6 +522,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           aspectRatio: opts.videoAspect,
           duration: opts.duration,
           engine: opts.videoEngine,
+          sound: opts.videoSound,
+          audio: true,
           conversationId: convRef.current,
           temporary: isTemp,
           attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined,

@@ -224,12 +224,21 @@ async function runRunway(opts: { prompt: string; aspectRatio: string; duration: 
   throw new Error("Runway: vaxt limiti keçdi.");
 }
 
+// Sound direction added to every video prompt; if the user already described the sound, the model follows that.
+const SOUND_NOTE = {
+  music:
+    "(Sound: synchronized sound effects that fit the scene plus soft background music matching its mood. If the description above already specifies sound or music, follow it. No voice-over unless asked.)",
+  ambient: "(Sound: only natural, synchronized ambient sound of the scene — no music, no voice-over.)",
+} as const;
+
 async function runVideo(opts: {
   engine: string;
   prompt: string;
   aspectRatio: string;
   duration: string;
   audio: boolean;
+  /** "music" = sound effects + soft music that fit the scene (default); "ambient" = natural sound only. */
+  sound: "music" | "ambient";
   attachment: AttachmentPayload | null;
   userId: string;
 }): Promise<string> {
@@ -242,7 +251,7 @@ async function runVideo(opts: {
     const seedance = model.includes("seedance");
     const secs = opts.duration === "10s" ? 10 : 5;
     const url = await pollFal(`https://queue.fal.run/${model}/${opts.attachment ? "image-to-video" : "text-to-video"}`, {
-      prompt: opts.audio || seedance ? opts.prompt : `${opts.prompt}\n(No dialogue or music — only quiet natural ambient sound.)`,
+      prompt: seedance ? opts.prompt : `${opts.prompt}\n${SOUND_NOTE[opts.sound]}`,
       aspect_ratio: opts.aspectRatio,
       duration: seedance ? String(secs) : secs,
       resolution: process.env.FLEX_FAL_VIDEO_RES?.trim() || "720p",
@@ -253,7 +262,7 @@ async function runVideo(opts: {
     return saveMedia(opts.userId, "video/mp4", Buffer.from(await vid.arrayBuffer()).toString("base64"));
   }
 
-  const prompt = opts.audio ? `${opts.prompt} (Include synchronized natural ambient sound.)` : opts.prompt;
+  const prompt = opts.audio ? `${opts.prompt}\n${SOUND_NOTE[opts.sound]}` : opts.prompt;
   const input = opts.attachment
     ? [
         { type: "image" as const, mime_type: opts.attachment.mimeType, data: opts.attachment.data },
@@ -423,7 +432,9 @@ export function mediaRouter(): Router {
         prompt,
         aspectRatio: VIDEO_ASPECTS.has(req.body?.aspectRatio) ? req.body.aspectRatio : "16:9",
         duration: VIDEO_DURATIONS.has(req.body?.duration) ? req.body.duration : "5s",
-        audio: Boolean(req.body?.audio),
+        // Every video gets sound that fits it (owner 2026-12-22): soft music + effects unless "natural sound only".
+        audio: req.body?.audio !== false,
+        sound: (req.body?.sound === "ambient" ? "ambient" : "music") as "music" | "ambient",
         attachment: isValidAttachment(req.body?.attachment) && isImageAttachment(req.body.attachment) ? req.body.attachment : null,
         userId: user.id,
       };

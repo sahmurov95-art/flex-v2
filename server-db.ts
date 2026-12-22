@@ -171,6 +171,8 @@ create table if not exists showcase (
   created_at  timestamptz not null default now()
 );
 
+alter table showcase add column if not exists category text;
+
 -- Video jobs survive a server restart (owner 2026-12-22): a job running when the server stopped is marked failed
 -- on boot and its credits go back (local credits automatically; a Creem wallet spend is reported to Admin → Xətalar).
 create table if not exists video_jobs (

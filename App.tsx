@@ -715,7 +715,7 @@ export function App() {
               <ExploreHome
                 loggedIn
                 onNavigate={(path) => (path === "voice" ? setVoiceOpen(true) : navigate(path))}
-                onStart={(text, mode) => {
+                onStart={(text, mode, opts) => {
                   const paidMedia = mode === "image" || mode === "video";
                   if (paidMedia && user && !user.isAdmin && user.plan === "free") {
                     try {
@@ -726,7 +726,7 @@ export function App() {
                     return navigate("/settings/credits");
                   }
                   try {
-                    sessionStorage.setItem("flex.compose", JSON.stringify({ text, mode }));
+                    sessionStorage.setItem("flex.compose", JSON.stringify({ text, mode, opts }));
                   } catch {
                     /* ignore */
                   }

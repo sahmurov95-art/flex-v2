@@ -11,6 +11,7 @@ export interface ShowcaseItem {
   media_url: string;
   prompt: string;
   meta: Record<string, unknown>;
+  category?: string;
 }
 
 // One shared, cached copy of the gallery (+ which messages are featured, for the admin toggle).
@@ -50,26 +51,58 @@ export function FeatureToggle({ messageId }: { messageId: string }) {
   const items = useShowcase();
   const [busy, setBusy] = useState(false);
   if (!user?.isAdmin || messageId.startsWith("local-")) return null;
-  const on = Boolean(items?.some((i) => i.message_id === messageId));
+  const item = items?.find((i) => i.message_id === messageId);
+  const on = Boolean(item);
   const toggle = async () => {
     setBusy(true);
     try {
       if (on) await api(`/showcase/by-message/${messageId}`, { method: "DELETE" });
       else await api("/showcase", { method: "POST", body: { messageId } });
       await load(true);
-      toast(on ? "Nümunələrdən çıxarıldı" : "Nümunələrə əlavə olundu — hamı görəcək");
+      const added = !on ? (cache ?? []).find((i) => i.message_id === messageId) : null;
+      toast(on ? "Nümunələrdən çıxarıldı" : `Nümunələrə əlavə olundu — qrup: ${CAT_AZ[added?.category ?? "other"] ?? "Digər"}`);
     } catch (e) {
       toast((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+  const setCat = async (category: string) => {
+    try {
+      await api(`/showcase/by-message/${messageId}`, { method: "PATCH", body: { category } });
+      await load(true);
+      toast(`Qrup: ${CAT_AZ[category]}`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
   return (
-    <button className={`feature-btn${on ? " on" : ""}`} onClick={toggle} disabled={busy} title="Qalereyada göstər (yalnız admin)">
-      <IconStar size={14} /> {on ? "Nümunədir" : "Nümunə et"}
-    </button>
+    <>
+      <button className={`feature-btn${on ? " on" : ""}`} onClick={toggle} disabled={busy} title="Qalereyada göstər (yalnız admin)">
+        <IconStar size={14} /> {on ? "Nümunədir" : "Nümunə et"}
+      </button>
+      {item && (
+        <select className="feature-cat" value={item.category ?? "other"} onChange={(e) => setCat(e.target.value)} aria-label="Kəşf et qrupu">
+          {Object.entries(CAT_AZ).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      )}
+    </>
   );
 }
+
+// Admin-only labels (admin UI stays Azerbaijani).
+const CAT_AZ: Record<string, string> = {
+  fashion: "Moda və insanlar",
+  ads: "Məhsul və reklam",
+  cars: "Maşın və sürət",
+  nature: "Təbiət və səyahət",
+  chars: "Personajlar",
+  other: "Yalnız Populyar",
+};
 
 function Card({ item, onUse, compact }: { item: ShowcaseItem; onUse?: (item: ShowcaseItem) => void; compact?: boolean }) {
   const { lang } = useApp();

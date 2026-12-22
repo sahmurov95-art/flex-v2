@@ -21,6 +21,8 @@ interface Idea {
 }
 const IDEAS: Record<string, Idea[]> = {
   popular: [
+    { t: "exC16t", p: "exC16p", kind: "video", hue: 290 },
+    { t: "exC14t", p: "exC14p", kind: "video", hue: 355 },
     { t: "exC1t", p: "exC1p", kind: "video", hue: 265 },
     { t: "exC3t", p: "exC3p", kind: "image", hue: 12 },
     { t: "exC2t", p: "exC2p", kind: "image", hue: 200 },
@@ -34,9 +36,14 @@ const IDEAS: Record<string, Idea[]> = {
     { t: "exC7t", p: "exC7p", kind: "image", hue: 38 },
   ],
   fashion: [
+    { t: "exC16t", p: "exC16p", kind: "video", hue: 290 },
     { t: "exC8t", p: "exC8p", kind: "image", hue: 280 },
     { t: "exC9t", p: "exC9p", kind: "video", hue: 22 },
     { t: "exC3t", p: "exC3p", kind: "image", hue: 12 },
+  ],
+  cars: [
+    { t: "exC14t", p: "exC14p", kind: "video", hue: 355 },
+    { t: "exC15t", p: "exC15p", kind: "video", hue: 40 },
   ],
   nature: [
     { t: "exC10t", p: "exC10p", kind: "video", hue: 30 },
@@ -52,6 +59,7 @@ const TABS: Array<[string, TKey]> = [
   ["popular", "exTabPopular"],
   ["ads", "exTabAds"],
   ["fashion", "exTabFashion"],
+  ["cars", "exTabCars"],
   ["nature", "exTabNature"],
   ["chars", "exTabChars"],
 ];
@@ -65,7 +73,7 @@ export function ExploreHome({
 }: {
   loggedIn: boolean;
   /** Send the prompt: signed in → a new chat in that mode; signed out → keep it and open sign-up. */
-  onStart: (text: string, mode: ExploreMode) => void;
+  onStart: (text: string, mode: ExploreMode, opts?: Record<string, string>) => void;
   /** Open a screen (signed out: sign-up). */
   onNavigate: (path: string) => void;
 }) {
@@ -73,6 +81,17 @@ export function ExploreHome({
   const [text, setText] = useState("");
   const [mode, setMode] = useState<ExploreMode>("chat");
   const [tab, setTab] = useState("popular");
+  // Image / video settings, carried to the chat (same as the chat composer's).
+  const [imgAspect, setImgAspect] = useState("1:1");
+  const [vidAspect, setVidAspect] = useState("16:9");
+  const [vidLen, setVidLen] = useState("5s");
+  const [vidSound, setVidSound] = useState<"music" | "ambient">(() => {
+    try {
+      return localStorage.getItem("flex.videoSound") === "ambient" ? "ambient" : "music";
+    } catch {
+      return "music";
+    }
+  });
   const ta = useRef<HTMLTextAreaElement>(null);
   const showcase = useShowcase();
   const plan = (user as { plan?: string } | null)?.plan ?? "free";
@@ -89,7 +108,7 @@ export function ExploreHome({
   const submit = () => {
     const v = text.trim();
     if (!v) return ta.current?.focus();
-    onStart(v, mode);
+    onStart(v, mode, mode === "image" ? { aspectRatio: imgAspect } : mode === "video" ? { videoAspect: vidAspect, duration: vidLen, videoSound: vidSound } : {});
   };
 
   const tools: Array<[string, typeof IconChat, TKey, string]> = [
@@ -102,7 +121,8 @@ export function ExploreHome({
     ["base", IconFolder, "exBase", "/base"],
   ];
   const ideas = IDEAS[tab] ?? [];
-  const made = tab === "popular" ? (showcase ?? []).slice(0, 6) : [];
+  // Real results: every featured one on Popular, the rest in their own tab (category set when featured).
+  const made = (showcase ?? []).filter((i) => tab === "popular" || i.category === tab).slice(0, tab === "popular" ? 8 : 12);
 
   return (
     <div className="ex">
@@ -139,6 +159,55 @@ export function ExploreHome({
               <IconArrowUp size={18} />
             </button>
           </div>
+          {(mode === "image" || mode === "video") && (
+            <div className="ex-opts">
+              {mode === "image" ? (
+                <label className="ex-opt">
+                  <span>{t("aspect")}</span>
+                  <select value={imgAspect} onChange={(e) => setImgAspect(e.target.value)}>
+                    {["1:1", "16:9", "9:16", "4:3", "3:4"].map((a) => (
+                      <option key={a}>{a}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <>
+                  <label className="ex-opt">
+                    <span>{t("aspect")}</span>
+                    <select value={vidAspect} onChange={(e) => setVidAspect(e.target.value)}>
+                      <option>16:9</option>
+                      <option>9:16</option>
+                    </select>
+                  </label>
+                  <label className="ex-opt">
+                    <span>{t("duration")}</span>
+                    <select value={vidLen} onChange={(e) => setVidLen(e.target.value)}>
+                      <option value="5s">5s</option>
+                      <option value="10s">10s</option>
+                    </select>
+                  </label>
+                  <label className="ex-opt">
+                    <span>{t("videoSound")}</span>
+                    <select
+                      value={vidSound}
+                      onChange={(e) => {
+                        const v = e.target.value === "ambient" ? "ambient" : "music";
+                        setVidSound(v);
+                        try {
+                          localStorage.setItem("flex.videoSound", v);
+                        } catch {
+                          /* ignore */
+                        }
+                      }}
+                    >
+                      <option value="music">{t("soundMusic")}</option>
+                      <option value="ambient">{t("soundAmbient")}</option>
+                    </select>
+                  </label>
+                </>
+              )}
+            </div>
+          )}
         </div>
         <div className="ex-meta">
           <IconSparkle size={13} />

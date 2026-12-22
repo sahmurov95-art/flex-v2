@@ -112,11 +112,10 @@ export function useSwipeNavigation(opts: {
         if (main) main.style.transform = `translateX(${p * width}px)`;
         if (backdrop) backdrop.style.opacity = String(Math.min(1, p));
       } else if (mode === "back") {
+        // No fading (owner 2026-12-22 'ekran sönüb yanır'): the screen only moves, it never dims.
         el.style.transform = `translateX(${Math.max(0, dx)}px)`;
-        el.style.opacity = String(1 - Math.max(0, dx) / (width * 1.4));
       } else {
         el.style.transform = `translateX(${Math.min(0, dx)}px)`;
-        el.style.opacity = String(1 - Math.max(0, -dx) / (width * 1.4));
       }
     };
 
@@ -150,9 +149,8 @@ export function useSwipeNavigation(opts: {
         } else if ((m === "back" && (dx > 90 || v > 0.45)) || (m === "forward" && (-dx > 90 || v < -0.45))) {
           // Finish the slide off-screen, switch screens, then glide the new one in from the other side.
           const dir = m === "back" ? 1 : -1;
-          target.style.transition = "transform 0.16s ease-in, opacity 0.16s ease-in";
-          target.style.transform = `translateX(${dir * width * 0.6}px)`;
-          target.style.opacity = "0";
+          target.style.transition = "transform 0.14s ease-in";
+          target.style.transform = `translateX(${dir * width}px)`;
           window.setTimeout(() => {
             if (m === "back") s.onBack();
             else s.onForward?.();
@@ -165,22 +163,19 @@ export function useSwipeNavigation(opts: {
               const next = document.querySelector<HTMLElement>(".settings-detail") ?? document.querySelector<HTMLElement>("main.main");
               if (!next) return;
               next.style.transition = "none";
-              next.style.transform = `translateX(${-dir * 40}px)`;
-              next.style.opacity = "0";
+              next.style.transform = `translateX(${-dir * width * 0.3}px)`;
               requestAnimationFrame(() => {
-                next.style.transition = "transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease-out";
+                next.style.transition = "transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1)";
                 next.style.transform = "";
-                next.style.opacity = "";
                 window.setTimeout(() => (next.style.transition = ""), 260);
               });
             });
-          }, 160);
+          }, 140);
           reset();
           return;
         } else {
-          target.style.transition = "transform 0.2s, opacity 0.2s";
+          target.style.transition = "transform 0.2s";
           target.style.transform = "";
-          target.style.opacity = "";
         }
         setTimeout(() => {
           if (finalOpen !== null) document.documentElement.classList.remove("sb-moving");

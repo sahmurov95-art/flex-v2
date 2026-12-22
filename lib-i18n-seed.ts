@@ -5,6 +5,9 @@
  */
 export const I18N_SEED: Record<string, Record<string, string>> = {
   tr: {
+    videoSound: "Ses",
+    soundMusic: "Ses + müzik",
+    soundAmbient: "Yalnızca doğal ses",
     planPerYear: "yıl",
     srv195: "Bu dosya türü desteklenmiyor.",
     srv196: "Geçersiz kimlik.",
@@ -85,8 +88,18 @@ export const I18N_SEED: Record<string, Record<string, string>> = {
     exC12p: "Küçük sevimli bir robot eski bir kütüphanede mum ışığında kitap okuyor, özgün 3D animasyon tarzı, sıcak renkler",
     exC13t: "Kar tilkisi",
     exC13p: "Karlı bir ormanda küçük bir tilki düşen kar tanelerini yakalamaya çalışıyor, masal tarzı, yumuşak müzik",
+    exTabCars: "Araba ve hız",
+    exC14t: "Gece yarışı",
+    exC14p: "Biri siyah biri kırmızı iki spor araba gece ıslak bir dağ yolunda yan yana yarışıyor, kamera asfaltın hemen üstünden takip ediyor, lastiklerden su sıçrıyor, kırmızı araba virajda geçiyor, neon yansımalar, motor kükremesi ve davul sesi",
+    exC15t: "Çölde drift",
+    exC15p: "Gümüş bir süper araba gün batımında çölde drift yapıyor, toz bulutu yükseliyor, drone çekimi yavaşça dönüyor, sıcak altın ışık, motor sesi ve rüzgâr",
+    exC16t: "Çatıda model",
+    exC16p: "Uzun boylu bir model, dalgalanan gümüş saten elbisesiyle altın saatte Bakü'de bir çatıda duruyor, arkasında Alev Kuleleri, yavaşça kameraya dönüp poz veriyor, rüzgâr kumaşı kaldırıyor, sinematik çekim, yumuşak müzik",
   },
   ru: {
+    videoSound: "Звук",
+    soundMusic: "Звук + музыка",
+    soundAmbient: "Только естественный звук",
     planPerYear: "год",
     srv195: "Этот тип файла не поддерживается.",
     srv196: "Неверный идентификатор.",
@@ -167,5 +180,12 @@ export const I18N_SEED: Record<string, Record<string, string>> = {
     exC12p: "Маленький милый робот читает книгу при свечах в старой библиотеке, оригинальный стиль 3D-анимации, тёплые цвета",
     exC13t: "Снежная лиса",
     exC13p: "Маленькая лисица в заснеженном лесу пытается поймать падающие снежинки, сказочный стиль, мягкая музыка",
+    exTabCars: "Машины и скорость",
+    exC14t: "Ночная гонка",
+    exC14p: "Два спорткара, чёрный и красный, мчатся бок о бок ночью по мокрой горной дороге, низкая съёмка над асфальтом, из-под колёс летят брызги, красная машина обгоняет на повороте, неоновые отражения, рёв моторов и барабаны",
+    exC15t: "Дрифт в пустыне",
+    exC15p: "Серебристый суперкар дрифтует по пустыне на закате, поднимается облако пыли, кадр с дрона медленно облетает вокруг, тёплый золотой свет, звук мотора и ветер",
+    exC16t: "Модель на крыше",
+    exC16p: "Высокая модель в струящемся серебристом атласном платье стоит на бакинской крыше в золотой час, за ней Огненные башни, она медленно поворачивается к камере и позирует, ветер поднимает ткань, кинематографичный кадр, мягкая музыка",
   },
 };

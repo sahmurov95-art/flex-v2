@@ -74,9 +74,9 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
           (sessionStorage flex.compose) and sent right after sign-up. */}
       <ExploreHome
         loggedIn={false}
-        onStart={(text, mode) => {
+        onStart={(text, mode, opts) => {
           try {
-            sessionStorage.setItem("flex.compose", JSON.stringify({ text, mode }));
+            sessionStorage.setItem("flex.compose", JSON.stringify({ text, mode, opts }));
           } catch {
             /* private mode */
           }
