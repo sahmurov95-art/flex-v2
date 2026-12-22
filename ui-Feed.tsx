@@ -105,6 +105,7 @@ export function Feed({
   const [cmFor, setCmFor] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null); // expanded prompt
   const tapTimer = useRef(0);
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
   // ✕ / sound fade away after a moment like TikTok; any touch brings them back
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef(0);
@@ -130,7 +131,22 @@ export function Feed({
   useEffect(() => {
     if (!(history.state as { feed?: number } | null)?.feed) history.pushState({ feed: 1 }, ""); // one entry even if the feed remounts (Lent tabs)
     const pop = () => closeRef.current();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && history.back();
+    // computer: ↑/↓ (or j/k) = previous/next video, space = pause, Esc = close
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.("input, textarea")) return;
+      const el = scroller.current;
+      if (e.key === "Escape") history.back();
+      else if (el && (e.key === "ArrowDown" || e.key === "j")) {
+        e.preventDefault();
+        el.scrollBy({ top: el.clientHeight, behavior: "smooth" });
+      } else if (el && (e.key === "ArrowUp" || e.key === "k")) {
+        e.preventDefault();
+        el.scrollBy({ top: -el.clientHeight, behavior: "smooth" });
+      } else if (e.key === " ") {
+        e.preventDefault();
+        setPaused((x) => !x);
+      }
+    };
     window.addEventListener("popstate", pop);
     window.addEventListener("keydown", key);
     document.documentElement.classList.add("feed-open");
@@ -267,7 +283,27 @@ export function Feed({
   };
 
   return createPortal(
-    <div className={`feed-root${idle ? " idle" : ""}`} role="dialog" aria-modal="true" onTouchStart={wake} onMouseMove={wake}>
+    <div
+      className={`feed-root${idle ? " idle" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      onMouseMove={wake}
+      onTouchStart={(e) => {
+        wake();
+        const tch = e.touches[0];
+        swipe.current = tch && !(e.target as HTMLElement).closest(".feed-cm-back") ? { x: tch.clientX, y: tch.clientY, t: performance.now() } : null;
+      }}
+      onTouchEnd={(e) => {
+        // swipe right = back to where you came from (the chat), like the rest of the app
+        const s0 = swipe.current;
+        swipe.current = null;
+        const tch = e.changedTouches[0];
+        if (!s0 || !tch) return;
+        const dx = tch.clientX - s0.x;
+        const dy = tch.clientY - s0.y;
+        if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - s0.t < 700) close();
+      }}
+    >
       <div className="feed-scroll" ref={scroller} onScroll={onScroll}>
         {list.map((p, i) => {
           const near = Math.abs(i - active) <= 1;

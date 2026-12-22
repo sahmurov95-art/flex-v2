@@ -2975,3 +2975,7 @@ button.feed-act.ava { background: none; border: 0; padding: 0; }
 .feed-cm-meta button { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 600; }
 .feed-cm-edit { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 .feed-cm-edit input { flex: 1; min-width: 0; border-radius: 12px; padding: 7px 10px; border: 1px solid var(--border, rgba(255,255,255,.15)); background: var(--bg, #000); color: inherit; font-size: 16px; }
+
+/* Lent button in the chat top bar: computers only (phones/tablets swipe left) */
+.lent-top svg { fill: currentColor; }
+@media (max-width: 820px), (pointer: coarse) and (max-width: 1100px) { .lent-top { display: none; } }

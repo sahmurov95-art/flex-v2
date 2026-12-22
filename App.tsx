@@ -20,7 +20,7 @@ const Landing = lazy(() => loadLanding().then((m) => ({ default: m.Landing })));
 const AuthScreen = lazy(() => loadAuth().then((m) => ({ default: m.AuthScreen })));
 const ResetPassword = lazy(() => loadAuth().then((m) => ({ default: m.ResetPassword })));
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconGhost, IconKeyboard, IconMegaphone, IconPlus, IconSidebar, IconWifiOff, IconX } from "./ui-Icons";
+import { IconAlert, IconGhost, IconKeyboard, IconMegaphone, IconPlay, IconPlus, IconSidebar, IconWifiOff, IconX } from "./ui-Icons";
 import { isSettingsSection } from "./lib-routes";
 import type { SettingsSection } from "./lib-routes";
 import { Sidebar } from "./ui-Sidebar";
@@ -144,6 +144,8 @@ export function App() {
   const keepFwd = useRef(false);
   const swipingBack = useRef(false);
   const libFrom = useRef("");
+  // Closing the Lent returns to wherever you opened it from (a chat, Explore, the menu…).
+  const lastNonLent = useRef("");
   const readReset = () => location.hash.match(/^#\/reset\/([\w.-]+)$/)?.[1] ?? null;
   const [resetToken, setResetToken] = useState<string | null>(readReset);
   useEffect(() => {
@@ -204,9 +206,32 @@ export function App() {
       }
       return;
     }
-    history.replaceState(null, "", "#/explore");
-    setRoute(parseRoute());
+    // Owner 2026-12-22: the app opens on the chat (centre); menu on the right swipe, Lent on the left swipe.
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Phones/tablets: tell once that the Lent is one swipe away.
+  useEffect(() => {
+    if (route.name !== "chat" || !user || !isMobile()) return;
+    let seen = "1";
+    try {
+      seen = localStorage.getItem("flex.lentHint") ?? "";
+    } catch {
+      /* ignore */
+    }
+    if (seen) return;
+    const tm = window.setTimeout(() => {
+      try {
+        localStorage.setItem("flex.lentHint", "1");
+      } catch {
+        /* ignore */
+      }
+      toast(t("lentSwipeHint"));
+    }, 2500);
+    return () => window.clearTimeout(tm);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.name, user?.id]);
+  useEffect(() => {
+    if (route.name !== "lent") lastNonLent.current = (location.hash || "#/").replace(/^#/, "").replace(/^\/$/, "");
+  }, [route]);
   const routeKey = route.name === "chat" ? `chat:${route.id}` : route.name;
   useEffect(() => setTool(null), [routeKey]);
   useEffect(() => setUsageTick((n) => n + 1), [user?.credits]);
@@ -372,9 +397,11 @@ export function App() {
     if (!next) {
       // Any chat: swipe left opens Explore (owner 2026-12-22 'daimi keçid olsun' — the separate Library screen is gone;
       // your own images/videos are Explore's 'Mənimkilər' tab). Swipe right on Explore comes back to this chat.
+      // Owner 2026-12-22 'ortada söhbət, sağda menyu, solda Lent': swipe left in a chat opens the Lent (shared videos)
+      // straight away; swiping right in the Lent (or ✕) brings you back to this chat. Explore stays in the menu.
       if (route.name === "chat") {
         libFrom.current = (location.hash || "#/").replace(/^#/, "").replace(/^\/$/, "");
-        navigate("/explore");
+        navigate("/lent");
       }
       return;
     }
@@ -604,6 +631,12 @@ export function App() {
           )}
           <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "tools" || route.name === "explore" || route.name === "lent" ? "" : title}</div>
           {route.name === "chat" && (
+            // computers have no swipe: the Lent sits in the top bar (phones/tablets swipe left)
+            <button className="icon-btn lent-top" onClick={() => navigate("/lent")} aria-label={t("lentTitle")} title={t("lentTitle")}>
+              <IconPlay size={17} />
+            </button>
+          )}
+          {route.name === "chat" && (
             <Suspense fallback={null}>
               <UsageRing tick={usageTick} />
             </Suspense>
@@ -720,22 +753,23 @@ export function App() {
           <Suspense fallback={<div className="lazy-fallback" />}>
             <Settings section={route.section} onNavigate={navigate} onLogout={logout} />
           </Suspense>
-        ) : route.name === "explore" || route.name === "lent" ? (
+        ) : route.name === "lent" ? (
+          <Suspense fallback={<div className="feed-root" />}>
+            <LentPage
+              onClose={() => navigate(lastNonLent.current)}
+              onUse={(prompt) => {
+                try {
+                  sessionStorage.setItem("flex.exPrefill", JSON.stringify({ text: prompt, mode: "video" }));
+                } catch {
+                  /* ignore */
+                }
+                navigate("/explore");
+              }}
+              onMake={() => navigate("/?mode=video")}
+            />
+          </Suspense>
+        ) : route.name === "explore" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
-            {route.name === "lent" && (
-              <LentPage
-                onClose={() => navigate("/explore")}
-                onUse={(prompt) => {
-                  try {
-                    sessionStorage.setItem("flex.exPrefill", JSON.stringify({ text: prompt, mode: "video" }));
-                  } catch {
-                    /* ignore */
-                  }
-                  navigate("/explore");
-                }}
-                onMake={() => navigate("/?mode=video")}
-              />
-            )}
             <div className="scroll ex-page">
               <ExploreHome
                 loggedIn
