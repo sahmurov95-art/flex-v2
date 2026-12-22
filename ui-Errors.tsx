@@ -77,7 +77,7 @@ export function ErrorsPanel() {
       <p className="faint" style={{ margin: "4px 0 12px", fontSize: 13 }}>
         Eyni xətalar qruplaşdırılır. Yeni xəta çıxanda telefonuna bildiriş gəlir (Bildirişlər açıq olmalıdır).
       </p>
-      {data.errors.length === 0 && <div className="tool-empty">{showResolved ? "Həll olunmuş xəta yoxdur." : "Xəta yoxdur 🎉"}</div>}
+      {data.errors.length === 0 && <div className="tool-empty">{showResolved ? "Həll olunmuş xəta yoxdur." : "Xəta yoxdur."}</div>}
       {data.errors.map((e) => (
         <div key={e.id} className={`inbox-item err-item${e.resolved ? " done" : ""}`}>
           <div className="inbox-meta">

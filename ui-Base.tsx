@@ -4,6 +4,7 @@
  * Personal base for everyone; a team base (edited by the team owner, used by all members) when in a team.
  */
 import { useEffect, useRef, useState } from "react";
+import { FlexGlyph, FlexTileIcon } from "./ui-FlexIcons";
 import { createPortal } from "react-dom";
 import { api } from "./lib-api";
 import { localizeServer } from "./lib-i18n";
@@ -16,16 +17,16 @@ type KbFile = { id: string; name: string; mime: string; size: number; category: 
 type KbState = { files: KbFile[]; use: boolean; team: { name: string; canEdit: boolean } | null; limit: number; teamLimit: number };
 type Cat = "prices" | "contracts" | "products" | "other";
 
-const CATS: { id: Cat; icon: string; label: TKey; hint: TKey }[] = [
-  { id: "prices", icon: "💲", label: "kbCatPrices", hint: "kbCatPricesHint" },
-  { id: "contracts", icon: "📑", label: "kbCatContracts", hint: "kbCatContractsHint" },
-  { id: "products", icon: "📦", label: "kbCatProducts", hint: "kbCatProductsHint" },
-  { id: "other", icon: "🗂️", label: "kbCatOther", hint: "kbCatOtherHint" },
+const CATS: { id: Cat; label: TKey; hint: TKey }[] = [
+  { id: "prices", label: "kbCatPrices", hint: "kbCatPricesHint" },
+  { id: "contracts", label: "kbCatContracts", hint: "kbCatContractsHint" },
+  { id: "products", label: "kbCatProducts", hint: "kbCatProductsHint" },
+  { id: "other", label: "kbCatOther", hint: "kbCatOtherHint" },
 ];
-const ACTIONS: { id: "offer" | "contract" | "quote"; icon: string; label: TKey; fields: TKey[] }[] = [
-  { id: "offer", icon: "💼", label: "kbActOffer", fields: ["kbFClient", "kbFNeed"] },
-  { id: "contract", icon: "📝", label: "kbActContract", fields: ["kbFClient", "kbFNeed"] },
-  { id: "quote", icon: "💬", label: "kbActQuote", fields: ["kbFRequest"] },
+const ACTIONS: { id: "offer" | "contract" | "quote"; label: TKey; fields: TKey[] }[] = [
+  { id: "offer", label: "kbActOffer", fields: ["kbFClient", "kbFNeed"] },
+  { id: "contract", label: "kbActContract", fields: ["kbFClient", "kbFNeed"] },
+  { id: "quote", label: "kbActQuote", fields: ["kbFRequest"] },
 ];
 const ACCEPT = ".pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,image/png,image/jpeg";
 
@@ -161,9 +162,7 @@ export function BasePage({ onNavigate }: { onNavigate: (path: string) => void })
             return (
               <section key={c.id} className="kb-cat">
                 <header>
-                  <span className="tpl-ico" aria-hidden>
-                    {c.icon}
-                  </span>
+                  <FlexTileIcon name={c.id} />
                   <div>
                     <h2>{t(c.label)}</h2>
                     <p>{t(c.hint)}</p>
@@ -202,9 +201,7 @@ export function BasePage({ onNavigate }: { onNavigate: (path: string) => void })
         <div className="tpl-grid">
           {ACTIONS.map((a) => (
             <button key={a.id} className="tpl-card" disabled={!total} onClick={() => setAction(a)}>
-              <span className="tpl-ico" aria-hidden>
-                {a.icon}
-              </span>
+              <FlexTileIcon name={a.id} />
               <span className="tpl-name">{t(a.label)}</span>
             </button>
           ))}
@@ -245,7 +242,7 @@ function ActionForm({ action, onClose, onNavigate }: { action: (typeof ACTIONS)[
   const ready = action.fields.some((k) => (vals[k] ?? "").trim());
   const make = () => {
     const lines = action.fields.filter((k) => (vals[k] ?? "").trim()).map((k) => `• ${t(k)}: ${vals[k].trim()}`);
-    composeInNewChat(`${action.icon} ${t(action.label)}\n${lines.join("\n")}`, `kb:${action.id}`, onNavigate);
+    composeInNewChat(`${t(action.label)}\n${lines.join("\n")}`, `kb:${action.id}`, onNavigate);
   };
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -256,7 +253,7 @@ function ActionForm({ action, onClose, onNavigate }: { action: (typeof ACTIONS)[
             <IconX size={18} />
           </button>
           <h3>
-            {action.icon} {t(action.label)}
+            <FlexGlyph name={action.id} size={20} /> {t(action.label)}
           </h3>
         </div>
         <div className="tpl-form">

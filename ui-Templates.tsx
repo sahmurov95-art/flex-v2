@@ -5,6 +5,7 @@
  * answers with a Word file card (editable in Canvas). Voice: dictate → editable transcript → body.template = "voice:<kind>".
  */
 import { useEffect, useRef, useState } from "react";
+import { FlexGlyph, FlexTileIcon } from "./ui-FlexIcons";
 import { createPortal } from "react-dom";
 import { useApp } from "./state";
 import { startDictation } from "./lib-dictation";
@@ -12,26 +13,26 @@ import type { TKey } from "./lib-i18n";
 import { IconMic, IconSearch, IconStop, IconX } from "./ui-Icons";
 
 type Field = { k: TKey; type?: "date" | "area" | "number" };
-type Tpl = { id: string; icon: string; title: TKey; group: TKey; fields: Field[] };
+type Tpl = { id: string; title: TKey; group: TKey; fields: Field[] };
 
 const F = (k: TKey, type?: Field["type"]): Field => ({ k, type });
 
 export const TEMPLATES: Tpl[] = [
-  { id: "leave", icon: "🏖️", title: "tptLeave", group: "tpgApps", fields: [F("tpfCompany"), F("tpfDirector"), F("tpfFullName"), F("tpfPosition"), F("tpfStartDate", "date"), F("tpfDays", "number")] },
-  { id: "hire", icon: "🤝", title: "tptHire", group: "tpgApps", fields: [F("tpfCompany"), F("tpfDirector"), F("tpfFullName"), F("tpfPosition"), F("tpfStartDate", "date"), F("tpfAddress"), F("tpfPhone")] },
-  { id: "resign", icon: "🚪", title: "tptResign", group: "tpgApps", fields: [F("tpfCompany"), F("tpfDirector"), F("tpfFullName"), F("tpfPosition"), F("tpfLastDate", "date")] },
-  { id: "application", icon: "✍️", title: "tptApplication", group: "tpgApps", fields: [F("tpfRecipient"), F("tpfFullName"), F("tpfAddress"), F("tpfPhone"), F("tpfContent", "area")] },
-  { id: "explanation", icon: "💬", title: "tptExplanation", group: "tpgApps", fields: [F("tpfCompany"), F("tpfDirector"), F("tpfFullName"), F("tpfPosition"), F("tpfWhat", "area")] },
-  { id: "service", icon: "🧾", title: "tptService", group: "tpgContracts", fields: [F("tpfCity"), F("tpfClient"), F("tpfContractor"), F("tpfService", "area"), F("tpfPrice"), F("tpfDeadline")] },
-  { id: "employment", icon: "💼", title: "tptEmployment", group: "tpgContracts", fields: [F("tpfCity"), F("tpfEmployer"), F("tpfEmployee"), F("tpfPosition"), F("tpfSalary"), F("tpfStartDate", "date")] },
-  { id: "rent", icon: "🏠", title: "tptRent", group: "tpgContracts", fields: [F("tpfCity"), F("tpfLandlord"), F("tpfTenant"), F("tpfAddress"), F("tpfRent"), F("tpfStartDate", "date"), F("tpfDeadline")] },
-  { id: "handover", icon: "📦", title: "tptHandover", group: "tpgActs", fields: [F("tpfCity"), F("tpfGiver"), F("tpfReceiver"), F("tpfItems", "area"), F("tpfContractRef")] },
-  { id: "works", icon: "✅", title: "tptWorks", group: "tpgActs", fields: [F("tpfCity"), F("tpfClient"), F("tpfContractor"), F("tpfWorks", "area"), F("tpfContractRef")] },
-  { id: "reference", icon: "📋", title: "tptReference", group: "tpgActs", fields: [F("tpfCompany"), F("tpfFullName"), F("tpfPosition"), F("tpfStartDate", "date"), F("tpfSalary"), F("tpfPurpose")] },
-  { id: "poa", icon: "🔏", title: "tptPoa", group: "tpgActs", fields: [F("tpfCity"), F("tpfPrincipal"), F("tpfPrincipalId"), F("tpfAgent"), F("tpfAgentId"), F("tpfPowers", "area"), F("tpfValidUntil", "date")] },
-  { id: "cv", icon: "👤", title: "tptCv", group: "tpgOther", fields: [F("tpfFullName"), F("tpfDesired"), F("tpfPhone"), F("tpfEmail"), F("tpfCity"), F("tpfExperience", "area"), F("tpfEducation", "area"), F("tpfSkills", "area"), F("tpfLanguages")] },
-  { id: "letter", icon: "✉️", title: "tptLetter", group: "tpgOther", fields: [F("tpfSender"), F("tpfRecipient"), F("tpfSubject"), F("tpfContent", "area")] },
-  { id: "minutes", icon: "🗒️", title: "tptMinutes", group: "tpgOther", fields: [F("tpfDate", "date"), F("tpfParticipants", "area"), F("tpfAgenda", "area"), F("tpfDecisions", "area")] },
+  { id: "leave", title: "tptLeave", group: "tpgApps", fields: [F("tpfCompany"), F("tpfDirector"), F("tpfFullName"), F("tpfPosition"), F("tpfStartDate", "date"), F("tpfDays", "number")] },
+  { id: "hire", title: "tptHire", group: "tpgApps", fields: [F("tpfCompany"), F("tpfDirector"), F("tpfFullName"), F("tpfPosition"), F("tpfStartDate", "date"), F("tpfAddress"), F("tpfPhone")] },
+  { id: "resign", title: "tptResign", group: "tpgApps", fields: [F("tpfCompany"), F("tpfDirector"), F("tpfFullName"), F("tpfPosition"), F("tpfLastDate", "date")] },
+  { id: "application", title: "tptApplication", group: "tpgApps", fields: [F("tpfRecipient"), F("tpfFullName"), F("tpfAddress"), F("tpfPhone"), F("tpfContent", "area")] },
+  { id: "explanation", title: "tptExplanation", group: "tpgApps", fields: [F("tpfCompany"), F("tpfDirector"), F("tpfFullName"), F("tpfPosition"), F("tpfWhat", "area")] },
+  { id: "service", title: "tptService", group: "tpgContracts", fields: [F("tpfCity"), F("tpfClient"), F("tpfContractor"), F("tpfService", "area"), F("tpfPrice"), F("tpfDeadline")] },
+  { id: "employment", title: "tptEmployment", group: "tpgContracts", fields: [F("tpfCity"), F("tpfEmployer"), F("tpfEmployee"), F("tpfPosition"), F("tpfSalary"), F("tpfStartDate", "date")] },
+  { id: "rent", title: "tptRent", group: "tpgContracts", fields: [F("tpfCity"), F("tpfLandlord"), F("tpfTenant"), F("tpfAddress"), F("tpfRent"), F("tpfStartDate", "date"), F("tpfDeadline")] },
+  { id: "handover", title: "tptHandover", group: "tpgActs", fields: [F("tpfCity"), F("tpfGiver"), F("tpfReceiver"), F("tpfItems", "area"), F("tpfContractRef")] },
+  { id: "works", title: "tptWorks", group: "tpgActs", fields: [F("tpfCity"), F("tpfClient"), F("tpfContractor"), F("tpfWorks", "area"), F("tpfContractRef")] },
+  { id: "reference", title: "tptReference", group: "tpgActs", fields: [F("tpfCompany"), F("tpfFullName"), F("tpfPosition"), F("tpfStartDate", "date"), F("tpfSalary"), F("tpfPurpose")] },
+  { id: "poa", title: "tptPoa", group: "tpgActs", fields: [F("tpfCity"), F("tpfPrincipal"), F("tpfPrincipalId"), F("tpfAgent"), F("tpfAgentId"), F("tpfPowers", "area"), F("tpfValidUntil", "date")] },
+  { id: "cv", title: "tptCv", group: "tpgOther", fields: [F("tpfFullName"), F("tpfDesired"), F("tpfPhone"), F("tpfEmail"), F("tpfCity"), F("tpfExperience", "area"), F("tpfEducation", "area"), F("tpfSkills", "area"), F("tpfLanguages")] },
+  { id: "letter", title: "tptLetter", group: "tpgOther", fields: [F("tpfSender"), F("tpfRecipient"), F("tpfSubject"), F("tpfContent", "area")] },
+  { id: "minutes", title: "tptMinutes", group: "tpgOther", fields: [F("tpfDate", "date"), F("tpfParticipants", "area"), F("tpfAgenda", "area"), F("tpfDecisions", "area")] },
 ];
 const GROUPS: TKey[] = ["tpgApps", "tpgContracts", "tpgActs", "tpgOther"];
 const VOICE_KINDS: { id: string; label: TKey }[] = [
@@ -83,9 +84,7 @@ export function TemplatesPage({ onNavigate }: { onNavigate: (path: string) => vo
               <div className="tpl-grid">
                 {list.map((x) => (
                   <button key={x.id} className="tpl-card" onClick={() => setOpen(x)}>
-                    <span className="tpl-ico" aria-hidden>
-                      {x.icon}
-                    </span>
+                    <FlexTileIcon name={x.id} />
                     <span className="tpl-name">{t(x.title)}</span>
                   </button>
                 ))}
@@ -115,7 +114,7 @@ function TemplateForm({ tpl, onClose, onNavigate }: { tpl: Tpl; onClose: () => v
       .map((f) => [f, (vals[f.k] ?? "").trim()] as const)
       .filter(([, v]) => v)
       .map(([f, v]) => (f.type === "area" && v.includes("\n") ? `• ${t(f.k)}:\n${v}` : `• ${t(f.k)}: ${f.type === "date" ? fmtDate(v) : v}`));
-    const text = `📄 ${t(tpl.title)}\n${lines.length ? lines.join("\n") : t("tpNoDetails")}`;
+    const text = `${t(tpl.title)}\n${lines.length ? lines.join("\n") : t("tpNoDetails")}`;
     composeInNewChat(text, tpl.id, onNavigate);
   };
 
@@ -128,7 +127,7 @@ function TemplateForm({ tpl, onClose, onNavigate }: { tpl: Tpl; onClose: () => v
             <IconX size={18} />
           </button>
           <h3>
-            {tpl.icon} {t(tpl.title)}
+            <FlexGlyph name={tpl.id} size={20} /> {t(tpl.title)}
           </h3>
         </div>
         <div className="tpl-form">
@@ -192,7 +191,7 @@ function VoiceDoc({ onNavigate }: { onNavigate: (p: string) => void }) {
     if (!body) return;
     rec.current?.stop();
     const label = t(VOICE_KINDS.find((k) => k.id === kind)!.label);
-    composeInNewChat(`🎙 ${t("tpVoiceTitle")} · ${label}\n\n${body}`, `voice:${kind}`, onNavigate);
+    composeInNewChat(`${t("tpVoiceTitle")} · ${label}\n\n${body}`, `voice:${kind}`, onNavigate);
   };
 
   return (

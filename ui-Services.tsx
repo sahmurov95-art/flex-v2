@@ -70,7 +70,7 @@ export function ServicesPanel({ onNavigate }: { onNavigate: (path: string) => vo
       </div>
 
       <div className={`svc-autopay${notAuto.length ? " warn" : ""}`}>
-        <b>💳 Biznes kartını bunlara avto-ödənişlə qoş</b>
+        <b>Biznes kartını bunlara avto-ödənişlə qoş</b>
         <p>Bunların hesabı vaxtında ödənməsə, Flex dayanır və ya əsas funksiya sönür:</p>
         <ul>
           {mustAuto.map((s) => (

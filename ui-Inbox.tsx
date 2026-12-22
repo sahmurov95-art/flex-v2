@@ -146,7 +146,7 @@ function ReplyBox({ m, onSent }: { m: SupportMessage; onSent: (text: string) => 
     <div className="inbox-reply">
       {analysis && (
         <details className="inbox-analysis" open>
-          <summary>🔍 Flex-in təhlili — yalnız sənə görünür</summary>
+          <summary>Flex-in təhlili — yalnız sənə görünür</summary>
           <pre>{analysis}</pre>
         </details>
       )}

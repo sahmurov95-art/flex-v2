@@ -231,7 +231,7 @@ export function AssistantProfileEditor({ keyId, keyName, onClose }: { keyId: str
         )}
         <div className="row" style={{ alignItems: "center", gap: 10 }}>
           <button className={`btn ${voice && voice.state !== "closed" && voice.state !== "error" ? "btn-primary" : "btn-secondary"}`} onClick={voiceTest}>
-            {voice && voice.state !== "closed" && voice.state !== "error" ? "Zəngi bitir" : "🎙 Səslə sına"}
+            {voice && voice.state !== "closed" && voice.state !== "error" ? "Zəngi bitir" : "Səslə sına"}
           </button>
           {voice && (
             <span className="faint" style={{ fontSize: 13 }}>

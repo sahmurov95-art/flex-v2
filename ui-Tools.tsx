@@ -7,6 +7,7 @@
  *    / text are placed by dragging and resized with the corner handle.
  */
 import { useEffect, useRef, useState } from "react";
+import { FlexGlyph } from "./ui-FlexIcons";
 import { useApp } from "./state";
 import { session } from "./lib-api";
 import { deliverFile } from "./lib-files";
@@ -997,9 +998,9 @@ function Sign() {
   return (
     <div className="tl-body">
       <div className="tl-sign-bar">
-        <button className="chip sm" onClick={() => setPad(true)}>✍️ {t("tlSig")}</button>
-        <button className="chip sm" onClick={() => { const p = textPng(today()); add(p.src, p.ratio, 0.22); }}>📅 {t("tlDate")}</button>
-        <button className="chip sm" onClick={() => setStampOpen(true)}>🔵 {t("tlStamp")}</button>
+        <button className="chip sm" onClick={() => setPad(true)}><FlexGlyph name="signature" size={15} /> {t("tlSig")}</button>
+        <button className="chip sm" onClick={() => { const p = textPng(today()); add(p.src, p.ratio, 0.22); }}><FlexGlyph name="date" size={15} /> {t("tlDate")}</button>
+        <button className="chip sm" onClick={() => setStampOpen(true)}><FlexGlyph name="stamp" size={15} /> {t("tlStamp")}</button>
         <button className="chip sm" onClick={() => { const s = prompt(t("tlTextPrompt")); if (s?.trim()) { const p = textPng(s.trim(), "#111", 48); add(p.src, p.ratio, 0.35); } }}>T {t("tlText")}</button>
       </div>
       <div className="tl-pager">

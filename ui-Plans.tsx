@@ -154,7 +154,7 @@ export function PlansSection() {
         <>
           {cat.providers.card && cat.providers.local && (
             <div className="pay-method segmented">
-              {cat.providers.card && <button className={method === "card" ? "on" : ""} onClick={() => setMethod("card")}>💳 Kart ($)</button>}
+              {cat.providers.card && <button className={method === "card" ? "on" : ""} onClick={() => setMethod("card")}>Kart ($)</button>}
               {cat.providers.local && <button className={method === "local" ? "on" : ""} onClick={() => setMethod("local")}>🇦🇿 Kart (₼)</button>}
             </div>
           )}
