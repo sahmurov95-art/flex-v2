@@ -3129,3 +3129,7 @@ html.sb-moving .topbar-pill .icon-btn { background: transparent !important; }
 .cast-input { height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 0 12px; font: inherit; font-size: 16px; }
 .cast-agree { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.4; color: var(--text-2); }
 .cast-agree input { margin-top: 2px; width: 18px; height: 18px; flex: none; accent-color: #8b5cf6; }
+
+/* InlineVideo cover layer: the poster stays on top until real frames move (no black card on iPhone) */
+.iv-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; opacity: 1; transition: opacity 0.3s ease; }
+.iv-cover.gone { opacity: 0; }

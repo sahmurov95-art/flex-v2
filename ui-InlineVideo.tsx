@@ -27,6 +27,13 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
   const userTook = useRef(false);
   const visible = useRef(false);
   const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
+  // Never a black card (owner 2026-12-22 'videolar ilk qaralmasın'): iPhone hides the poster the moment play() is
+  // called and shows BLACK until the first frame has arrived (long on a slow network, forever in Low Power Mode where
+  // autoplay is refused). So cards without controls keep the cover picture as a separate layer on top and only
+  // fade it out once real frames are moving.
+  const cover = !controls && !!poster;
+  const [moving, setMoving] = useState(false);
+  const [coverOk, setCoverOk] = useState(true);
 
   useEffect(() => {
     const v = ref.current;
@@ -69,10 +76,11 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
       stop(v);
       v.removeAttribute("src");
       v.load(); // releases the decoder and the buffered data
+      setMoving(false); // the cover comes back over the emptied player
     }
   }, [near, src]);
 
-  return (
+  const player = (
     <video
       ref={ref}
       poster={poster}
@@ -89,6 +97,15 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
         }
       }}
       onPause={(e) => playing.delete(e.currentTarget)}
+      onTimeUpdate={cover && !moving ? (e) => e.currentTarget.currentTime > 0.15 && setMoving(true) : undefined}
+      onCanPlay={(e) => visible.current && !userTook.current && e.currentTarget.paused && tryPlay(e.currentTarget)}
     />
+  );
+  if (!cover || !coverOk) return player;
+  return (
+    <>
+      {player}
+      <img className={`iv-cover${moving ? " gone" : ""}`} src={poster} alt="" decoding="async" onError={() => setCoverOk(false)} />
+    </>
   );
 }
