@@ -3047,3 +3047,14 @@ button.feed-act.ava { background: none; border: 0; padding: 0; }
 .feed-cm-voice.on .feed-cm-wave i:nth-child(3n) { animation-delay: .3s; }
 @keyframes wave { 50% { transform: scaleY(.45); } }
 .feed-cm-transcript { opacity: .75; font-size: 13px !important; }
+/* Explore → Mənimkilər → 'Qazan' (creator rewards, credits only) */
+.ex-earn { margin: 6px 16px 18px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(135deg, rgba(139,92,246,.18), rgba(59,130,246,.12)); border: 1px solid rgba(139,92,246,.35); }
+.ex-earn-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ex-earn-head strong { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; }
+.ex-earn-head span { font-size: 12.5px; opacity: .8; font-variant-numeric: tabular-nums; }
+.ex-earn-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); margin: 10px 0 8px; overflow: hidden; }
+.ex-earn-bar i { display: block; height: 100%; background: linear-gradient(90deg, #8b5cf6, #3b82f6); border-radius: 3px; }
+.ex-earn-rules { margin: 0; padding: 0 0 0 18px; font-size: 13px; line-height: 1.6; opacity: .9; }
+.ex-earn-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.ex-earn-foot span { font-size: 12.5px; opacity: .75; }
+.ex-earn-note { margin: 8px 0 0; font-size: 11.5px; opacity: .55; }

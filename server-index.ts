@@ -32,6 +32,7 @@ import { financeRouter } from "./server-finance.ts";
 import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter, getBilling } from "./server-billing.ts";
 import { feedRouter } from "./server-feed.ts";
+import { rewardsRouter, startRewards } from "./server-rewards.ts";
 import { startFeedModeration } from "./server-feedmod.ts";
 import { showcaseRouter } from "./server-showcase.ts";
 import { supportRouter } from "./server-support.ts";
@@ -81,6 +82,7 @@ async function main() {
   const bootAt = new Date();
   setTimeout(() => void recoverVideoJobs(bootAt), 3 * 60_000);
   startFeedModeration();
+  startRewards();
   setTimeout(() => void setupTelegram(), 15_000); // Telegram bot webhook (only when TELEGRAM_BOT_TOKEN is set)
 
   const app = express();
@@ -152,6 +154,7 @@ async function main() {
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());
   app.use("/api/feed", feedRouter());
+  app.use("/api/rewards", rewardsRouter());
   app.use("/api/support", supportRouter());
   app.use("/api/memory", memoryRouter());
   app.use("/api/knowledge", knowledgeRouter());

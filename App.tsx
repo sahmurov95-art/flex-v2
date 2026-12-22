@@ -130,6 +130,29 @@ export function App() {
   const [booting, setBooting] = useState(true);
   const [tool, setTool] = useState<null | "files" | "menu" | "outline" | "find">(null);
   const [usageTick, setUsageTick] = useState(0);
+  // invite link (?ref=CODE): remembered until the person is signed in, then claimed once (server checks: new
+  // account only, never yourself)
+  useEffect(() => {
+    try {
+      const m = location.search.match(/[?&]ref=([A-Za-z0-9]{4,16})/);
+      if (m) localStorage.setItem("flex.ref", m[1]);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (!user) return;
+    let code: string | null = null;
+    try {
+      code = localStorage.getItem("flex.ref");
+    } catch {}
+    if (!code) return;
+    void api("/rewards/claim", { method: "POST", body: { code } })
+      .catch(() => {})
+      .finally(() => {
+        try {
+          localStorage.removeItem("flex.ref");
+        } catch {}
+      });
+  }, [user]);
   useEffect(() => {
     const bump = () => setUsageTick((n) => n + 1);
     window.addEventListener("flex:usage", bump);

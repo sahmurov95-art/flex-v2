@@ -18,6 +18,7 @@ import { notify } from "./server-push.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { guessCategory } from "./lib-showcase.ts";
 import { ensurePoster } from "./server-growth.ts";
+import { rewardRemix } from "./server-rewards.ts";
 import { concatClips, faststart, lastFrame, needsFaststart, probeClip } from "./server-videotools.ts";
 
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
@@ -903,6 +904,8 @@ async function completeJob(ctx: JobCtx, mediaUrl: string, used: string, duration
     meta: { engine: used, ...(ctx.aspect ? { aspectRatio: ctx.aspect } : {}), ...(ctx.extendSrc ? { extended: true } : {}) },
   });
   await q("update video_jobs set status = 'done', media_url = $2, message_id = $3 where id = $1", [ctx.id, finalUrl, msg.id]).catch(() => {});
+  // creator reward: a finished video with the same prompt as someone's live Lent post (not for extensions)
+  if (!ctx.extendSrc) void rewardRemix(ctx.userId, ctx.prompt, ctx.id).catch(() => {});
   // Warm it up so the card opens at once: index moved to the front + cached + poster made.
   const fid = mediaIdOf(finalUrl);
   if (fid) void loadMedia(fid).then(() => ensurePoster(fid)).catch(() => {});

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TKey } from "./lib-i18n";
 import { useApp } from "./state";
 import { api } from "./lib-api";
+import { copyText } from "./lib-ux";
 import { FlexMark } from "./ui-Logo";
 import { IconBookmark, IconArrowUp, IconStar, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
 import { FeatureToggle, reloadShowcase, useShowcase } from "./ui-Showcase";
@@ -186,7 +187,7 @@ export function ExploreHome({
     ["base", IconFolder, "exBase", "/base"],
   ];
   const ideas = tab === "mine" ? [] : IDEAS[tab] ?? [];
-  const tabs: Array<[string, TKey]> = loggedIn && ((mine && mine.length) || saved.length || liked.length) ? [["mine", "exTabMine"], ...TABS] : TABS;
+  const tabs: Array<[string, TKey]> = loggedIn ? [["mine", "exTabMine"], ...TABS] : TABS; // 'Mənimkilər' also holds the Earn card
   // Real results: every featured one on Popular, the rest in their own tab (category set when featured).
   // Popular = EVERY real result, the admin's ★ picks first (owner 2026-12-22 'nə düzəlibsə hamısı orada olsun').
   const made =
@@ -392,6 +393,7 @@ export function ExploreHome({
           </div>
         </section>
       )}
+      {tab === "mine" && loggedIn && <EarnCard />}
       {/* Videos on top, images below — never mixed (owner 2026-12-22 'şəkil video ayrı, alt-üst olsun') */}
       {(["video", "image", "code"] as const).map((k) => {
         const mineK = tab === "mine" ? (mine ?? []).map((it, idx) => ({ it, idx })).filter((x) => x.it.kind === k) : [];
@@ -628,5 +630,49 @@ function Seg({ label, value, options, onPick }: { label: string; value: string; 
         ))}
       </div>
     </div>
+  );
+}
+
+
+/** 'Qazan' — invite link + what the creator earned this month (credits only; rules come from the server). */
+function EarnCard() {
+  const { t, toast } = useApp();
+  const [d, setD] = useState<{ code: string; month: number; cap: number; friends: number; on: boolean; rules: { remix: number; views1000: number; referral: number } } | null>(null);
+  useEffect(() => {
+    void api<NonNullable<typeof d>>("/rewards/me").then(setD).catch(() => {});
+  }, []);
+  if (!d || !d.on) return null;
+  const link = `${location.origin}/?ref=${d.code}`;
+  const share = async () => {
+    const nav = navigator as Navigator & { share?: (x: object) => Promise<void> };
+    if (nav.share) return void nav.share({ title: "Flex", text: t("rwShareText"), url: link }).catch(() => {});
+    copyText(link);
+    toast(t("rwCopied"));
+  };
+  const pct = Math.min(100, Math.round((d.month / Math.max(1, d.cap)) * 100));
+  return (
+    <section className="ex-earn">
+      <div className="ex-earn-head">
+        <strong>
+          <IconSparkle size={15} /> {t("rwTitle")}
+        </strong>
+        <span>{t("rwMonth").replace("{n}", String(d.month)).replace("{m}", String(d.cap))}</span>
+      </div>
+      <div className="ex-earn-bar">
+        <i style={{ width: `${pct}%` }} />
+      </div>
+      <ul className="ex-earn-rules">
+        <li>{t("rwRuleRemix").replace("{n}", String(d.rules.remix))}</li>
+        <li>{t("rwRuleViews").replace("{n}", String(d.rules.views1000))}</li>
+        <li>{t("rwRuleRef").replace("{n}", String(d.rules.referral))}</li>
+      </ul>
+      <div className="ex-earn-foot">
+        <button type="button" className="btn btn-primary" onClick={() => void share()}>
+          {t("rwInvite")}
+        </button>
+        <span>{t("rwFriends").replace("{n}", String(d.friends))}</span>
+      </div>
+      <p className="ex-earn-note">{t("rwNote")}</p>
+    </section>
   );
 }

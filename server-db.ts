@@ -219,6 +219,20 @@ create table if not exists feed_saves (
 );
 create index if not exists feed_saves_user_idx on feed_saves (user_id, created_at desc);
 create index if not exists feed_likes_user_idx on feed_likes (user_id, created_at desc);
+-- Creator rewards (server-rewards.ts): credits only, unique ref = never paid twice
+create table if not exists reward_events (
+  id         bigserial primary key,
+  user_id    uuid not null references users(id) on delete cascade,
+  kind       text not null,
+  credits    integer not null,
+  ref        text not null unique,
+  created_at timestamptz not null default now()
+);
+create index if not exists reward_events_user_idx on reward_events (user_id, created_at desc);
+create index if not exists reward_events_month_idx on reward_events (created_at);
+alter table users add column if not exists ref_code text;
+create unique index if not exists users_ref_code_idx on users (ref_code) where ref_code is not null;
+alter table users add column if not exists referred_by uuid references users(id) on delete set null;
 alter table showcase add column if not exists completes integer not null default 0;
 alter table showcase add column if not exists uses integer not null default 0;
 create table if not exists feed_views (
