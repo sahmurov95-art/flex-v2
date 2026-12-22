@@ -1,0 +1,266 @@
+/**
+ * Explore / home page (owner 2026-12-22 'main page like fal, in our design'): a big prompt box over a violet glow,
+ * tool icons, category tabs with ready ideas and real Flex results (showcase), a "new" promo card, plans and shortcut
+ * tiles. The same page is the public landing top (signed out → prompt is kept and sign-up opens) and the signed-in
+ * home (#/explore; swipe right → chat, swipe left in an empty chat → here).
+ */
+import { useRef, useState } from "react";
+import type { TKey } from "./lib-i18n";
+import { useApp } from "./state";
+import { FlexMark } from "./ui-Logo";
+import { IconArrowUp, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
+import { useShowcase } from "./ui-Showcase";
+
+export type ExploreMode = "chat" | "image" | "video" | "code";
+
+interface Idea {
+  t: TKey;
+  p: TKey;
+  kind: ExploreMode;
+  hue: number;
+}
+const IDEAS: Record<string, Idea[]> = {
+  popular: [
+    { t: "exC1t", p: "exC1p", kind: "video", hue: 265 },
+    { t: "exC3t", p: "exC3p", kind: "image", hue: 12 },
+    { t: "exC2t", p: "exC2p", kind: "image", hue: 200 },
+    { t: "exC10t", p: "exC10p", kind: "video", hue: 30 },
+    { t: "exC4t", p: "exC4p", kind: "code", hue: 150 },
+  ],
+  ads: [
+    { t: "exC5t", p: "exC5p", kind: "video", hue: 28 },
+    { t: "exC6t", p: "exC6p", kind: "video", hue: 340 },
+    { t: "exC2t", p: "exC2p", kind: "image", hue: 200 },
+    { t: "exC7t", p: "exC7p", kind: "image", hue: 38 },
+  ],
+  fashion: [
+    { t: "exC8t", p: "exC8p", kind: "image", hue: 280 },
+    { t: "exC9t", p: "exC9p", kind: "video", hue: 22 },
+    { t: "exC3t", p: "exC3p", kind: "image", hue: 12 },
+  ],
+  nature: [
+    { t: "exC10t", p: "exC10p", kind: "video", hue: 30 },
+    { t: "exC11t", p: "exC11p", kind: "image", hue: 20 },
+    { t: "exC13t", p: "exC13p", kind: "video", hue: 205 },
+  ],
+  chars: [
+    { t: "exC12t", p: "exC12p", kind: "image", hue: 45 },
+    { t: "exC13t", p: "exC13p", kind: "video", hue: 205 },
+  ],
+};
+const TABS: Array<[string, TKey]> = [
+  ["popular", "exTabPopular"],
+  ["ads", "exTabAds"],
+  ["fashion", "exTabFashion"],
+  ["nature", "exTabNature"],
+  ["chars", "exTabChars"],
+];
+const KIND_ICON = { chat: IconChat, image: IconImage, video: IconVideo, code: IconCode } as const;
+const KIND_LABEL: Record<ExploreMode, TKey> = { chat: "exModeAuto", image: "exModeImage", video: "exModeVideo", code: "exModeCode" };
+
+export function ExploreHome({
+  loggedIn,
+  onStart,
+  onNavigate,
+}: {
+  loggedIn: boolean;
+  /** Send the prompt: signed in → a new chat in that mode; signed out → keep it and open sign-up. */
+  onStart: (text: string, mode: ExploreMode) => void;
+  /** Open a screen (signed out: sign-up). */
+  onNavigate: (path: string) => void;
+}) {
+  const { t, user } = useApp();
+  const [text, setText] = useState("");
+  const [mode, setMode] = useState<ExploreMode>("chat");
+  const [tab, setTab] = useState("popular");
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const showcase = useShowcase();
+  const plan = (user as { plan?: string } | null)?.plan ?? "free";
+  const credits = (user as { credits?: number } | null)?.credits ?? 0;
+
+  const pick = (p: string, kind: ExploreMode) => {
+    setText(p);
+    setMode(kind);
+    requestAnimationFrame(() => {
+      ta.current?.focus();
+      ta.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
+  const submit = () => {
+    const v = text.trim();
+    if (!v) return ta.current?.focus();
+    onStart(v, mode);
+  };
+
+  const tools: Array<[string, typeof IconChat, TKey, string]> = [
+    ["video", IconVideo, "exModeVideo", ""],
+    ["image", IconImage, "exModeImage", ""],
+    ["code", IconCode, "exModeCode", ""],
+    ["voice", IconMic, "exVoice", "voice"],
+    ["docs", IconFile, "exDocs", "/templates"],
+    ["tools", IconGrid, "exTools", "/tools"],
+    ["base", IconFolder, "exBase", "/base"],
+  ];
+  const ideas = IDEAS[tab] ?? [];
+  const made = tab === "popular" ? (showcase ?? []).slice(0, 6) : [];
+
+  return (
+    <div className="ex">
+      <section className="ex-hero">
+        <div className="ex-glow" aria-hidden />
+        <h1 className="ex-title">{t("exTitle")}</h1>
+        <p className="ex-sub">{t("exSub")}</p>
+        <div className="ex-box">
+          <textarea
+            ref={ta}
+            rows={2}
+            value={text}
+            placeholder={t("exPlaceholder")}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <div className="ex-box-bar">
+            <div className="ex-modes" role="tablist">
+              {(Object.keys(KIND_LABEL) as ExploreMode[]).map((k) => {
+                const I = KIND_ICON[k];
+                return (
+                  <button key={k} type="button" role="tab" aria-selected={mode === k} className={`ex-mode${mode === k ? " on" : ""}`} onClick={() => setMode(k)}>
+                    <I size={14} /> {t(KIND_LABEL[k])}
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" className="send-btn ex-send" aria-label={t("send")} disabled={!text.trim()} onClick={submit}>
+              <IconArrowUp size={18} />
+            </button>
+          </div>
+        </div>
+        <div className="ex-meta">
+          <IconSparkle size={13} />
+          {loggedIn ? (
+            <>
+              <span>{plan === "free" ? t("tierFree") : plan.charAt(0).toUpperCase() + plan.slice(1)}</span>
+              {credits > 0 && <span className="faint">· {t("exCredits", { n: credits })}</span>}
+            </>
+          ) : (
+            <span>{t("exFreeLine")}</span>
+          )}
+        </div>
+      </section>
+
+      <nav className="ex-tools" aria-label="Flex">
+        {tools.map(([k, I, label, path]) => (
+          <button
+            key={k}
+            type="button"
+            className="ex-tool"
+            onClick={() => {
+              if (k === "video" || k === "image" || k === "code") {
+                setMode(k as ExploreMode);
+                ta.current?.focus();
+              } else onNavigate(path);
+            }}
+          >
+            <span className="ex-tool-ico">
+              <I size={22} />
+            </span>
+            <span>{t(label)}</span>
+          </button>
+        ))}
+      </nav>
+
+      <div className="ex-tabs" role="tablist">
+        {TABS.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`ex-tab${tab === id ? " on" : ""}`} onClick={() => setTab(id)}>
+            {t(label)}
+          </button>
+        ))}
+      </div>
+
+      <div className="ex-cards">
+        {made.map((it) => (
+          <button key={it.id} type="button" className="ex-card" onClick={() => pick(it.prompt, it.kind)}>
+            <div className="ex-card-media">
+              {it.kind === "video" ? <video src={it.media_url} muted loop playsInline autoPlay preload="metadata" /> : <img src={it.media_url} alt="" loading="lazy" />}
+              <span className="ex-made">
+                <FlexMark size={12} /> {t("exMade")}
+              </span>
+            </div>
+            <div className="ex-card-foot">
+              <span className="ex-card-title">{it.prompt}</span>
+              <span className="ex-kind">
+                {it.kind === "video" ? <IconVideo size={13} /> : <IconImage size={13} />} {t(KIND_LABEL[it.kind])}
+              </span>
+            </div>
+          </button>
+        ))}
+        {ideas.map((c) => {
+          const I = KIND_ICON[c.kind];
+          return (
+            <button key={c.t + tab} type="button" className="ex-card" onClick={() => pick(t(c.p), c.kind)}>
+              <div className="ex-card-media ex-art" style={{ ["--h" as string]: String(c.hue) }}>
+                <I size={34} />
+                <p>{t(c.p)}</p>
+              </div>
+              <div className="ex-card-foot">
+                <span className="ex-card-title">{t(c.t)}</span>
+                <span className="ex-kind">
+                  <I size={13} /> {t(KIND_LABEL[c.kind])}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <section className="ex-promo">
+        <span className="ex-promo-tag">{t("exPromoTag")}</span>
+        <h2>{t("exPromoTitle")}</h2>
+        <p>{t("exPromoText")}</p>
+        <button type="button" className="btn btn-primary" onClick={() => pick(t("exC1p"), "video")}>
+          {t("exPromoBtn")}
+        </button>
+      </section>
+
+      {plan !== "ultra" && (
+        <section className="ex-plans">
+          <span className="ex-plans-ico">
+            <IconZap size={18} />
+          </span>
+          <div>
+            <strong>{t("exPlansTitle")}</strong>
+            <p>{t("exPlansText")}</p>
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={() => onNavigate("/settings/credits")}>
+            {t("exPlansBtn")}
+          </button>
+        </section>
+      )}
+
+      <div className="ex-grid">
+        {(
+          [
+            ["/templates", IconFile, "exDocs", "exGridTemplates"],
+            ["/base", IconFolder, "exBase", "exGridBase"],
+            ["/library", IconImage, "exLibrary", "exGridLibrary"],
+            ["/tools", IconGrid, "exTools", "exGridTools"],
+          ] as Array<[string, typeof IconChat, TKey, TKey]>
+        ).map(([path, I, a, b]) => (
+          <button key={path} type="button" className="ex-tile" onClick={() => onNavigate(path)}>
+            <span className="ex-tile-ico">
+              <I size={18} />
+            </span>
+            <strong>{t(a)}</strong>
+            <span>{t(b)}</span>
+          </button>
+        ))}
+      </div>
+      {loggedIn && <p className="ex-hint">{t("exSwipeHint")}</p>}
+    </div>
+  );
+}

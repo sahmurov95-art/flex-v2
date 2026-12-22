@@ -37,6 +37,7 @@ const ChatMenu = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.C
 const OutlineSheet = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.OutlineSheet })));
 const FindBar = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.FindBar })));
 const UsageRing = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.UsageRing })));
+const ExploreHome = lazy(() => import("./ui-Explore").then((m) => ({ default: m.ExploreHome })));
 const ToolsPage = lazy(() => import("./ui-Tools").then((m) => ({ default: m.ToolsPage })));
 const TemplatesPage = lazy(() => import("./ui-Templates").then((m) => ({ default: m.TemplatesPage })));
 const BasePage = lazy(() => import("./ui-Base").then((m) => ({ default: m.BasePage })));
@@ -63,6 +64,7 @@ type Route =
   | { name: "templates" }
   | { name: "base" }
   | { name: "tools" }
+  | { name: "explore" }
   | { name: "project"; id: string };
 
 function parseRoute(): Route {
@@ -74,6 +76,7 @@ function parseRoute(): Route {
   if (h === "/templates") return { name: "templates" };
   if (h === "/base") return { name: "base" };
   if (h === "/tools") return { name: "tools" };
+  if (h === "/explore") return { name: "explore" };
   const pm = h.match(/^\/p\/([0-9a-f-]{36})$/i);
   if (pm) return { name: "project", id: pm[1] };
   if (h === "/admin") return { name: "settings", section: "admin" };
@@ -177,6 +180,29 @@ export function App() {
       if (session.token) api<{ user: User }>("/auth/me").then((r) => setUser(r.user)).catch(() => {});
     } else toast(t("verifyLinkBad"));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Signed in + app opened on the plain home ("/") → Explore is the main page (owner 2026-12-22). A prompt kept from
+  // the signed-out page (flex.compose) goes straight to the chat in its mode instead.
+  const launched = useRef(false);
+  useEffect(() => {
+    if (!user || launched.current) return;
+    launched.current = true;
+    if (location.hash && location.hash !== "#" && location.hash !== "#/") return;
+    let job: { mode?: string } | null = null;
+    try {
+      job = JSON.parse(sessionStorage.getItem("flex.compose") || "null");
+    } catch {
+      job = null;
+    }
+    if (job) {
+      if (job.mode === "image" || job.mode === "video") {
+        history.replaceState(null, "", `#/?mode=${job.mode}`);
+        setRoute(parseRoute());
+      }
+      return;
+    }
+    history.replaceState(null, "", "#/explore");
+    setRoute(parseRoute());
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
   const routeKey = route.name === "chat" ? `chat:${route.id}` : route.name;
   useEffect(() => setTool(null), [routeKey]);
   useEffect(() => setUsageTick((n) => n + 1), [user?.credits]);
@@ -324,6 +350,7 @@ export function App() {
       : r.name === "templates" ? ""
       : r.name === "base" ? ""
       : r.name === "tools" ? ""
+      : r.name === "explore" ? "" // Explore ⇄ chat: swipe right on Explore opens the chat
       : null;
   const swipeBack = () => {
     const parent = parentOf(route);
@@ -336,6 +363,11 @@ export function App() {
   const swipeForward = () => {
     const next = fwdStack.current.pop();
     if (!next) {
+      // Empty new chat: swipe left opens Explore (owner 2026-12-22 'yana sürüşdürəndə keçək').
+      if (route.name === "chat" && !route.id) {
+        navigate("/explore");
+        return;
+      }
       // In a chat, swipe left opens your library of images and videos.
       if (route.name === "chat") {
         libFrom.current = (location.hash || "#/").replace(/^#/, "").replace(/^\/$/, "");
@@ -559,7 +591,7 @@ export function App() {
           ) : (
             <span style={{ width: 36 }} />
           )}
-          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "tools" ? "" : title}</div>
+          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "tools" || route.name === "explore" ? "" : title}</div>
           {route.name === "chat" && (
             <Suspense fallback={null}>
               <UsageRing tick={usageTick} />
@@ -676,6 +708,32 @@ export function App() {
         {route.name === "settings" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
             <Settings section={route.section} onNavigate={navigate} onLogout={logout} />
+          </Suspense>
+        ) : route.name === "explore" ? (
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <div className="scroll ex-page">
+              <ExploreHome
+                loggedIn
+                onNavigate={navigate}
+                onStart={(text, mode) => {
+                  const paidMedia = mode === "image" || mode === "video";
+                  if (paidMedia && user && !user.isAdmin && user.plan === "free") {
+                    try {
+                      sessionStorage.setItem("flex.planFocus", "plus");
+                    } catch {
+                      /* ignore */
+                    }
+                    return navigate("/settings/credits");
+                  }
+                  try {
+                    sessionStorage.setItem("flex.compose", JSON.stringify({ text, mode }));
+                  } catch {
+                    /* ignore */
+                  }
+                  navigate(paidMedia ? `/?mode=${mode}` : "");
+                }}
+              />
+            </div>
           </Suspense>
         ) : route.name === "tools" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>

@@ -194,7 +194,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   // Templates / voice-to-document open a new chat that sends a ready message (sessionStorage flex.compose).
   useEffect(() => {
     if (conversationId) return;
-    let job: { text?: string; template?: string } | null = null;
+    let job: { text?: string; template?: string; mode?: string } | null = null;
     try {
       job = JSON.parse(sessionStorage.getItem("flex.compose") || "null");
       sessionStorage.removeItem("flex.compose");
@@ -203,7 +203,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     }
     if (!job?.text) return;
     const j = job;
-    setTimeout(() => sendRef.current(j.text!, { template: j.template }), 60); // no cleanup: StrictMode re-runs effects
+    // Explore → "Kod" mode asks for code (paid plans; the server routes code to the auto-coder).
+    const extra = j.template ? { template: j.template } : j.mode === "code" && user && user.plan !== "free" ? { code: true } : {};
+    setTimeout(() => sendRef.current(j.text!, extra), 60); // no cleanup: StrictMode re-runs effects
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const on = (e: Event) => sendRef.current(String((e as CustomEvent<string>).detail ?? ""));

@@ -9,6 +9,7 @@ import { FlexMark } from "./ui-Logo";
 import { IconCheck, IconCode, IconPaperclip, IconGlobe, IconImage, IconMic, IconBranch, IconPencil, IconVideo } from "./ui-Icons";
 import type { PublicPlan } from "./ui-Plans";
 import { ShowcaseStrip, useShowcase } from "./ui-Showcase";
+import { ExploreHome } from "./ui-Explore";
 
 /** Public home page for visitors who are not signed in (also what Creem/Google reviewers see). */
 export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void }) {
@@ -69,19 +70,28 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
         </button>
       </header>
 
-      <section className="lp-hero">
-        <FlexMark size={64} glow />
-        <h1>{t("lpHero2Title")}</h1>
-        <p>{t("lpHero2Text")}</p>
-        <div className="lp-cta">
-          <button className="btn btn-primary lg" onClick={() => onAuth("signup")}>
-            {t("lpStart")}
-          </button>
-          <button className="btn btn-secondary lg" onClick={() => document.getElementById("plans")?.scrollIntoView({ behavior: "smooth" })}>
-            {t("lpSeePlans")}
-          </button>
-        </div>
-      </section>
+      {/* Explore-style top (owner 2026-12-22): prompt box, tools, ideas, real Flex results. The prompt is kept
+          (sessionStorage flex.compose) and sent right after sign-up. */}
+      <ExploreHome
+        loggedIn={false}
+        onStart={(text, mode) => {
+          try {
+            sessionStorage.setItem("flex.compose", JSON.stringify({ text, mode }));
+          } catch {
+            /* private mode */
+          }
+          onAuth("signup");
+        }}
+        onNavigate={() => onAuth("signup")}
+      />
+      <div className="lp-cta lp-cta-under">
+        <button className="btn btn-primary lg" onClick={() => onAuth("signup")}>
+          {t("lpStart")}
+        </button>
+        <button className="btn btn-secondary lg" onClick={() => document.getElementById("plans")?.scrollIntoView({ behavior: "smooth" })}>
+          {t("lpSeePlans")}
+        </button>
+      </div>
 
       <section className="lp-section" id="capabilities">
         <h2>{t("lpCoreTitle")}</h2>
@@ -126,7 +136,6 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
         </div>
       </section>
 
-      <LandingShowcase title={t("lpShowcase")} />
 
       <section className="lp-section" id="plans">
         <h2>{t("lpPricingTitle")}</h2>
