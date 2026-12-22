@@ -8,9 +8,10 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./lib-api";
 import { copyText, haptic } from "./lib-ux";
+import { mediaAudio } from "./lib-sound";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconArrowUp, IconChat, IconFlag, IconHeart, IconPlay, IconShare, IconSparkle, IconTrash, IconVolume, IconVolumeOff, IconX } from "./ui-Icons";
+import { IconArrowUp, IconChat, IconFlag, IconHeart, IconPencil, IconPlay, IconShare, IconSparkle, IconTrash, IconVolume, IconVolumeOff, IconX } from "./ui-Icons";
 
 export interface FeedPost {
   message_id: string;
@@ -133,10 +134,12 @@ export function Feed({
     window.addEventListener("popstate", pop);
     window.addEventListener("keydown", key);
     document.documentElement.classList.add("feed-open");
+    mediaAudio(true); // sound even with the silent switch on, like TikTok
     return () => {
       window.removeEventListener("popstate", pop);
       window.removeEventListener("keydown", key);
       document.documentElement.classList.remove("feed-open");
+      mediaAudio(false);
     };
   }, []);
   const close = () => history.back();
@@ -462,18 +465,41 @@ function Profile({ ownerId, onClose, onPick }: { ownerId: string; onClose: () =>
   );
 }
 
-type Cm = { id: string; text: string; at: string; name: string; avatar?: string | null; userId: string | null };
+type Cm = { id: string; text: string; at: string; name: string; avatar?: string | null; userId: string | null; edited?: boolean; tr?: string | null };
 
 function Comments({ messageId, onClose, onCount }: { messageId: string; onClose: () => void; onCount: (delta: number) => void }) {
-  const { t, user, toast } = useApp();
+  const { t, user, toast, lang } = useApp();
   const [items, setItems] = useState<Cm[] | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [orig, setOrig] = useState<Set<string>>(() => new Set()); // comments shown in their original language
+  const [kb, setKb] = useState(0); // keyboard height — the panel rides above it so you see what you type
   useEffect(() => {
-    api<{ items: Cm[] }>(`/feed/comments/${messageId}`)
-      .then((r) => setItems(r.items))
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+    };
+  }, []);
+  useEffect(() => {
+    api<{ items: Cm[] }>(`/feed/comments/${messageId}?lang=${lang}`)
+      .then((r) => {
+        setItems(r.items);
+        // other people's comments → translate into my language once (cached on the server)
+        const need = r.items.filter((c) => c.tr == null && c.userId !== user?.id).map((c) => c.id);
+        if (need.length)
+          void api<{ items: Record<string, string> }>("/feed/comments-translate", { method: "POST", body: { lang, ids: need } })
+            .then((tr) => setItems((cur) => (cur ?? []).map((c) => (tr.items[c.id] ? { ...c, tr: tr.items[c.id] } : c))))
+            .catch(() => {});
+      })
       .catch(() => setItems([]));
-  }, [messageId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messageId, lang]);
   const send = async () => {
     const v = text.trim();
     if (!v || busy) return;
@@ -489,7 +515,20 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
       setBusy(false);
     }
   };
+  const saveEdit = async () => {
+    if (!editing) return;
+    const v = editing.text.trim();
+    if (!v) return;
+    try {
+      await api(`/feed/comments/${editing.id}`, { method: "PATCH", body: { text: v } });
+      setItems((x) => (x ?? []).map((c) => (c.id === editing.id ? { ...c, text: v, tr: null, edited: true } : c)));
+      setEditing(null);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
   const remove = async (c: Cm) => {
+    if (!window.confirm(t("feedDeleteConfirm"))) return;
     await api(`/feed/comments/${c.id}`, { method: "DELETE" }).catch(() => {});
     setItems((x) => (x ?? []).filter((y) => y.id !== c.id));
     onCount(-1);
@@ -499,8 +538,8 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
     toast(t("feedReported"));
   };
   return (
-    <div className="feed-cm-back" onClick={onClose}>
-      <div className="feed-cm" onClick={(e) => e.stopPropagation()}>
+    <div className="feed-cm-back" style={kb ? { bottom: kb } : undefined} onClick={onClose}>
+      <div className={`feed-cm${kb ? " kb" : ""}`} onClick={(e) => e.stopPropagation()}>
         <header>
           <strong>{t("feedComments")}</strong>
           <button type="button" className="icon-btn" aria-label={t("feedClose")} onClick={onClose}>
@@ -513,24 +552,72 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
           ) : items.length === 0 ? (
             <p className="faint">{t("feedNoComments")}</p>
           ) : (
-            items.map((c) => (
-              <div key={c.id} className="feed-cm-item">
-                <Avatar name={c.name} src={c.avatar} size={32} />
-                <div>
-                  <b>{c.name}</b>
-                  <p>{c.text}</p>
+            items.map((c) => {
+              const mine = Boolean(user && c.userId === user.id);
+              const translated = !mine && c.tr && c.tr.trim() !== c.text.trim();
+              const showOrig = orig.has(c.id);
+              return (
+                <div key={c.id} className="feed-cm-item">
+                  <Avatar name={c.name} src={c.avatar} size={32} />
+                  <div>
+                    <b>{c.name}</b>
+                    {editing?.id === c.id ? (
+                      <div className="feed-cm-edit">
+                        <input
+                          autoFocus
+                          value={editing.text}
+                          maxLength={500}
+                          onChange={(e) => setEditing({ id: c.id, text: e.target.value })}
+                          onKeyDown={(e) => e.key === "Enter" && void saveEdit()}
+                        />
+                        <button type="button" className="chip on" onClick={() => void saveEdit()}>
+                          {t("save")}
+                        </button>
+                        <button type="button" className="chip" onClick={() => setEditing(null)}>
+                          {t("cancel")}
+                        </button>
+                      </div>
+                    ) : (
+                      <p>{translated && !showOrig ? c.tr : c.text}</p>
+                    )}
+                    <span className="feed-cm-meta">
+                      {c.edited && <em>{t("feedEdited")}</em>}
+                      {translated && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOrig((o) => {
+                              const n = new Set(o);
+                              if (n.has(c.id)) n.delete(c.id);
+                              else n.add(c.id);
+                              return n;
+                            })
+                          }
+                        >
+                          {showOrig ? t("feedShowTranslation") : t("feedShowOriginal")}
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                  <div className="feed-cm-acts">
+                    {mine && editing?.id !== c.id && (
+                      <button type="button" className="icon-btn" aria-label={t("feedEdit")} onClick={() => setEditing({ id: c.id, text: c.text })}>
+                        <IconPencil size={15} />
+                      </button>
+                    )}
+                    {user && (mine || user.isAdmin) ? (
+                      <button type="button" className="icon-btn" aria-label={t("feedDelete")} onClick={() => void remove(c)}>
+                        <IconTrash size={15} />
+                      </button>
+                    ) : user ? (
+                      <button type="button" className="icon-btn" aria-label={t("feedReport")} onClick={() => void report(c)}>
+                        <IconFlag size={15} />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-                {user && (c.userId === user.id || user.isAdmin) ? (
-                  <button type="button" className="icon-btn" aria-label={t("feedDelete")} onClick={() => void remove(c)}>
-                    <IconTrash size={15} />
-                  </button>
-                ) : user ? (
-                  <button type="button" className="icon-btn" aria-label={t("feedReport")} onClick={() => void report(c)}>
-                    <IconFlag size={15} />
-                  </button>
-                ) : null}
-              </div>
-            ))
+              );
+            })
           )}
         </div>
         {user ? (
@@ -541,7 +628,7 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
               void send();
             }}
           >
-            <input value={text} maxLength={500} placeholder={t("feedCommentPh")} onChange={(e) => setText(e.target.value)} />
+            <input value={text} maxLength={500} placeholder={t("feedCommentPh")} onChange={(e) => setText(e.target.value)} enterKeyHint="send" />
             <button type="submit" className="send-btn" disabled={!text.trim() || busy} aria-label={t("feedCommentPh")}>
               <IconArrowUp size={18} />
             </button>

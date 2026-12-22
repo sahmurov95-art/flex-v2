@@ -196,6 +196,13 @@ create table if not exists feed_comments (
   created_at timestamptz not null default now()
 );
 create index if not exists feed_comments_msg_idx on feed_comments (message_id, created_at desc);
+alter table feed_comments add column if not exists edited_at timestamptz;
+create table if not exists feed_comment_tr (
+  comment_id uuid not null references feed_comments(id) on delete cascade,
+  lang       text not null,
+  text       text not null,
+  primary key (comment_id, lang)
+);
 -- Lent algorithm (owner 2026-12-22): views / finished views / 'use' taps feed the ranking; video reports hide at 3.
 alter table showcase add column if not exists views integer not null default 0;
 alter table showcase add column if not exists completes integer not null default 0;

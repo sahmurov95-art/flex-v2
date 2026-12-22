@@ -1,3 +1,4 @@
+import { mediaAudio } from "./lib-sound";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -82,7 +83,10 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
       controls={controls}
       onLoadedMetadata={(e) => onMeta?.(e.currentTarget)}
       onVolumeChange={(e) => {
-        if (!e.currentTarget.muted) userTook.current = true; // they turned the sound on: leave playback to them
+        if (!e.currentTarget.muted) {
+          userTook.current = true; // they turned the sound on: leave playback to them
+          mediaAudio(true); // and let it be heard even with the silent switch on
+        }
       }}
       onPause={(e) => playing.delete(e.currentTarget)}
     />

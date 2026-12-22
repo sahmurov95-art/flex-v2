@@ -72,6 +72,20 @@ function audio(): AudioContext | null {
   if (ctx.state === "suspended") void ctx.resume();
   return ctx;
 }
+/**
+ * Videos with sound (owner 2026-12-22 'videoda səs çıxmır'): the UI-sound "ambient" session is muted by the
+ * iPhone's silent switch and mixes quietly — while a video is watched with sound we switch to "playback"
+ * (like YouTube/TikTok: plays even in silent mode), and back afterwards.
+ */
+export function mediaAudio(on: boolean) {
+  const nav = navigator as unknown as { audioSession?: { type: string } };
+  if (!nav.audioSession) return;
+  try {
+    nav.audioSession.type = on ? "playback" : ctx ? "ambient" : "auto";
+  } catch {
+    /* older Safari */
+  }
+}
 // Unlock on the first touch (iOS needs a user gesture).
 if (typeof window !== "undefined") {
   const unlock = () => {

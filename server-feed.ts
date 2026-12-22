@@ -16,6 +16,8 @@ import { notifyAdmins } from "./server-adminnotify.ts";
 import { moderatePost } from "./server-feedmod.ts";
 import { userFromToken } from "./server-auth.ts";
 import crypto from "node:crypto";
+import { ai, CHAT_MODELS, isRetryable, LANGUAGE_NAMES, modelAttempts } from "./server-ai.ts";
+import { recordAiUsage } from "./server-costs.ts";
 
 /** "Şərif Şahmurov" → "Şərif Ş." — a post shows the author's first name only. */
 export const shortName = (name: string | null | undefined) => {
@@ -130,12 +132,15 @@ export function feedRouter(): Router {
     "/comments/:messageId",
     ah(async (req, res) => {
       checkId(req.params.messageId);
-      const rows = await q<{ id: string; text: string; created_at: string; name: string; user_id: string | null; avatar_url: string | null }>(
-        `select c.id, c.text, c.created_at, u.name, u.avatar_url, c.user_id from feed_comments c left join users u on u.id = c.user_id
+      const lang = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(String(req.query.lang ?? "")) ? String(req.query.lang) : "";
+      const rows = await q<{ id: string; text: string; created_at: string; name: string; user_id: string | null; avatar_url: string | null; edited_at: string | null; tr: string | null }>(
+        `select c.id, c.text, c.created_at, c.edited_at, u.name, u.avatar_url, c.user_id,
+                (select t.text from feed_comment_tr t where t.comment_id = c.id and t.lang = $2) as tr
+         from feed_comments c left join users u on u.id = c.user_id
          where c.message_id = $1 and not c.hidden order by c.created_at desc limit 200`,
-        [req.params.messageId]
+        [req.params.messageId, lang]
       );
-      res.json({ items: rows.map((x) => ({ id: x.id, text: x.text, at: x.created_at, name: shortName(x.name), avatar: x.avatar_url, userId: x.user_id })) });
+      res.json({ items: rows.map((x) => ({ id: x.id, text: x.text, at: x.created_at, edited: Boolean(x.edited_at), tr: x.tr, name: shortName(x.name), avatar: x.avatar_url, userId: x.user_id })) });
     })
   );
 
@@ -156,6 +161,74 @@ export function feedRouter(): Router {
       await q(`update showcase set comments = comments + 1 where message_id = $1`, [req.params.messageId]);
       const u = await one<{ name: string; avatar_url: string | null }>(`select name, avatar_url from users where id = $1`, [uid(req)]);
       res.json({ item: { id: row!.id, text, at: row!.created_at, name: shortName(u?.name), avatar: u?.avatar_url ?? null, userId: uid(req) } });
+    })
+  );
+
+  // Edit my own comment (owner 2026-12-22 'rəyi redaktə etmək olsun') — old translations are dropped.
+  r.patch(
+    "/comments/:id",
+    requireUser,
+    commentLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      checkId(req.params.id);
+      const text = String(req.body?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
+      if (!text) throw new HttpError(400, "Rəy boşdur.");
+      const row = await one<{ id: string }>(
+        `update feed_comments set text = $2, edited_at = now() where id = $1 and user_id = $3 and not hidden returning id`,
+        [req.params.id, text, uid(req)]
+      );
+      if (!row) throw new HttpError(404, "Paylaşım tapılmadı.");
+      await q(`delete from feed_comment_tr where comment_id = $1`, [req.params.id]);
+      res.json({ ok: true, text });
+    })
+  );
+
+  // Auto-translate comments into the viewer's language (owner 2026-12-22): one Flash call for up to 40 comments,
+  // cached per language; comments already in that language come back unchanged and are cached as-is.
+  const trLimiter = rateLimit({ windowMs: 60_000, max: 20, key: (req) => `feedtr:${req.ip}` });
+  r.post(
+    "/comments-translate",
+    trLimiter,
+    ah(async (req, res) => {
+      const lang = String(req.body?.lang ?? "");
+      if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lang)) throw new HttpError(400, "Yanlış sorğu.");
+      const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter((x: string) => UUID_RE.test(x)).slice(0, 40);
+      if (!ids.length) return void res.json({ items: {} });
+      const rows = await q<{ id: string; text: string }>(
+        `select c.id, c.text from feed_comments c where c.id = any($1::uuid[]) and not c.hidden
+           and not exists (select 1 from feed_comment_tr t where t.comment_id = c.id and t.lang = $2)`,
+        [ids, lang]
+      );
+      const out: Record<string, string> = {};
+      if (rows.length) {
+        const name = LANGUAGE_NAMES[lang.split("-")[0]] ?? lang;
+        const prompt =
+          `Translate each comment into ${name}. Keep the meaning, tone, emoji and names; do not add anything. ` +
+          `If a comment is already in ${name}, return it unchanged. Answer ONLY JSON {"items":[{"id":"…","text":"…"}]}.\n\n` +
+          JSON.stringify(rows.map((r) => ({ id: r.id, text: r.text })));
+        for (const model of modelAttempts(CHAT_MODELS["flex-flash"].id)) {
+          try {
+            const g = await ai().models.generateContent({
+              model,
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              config: { responseMimeType: "application/json", temperature: 0, abortSignal: AbortSignal.timeout(30_000) },
+            });
+            const u = g.usageMetadata;
+            recordAiUsage({ kind: "chat", model, input: u?.promptTokenCount ?? 0, output: u?.candidatesTokenCount ?? 0 });
+            const j = JSON.parse((g.text ?? "{}").replace(/^```(?:json)?\s*|\s*```$/g, "")) as { items?: Array<{ id?: string; text?: string }> };
+            const known = new Set(rows.map((r) => r.id));
+            for (const it of j.items ?? []) {
+              if (!it.id || !known.has(it.id) || typeof it.text !== "string" || !it.text.trim()) continue;
+              out[it.id] = it.text.slice(0, 800);
+              await q(`insert into feed_comment_tr (comment_id, lang, text) values ($1, $2, $3) on conflict do nothing`, [it.id, lang, out[it.id]]);
+            }
+            break;
+          } catch (e) {
+            if (!isRetryable(e)) break;
+          }
+        }
+      }
+      res.json({ items: out });
     })
   );
 
