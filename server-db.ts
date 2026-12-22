@@ -187,6 +187,14 @@ create table if not exists video_jobs (
   created_at  timestamptz not null default now()
 );
 create index if not exists video_jobs_running on video_jobs (status) where status = 'running';
+-- Resumable jobs (owner 2026-12-22): fal queue URLs + what's needed to finish the job on another server instance.
+alter table video_jobs add column if not exists conversation_id uuid;
+alter table video_jobs add column if not exists prompt text;
+alter table video_jobs add column if not exists secs integer;
+alter table video_jobs add column if not exists engine text;
+alter table video_jobs add column if not exists extend_src uuid;
+alter table video_jobs add column if not exists fal_status text;
+alter table video_jobs add column if not exists fal_response text;
 
 -- Telegram bot: one linked private chat per account + one-time link codes (15 min)
 alter table users add column if not exists telegram_chat_id bigint;

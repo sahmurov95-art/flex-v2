@@ -16,6 +16,7 @@ import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia
 import { recordError } from "./server-system.ts";
 import { notify } from "./server-push.ts";
 import { recordAiUsage } from "./server-costs.ts";
+import { concatClips, lastFrame, probeClip } from "./server-videotools.ts";
 
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 const VIDEO_ASPECTS = new Set(["16:9", "9:16"]);
@@ -150,29 +151,52 @@ setInterval(() => {
   for (const [id, j] of jobs) if (j.createdAt < cutoff) jobs.delete(id);
 }, 5 * 60_000).unref();
 
-async function pollFal(queueUrl: string, payload: object): Promise<string> {
-  const headers = { Authorization: `Key ${config.falKey}`, "Content-Type": "application/json" };
-  const submit = await fetch(queueUrl, { method: "POST", headers, body: JSON.stringify(payload) });
-  if (!submit.ok) throw new Error(`Motion engine ${submit.status}`);
-  const s = (await submit.json()) as { status_url?: string; response_url?: string; video?: { url?: string } };
-  if (s.video?.url) return s.video.url;
-  const isFal = (u?: string) => !!u && /^https:\/\/([a-z0-9-]+\.)*fal\.(run|ai)\//i.test(u);
-  if (!isFal(s.status_url) || !isFal(s.response_url)) throw new Error("Unexpected queue response.");
+async function saveFalVideo(userId: string, url: string): Promise<string> {
+  const vid = await fetch(url);
+  if (!vid.ok) throw new Error(`Motion download ${vid.status}`);
+  return saveMedia(userId, "video/mp4", Buffer.from(await vid.arrayBuffer()).toString("base64"));
+}
 
-  const deadline = Date.now() + 10 * 60_000; // video models can take several minutes
+const falHeaders = () => ({ Authorization: `Key ${config.falKey}`, "Content-Type": "application/json" });
+const isFal = (u?: string) => !!u && /^https:\/\/([a-z0-9-]+\.)*fal\.(run|ai)\//i.test(u);
+
+/** Wait for a queued fal job. Its status/response URLs live at fal, so a job can be picked up again after a restart. */
+export async function waitFal(statusUrl: string, responseUrl: string, maxMs = 10 * 60_000): Promise<string> {
+  if (!isFal(statusUrl) || !isFal(responseUrl)) throw new Error("Unexpected queue response.");
+  const headers = falHeaders();
+  const deadline = Date.now() + maxMs; // video models can take several minutes
+  let misses = 0;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 4000));
-    const st = await fetch(s.status_url!, { headers });
-    if (!st.ok) continue;
+    const st = await fetch(statusUrl, { headers }).catch(() => null);
+    if (!st?.ok) {
+      if (++misses > 30) break;
+      continue;
+    }
     const { status } = (await st.json()) as { status?: string };
     if (status === "COMPLETED") {
-      const out = (await (await fetch(s.response_url!, { headers })).json()) as { video?: { url?: string } };
+      const resp = await fetch(responseUrl, { headers });
+      const out = (await resp.json().catch(() => ({}))) as { video?: { url?: string }; detail?: unknown };
       if (out.video?.url) return out.video.url;
-      break;
+      throw new Error(`Motion engine: ${JSON.stringify(out.detail ?? out).slice(0, 300)}`);
     }
-    if (status === "FAILED") break;
+    if (status === "FAILED" || status === "ERROR") {
+      const resp = await fetch(responseUrl, { headers }).catch(() => null);
+      const body = resp ? await resp.text().catch(() => "") : "";
+      throw new Error(`Motion engine failed: ${body.slice(0, 300)}`);
+    }
   }
   throw new Error("Video yaradılmadı.");
+}
+
+async function pollFal(queueUrl: string, payload: object, onQueued?: (statusUrl: string, responseUrl: string) => Promise<void>): Promise<string> {
+  const submit = await fetch(queueUrl, { method: "POST", headers: falHeaders(), body: JSON.stringify(payload) });
+  if (!submit.ok) throw new Error(`Motion engine ${submit.status}: ${(await submit.text().catch(() => "")).slice(0, 300)}`);
+  const s = (await submit.json()) as { status_url?: string; response_url?: string; video?: { url?: string } };
+  if (s.video?.url) return s.video.url;
+  if (!isFal(s.status_url) || !isFal(s.response_url)) throw new Error("Unexpected queue response.");
+  await onQueued?.(s.status_url!, s.response_url!).catch(() => {});
+  return waitFal(s.status_url!, s.response_url!);
 }
 
 // ---------------------------------------------------------------------------
@@ -241,6 +265,8 @@ async function runVideo(opts: {
   sound: "music" | "ambient";
   attachment: AttachmentPayload | null;
   userId: string;
+  /** Called once fal has queued the job (saved so the job survives a restart). */
+  onQueued?: (statusUrl: string, responseUrl: string) => Promise<void>;
 }): Promise<string> {
   if (opts.engine === "runway") return runRunway(opts);
   if (opts.engine === "motion" && config.falKey) {
@@ -257,9 +283,8 @@ async function runVideo(opts: {
       resolution: process.env.FLEX_FAL_VIDEO_RES?.trim() || "720p",
       ...(seedance ? { generate_audio: opts.audio } : {}),
       ...(opts.attachment ? { image_url: `data:${opts.attachment.mimeType};base64,${opts.attachment.data}` } : {}),
-    });
-    const vid = await fetch(url);
-    return saveMedia(opts.userId, "video/mp4", Buffer.from(await vid.arrayBuffer()).toString("base64"));
+    }, opts.onQueued);
+    return saveFalVideo(opts.userId, url);
   }
 
   const prompt = opts.audio ? `${opts.prompt}\n${SOUND_NOTE[opts.sound]}` : opts.prompt;
@@ -453,14 +478,19 @@ export function mediaRouter(): Router {
 
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
       jobs.set(job.id, job);
-      await q("insert into video_jobs (id, user_id, cost, via) values ($1, $2, $3, $4)", [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via]).catch(() => {});
+      const secs = opts.duration === "10s" ? 10 : 5;
+      await q(
+        "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs) values ($1, $2, $3, $4, $5, $6, $7)",
+        [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, conv.id, prompt.slice(0, 500), secs]
+      ).catch(() => {});
+      const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: conv.id, prompt, secs, extendSrc: null };
 
       // Try each engine of the chain in turn; the first that delivers a video wins.
       const runChain = async (): Promise<{ mediaUrl: string; used: string }> => {
         let last: unknown = null;
         for (const e of chain) {
           try {
-            return { mediaUrl: await runVideo({ ...opts, engine: e }), used: e };
+            return { mediaUrl: await runVideo({ ...opts, engine: e, onQueued: (st, rs) => saveQueued(job.id, st, rs) }), used: e };
           } catch (err) {
             last = err;
             if (chain.length > 1) {
@@ -473,29 +503,96 @@ export function mediaRouter(): Router {
       };
       runChain()
         .then(async ({ mediaUrl, used }) => {
-          const secs = parseInt(String(opts.duration), 10) || 5;
-          recordAiUsage({
-            kind: used === "runway" ? "video_runway" : used === "motion" && config.falKey ? "video_fal" : "video_veo",
-            model: used,
-            units: used === "runway" ? (opts.duration === "10s" ? 10 : 5) : secs,
-            userId: user.id,
-          });
-          const msg = await addMessage(conv.id, { role: "assistant", kind: "video", content: "", mediaUrl, meta: { engine: used } });
-          Object.assign(job, { status: "done", mediaUrl, messageId: msg.id });
-          await q("update video_jobs set status = 'done', media_url = $2, message_id = $3 where id = $1", [job.id, mediaUrl, msg.id]).catch(() => {});
-          void notify(user.id, "🎬 Video hazırdır", prompt.slice(0, 120), `/#/c/${conv.id}`);
+          // Another instance (after a deploy) may already have picked this job up — only one finishes it.
+          if (!(await claimJob(job.id, "running"))) return void jobs.delete(job.id);
+          const done = await completeJob(ctx, mediaUrl, used, opts.duration);
+          Object.assign(job, { status: "done", mediaUrl: done.mediaUrl, messageId: done.messageId });
         })
         .catch(async (err) => {
-          recordError("video", err);
-          await spend.refund().catch(() => {});
           job.status = "failed";
-          job.error = toUserError(err).message;
-          // Admins see the provider's own reason so a failure can be diagnosed from the phone (no secrets in it).
-          if (isAdminEmail(user.email)) job.error += ` [${errorText(err).replace(/AIza[\w-]{20,}/g, "***").slice(0, 400)}]`;
-          await q("update video_jobs set status = 'failed', error = $2 where id = $1", [job.id, job.error]).catch(() => {});
+          job.error = failText(err, user.email);
+          await failJob(job.id, job.error, "running", () => spend.refund());
         });
 
       res.status(202).json({ jobId: job.id, conversationId: conv.id, title: conv.title, credits });
+    })
+  );
+
+  // Extend a finished video (owner 2026-12-22 'videonun arxasına əlavə'): its last frame starts a new Motion clip
+  // (Muse Video 2 image-to-video) that continues the scene; the two parts are joined into one video (≤ 30 s in total).
+  r.post(
+    "/video/extend",
+    requireUser,
+    mediaLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      const user = req.user!;
+      const s = getSettings();
+      if (!config.falKey || !s.engines.videoMotion) throw new HttpError(403, "Videonu uzatmaq hazırda mümkün deyil.");
+      if (!isAdminEmail(user.email) && (await planOf(user)).id === "free") throw new HttpError(403, "Şəkil və video yaratmaq ödənişli planlardadır. Planı yüksəldin: Ayarlar → Abunəlik.", "PAID_ONLY");
+      const messageId = String(req.body?.messageId ?? "");
+      if (!UUID_RE.test(messageId)) throw new HttpError(400, "Yanlış sorğu.");
+      const src = await one<{ media_url: string | null; conversation_id: string; created_at: string }>(
+        `select m.media_url, m.conversation_id, m.created_at from messages m join conversations c on c.id = m.conversation_id
+          where m.id = $1 and c.user_id = $2 and m.role = 'assistant' and m.kind = 'video'`,
+        [messageId, user.id]
+      );
+      const srcId = src?.media_url ? mediaIdOf(src.media_url) : null;
+      const srcBytes = srcId ? await mediaBytes(srcId) : null;
+      if (!src || !srcId || !srcBytes) throw new HttpError(404, "Video tapılmadı.");
+      const duration = req.body?.duration === "10s" ? "10s" : "5s";
+      const secs = duration === "10s" ? 10 : 5;
+      const info = await probeClip(srcBytes);
+      if (info.duration + secs > 30.5) throw new HttpError(400, "Video ən çox 30 saniyə ola bilər.");
+      const running = [...jobs.values()].filter((j) => j.userId === user.id && j.status === "running").length;
+      if (running >= 2) throw new HttpError(429, "Eyni anda ən çox 2 video hazırlana bilər.");
+
+      // What happens next: the user's words, else "continue naturally"; the original prompt keeps the scene consistent.
+      const orig = await one<{ content: string }>(
+        `select content from messages where conversation_id = $1 and role = 'user' and created_at <= $2 order by created_at desc limit 1`,
+        [src.conversation_id, src.created_at]
+      );
+      const wish = String(req.body?.prompt ?? "").trim().slice(0, 1500);
+      const prompt =
+        `${wish || "Continue the action naturally from this exact moment."}\n` +
+        `Continue seamlessly from this exact frame: same scene, same people and objects, same lighting, colours and camera style, no cut.` +
+        (orig?.content ? `\nOriginal scene: ${orig.content.slice(0, 800)}` : "");
+      const cost = s.pricing.videoCreditCost * (secs / 5);
+      const spend = await spendGeneration(user.id, cost, "video", wish || orig?.content || "extend", {
+        charge: (modId) => chargeCredits(user.id, cost, "video", modId),
+        refund: () => refundCredits(user.id, cost, "video"),
+      });
+      const frame = await lastFrame(srcBytes);
+      await addMessage(src.conversation_id, { role: "user", content: wish ? `+${secs}s · ${wish}` : `+${secs}s`, meta: { mode: "video", extendOf: messageId } });
+
+      const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
+      jobs.set(job.id, job);
+      await q(
+        "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs, extend_src) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+        [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, src.conversation_id, (wish || orig?.content || "").slice(0, 500), secs, srcId]
+      ).catch(() => {});
+      const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: src.conversation_id, prompt: wish || orig?.content || "", secs, extendSrc: srcId };
+      runVideo({
+        engine: "motion",
+        prompt,
+        aspectRatio: info.height > info.width ? "9:16" : "16:9",
+        duration,
+        audio: true,
+        sound: req.body?.sound === "ambient" ? "ambient" : "music",
+        attachment: { mimeType: "image/png", data: frame.toString("base64") },
+        userId: user.id,
+        onQueued: (st, rs) => saveQueued(job.id, st, rs),
+      })
+        .then(async (mediaUrl) => {
+          if (!(await claimJob(job.id, "running"))) return void jobs.delete(job.id);
+          const done = await completeJob(ctx, mediaUrl, "motion", duration);
+          Object.assign(job, { status: "done", mediaUrl: done.mediaUrl, messageId: done.messageId });
+        })
+        .catch(async (err) => {
+          job.status = "failed";
+          job.error = failText(err, user.email);
+          await failJob(job.id, job.error, "running", () => spend.refund());
+        });
+      res.status(202).json({ jobId: job.id, conversationId: src.conversation_id, credits: spend.credits, total: Math.round(info.duration + secs) });
     })
   );
 
@@ -512,24 +609,140 @@ export function mediaRouter(): Router {
         [req.params.jobId, req.user!.id]
       );
       if (!row) throw new HttpError(404, "İş tapılmadı.");
-      res.json({ status: row.status, mediaUrl: row.media_url ?? undefined, messageId: row.message_id ?? undefined, error: row.error ?? undefined });
+      res.json({ status: row.status === "done" || row.status === "failed" ? row.status : "running", mediaUrl: row.media_url ?? undefined, messageId: row.message_id ?? undefined, error: row.error ?? undefined });
     })
   );
 
   return r;
 }
 
-/** On boot: videos that were still being made when the server stopped can't be resumed — mark them failed and give
- *  the credits back, so nobody pays for a video they never got (owner 2026-12-22). */
+/** On boot (3 min later): videos that were still being made when the old server stopped. A Motion (fal) job keeps
+ *  running at fal, so it is picked up and finished (owner 2026-12-22 'köklü düzəlt'); jobs of the other engines can't be
+ *  resumed — they end with a clear message and the credits go back. */
 export async function recoverVideoJobs(bootAt: Date): Promise<void> {
-  const rows = await q<{ id: string; user_id: string; cost: number; via: string }>(
-    "update video_jobs set status = 'failed', error = $1 where status = 'running' and created_at < $2 returning id, user_id, cost, via",
-    ["Server yeniləndi, video yarımçıq qaldı. Kredit geri qaytarıldı — yenidən cəhd edin.", bootAt.toISOString()]
-  ).catch(() => []);
+  const rows = await q<RecRow>(
+    `select id, user_id, cost, via, conversation_id, prompt, secs, extend_src, fal_status, fal_response
+       from video_jobs where status = 'running' and created_at < $1`,
+    [bootAt.toISOString()]
+  ).catch(() => [] as RecRow[]);
+  let resumed = 0;
   for (const r of rows) {
-    if (r.cost > 0 && r.via === "local") await refundCredits(r.user_id, r.cost, "video").catch(() => {});
-    else if (r.cost > 0) recordError("video-kredit", new Error(`Creem wallet: ${r.cost} credits to return manually to user ${r.user_id} (job ${r.id})`));
+    const refund = () => refundJob(r);
+    if (r.fal_status && r.fal_response && r.conversation_id && config.falKey) {
+      const claimed = await q<{ id: string }>("update video_jobs set status = 'resuming' where id = $1 and status = 'running' returning id", [r.id]).catch(() => []);
+      if (!claimed.length) continue;
+      resumed++;
+      const u = await one<{ email: string }>("select email from users where id = $1", [r.user_id]).catch(() => null);
+      const ctx: JobCtx = { id: r.id, userId: r.user_id, email: u?.email ?? "", convId: r.conversation_id, prompt: r.prompt ?? "", secs: r.secs ?? 5, extendSrc: r.extend_src };
+      void (async () => {
+        try {
+          const url = await waitFal(r.fal_status!, r.fal_response!, 20 * 60_000);
+          const mediaUrl = await saveFalVideo(r.user_id, url);
+          if (!(await claimJob(r.id, "resuming"))) return;
+          await completeJob(ctx, mediaUrl, "motion", `${ctx.secs}s`);
+        } catch (err) {
+          await failJob(r.id, failText(err, ctx.email), "resuming", refund);
+        }
+      })();
+    } else {
+      await failJob(r.id, "Server yeniləndi, video yarımçıq qaldı. Kredit geri qaytarıldı — yenidən cəhd edin.", "running", refund);
+    }
   }
-  if (rows.length) console.log(`[video] ${rows.length} unfinished job(s) closed after restart`);
+  if (rows.length) console.log(`[video] ${rows.length} unfinished job(s) after restart, ${resumed} resumed`);
   await q("delete from video_jobs where created_at < now() - interval '30 days'").catch(() => {});
+}
+
+interface RecRow {
+  id: string;
+  user_id: string;
+  cost: number;
+  via: string;
+  conversation_id: string | null;
+  prompt: string | null;
+  secs: number | null;
+  extend_src: string | null;
+  fal_status: string | null;
+  fal_response: string | null;
+}
+
+async function refundJob(r: { id: string; user_id: string; cost: number; via: string }) {
+  if (r.cost > 0 && r.via === "local") await refundCredits(r.user_id, r.cost, "video").catch(() => {});
+  else if (r.cost > 0) recordError("video-kredit", new Error(`Creem wallet: ${r.cost} credits to return manually to user ${r.user_id} (job ${r.id})`));
+}
+
+// ---- Video job lifecycle (shared by the live path and the restart recovery) ----------------------------------
+
+interface JobCtx {
+  id: string;
+  userId: string;
+  email: string;
+  convId: string;
+  prompt: string;
+  secs: number;
+  /** Media id of the video this job continues (extend) — the result is that video + the new part. */
+  extendSrc: string | null;
+}
+
+async function saveQueued(id: string, statusUrl: string, responseUrl: string) {
+  await q("update video_jobs set fal_status = $2, fal_response = $3, engine = 'motion' where id = $1", [id, statusUrl, responseUrl]);
+}
+
+/** Only one process may finish a job: move it from `from` to 'finishing'. No saved row = only we know it. */
+async function claimJob(id: string, from: "running" | "resuming"): Promise<boolean> {
+  const rows = await q<{ id: string }>("update video_jobs set status = 'finishing' where id = $1 and status = $2 returning id", [id, from]).catch(() => null);
+  if (rows === null || rows.length) return true;
+  const row = await one<{ status: string }>("select status from video_jobs where id = $1", [id]).catch(() => null);
+  return !row;
+}
+
+const mediaIdOf = (url: string) => url.match(/\/api\/media\/([0-9a-f-]{36})/i)?.[1] ?? null;
+async function mediaBytes(id: string): Promise<Buffer | null> {
+  const row = await one<{ data: Buffer }>("select data from media where id = $1", [id]);
+  return row?.data ?? null;
+}
+
+async function completeJob(ctx: JobCtx, mediaUrl: string, used: string, duration: string): Promise<{ mediaUrl: string; messageId: string }> {
+  let finalUrl = mediaUrl;
+  if (ctx.extendSrc) {
+    // Extension: glue the new part to the end of the original clip (the original stays untouched in its message).
+    const newId = mediaIdOf(mediaUrl);
+    const [a, b] = await Promise.all([mediaBytes(ctx.extendSrc), newId ? mediaBytes(newId) : null]);
+    if (a && b) {
+      const joined = await concatClips(a, b);
+      finalUrl = await saveMedia(ctx.userId, "video/mp4", joined.toString("base64"));
+    }
+  }
+  const secs = parseInt(duration, 10) || ctx.secs || 5;
+  recordAiUsage({
+    kind: used === "runway" ? "video_runway" : used === "motion" && config.falKey ? "video_fal" : "video_veo",
+    model: used,
+    units: used === "runway" ? (duration === "10s" ? 10 : 5) : secs,
+    userId: ctx.userId,
+  });
+  const msg = await addMessage(ctx.convId, {
+    role: "assistant",
+    kind: "video",
+    content: "",
+    mediaUrl: finalUrl,
+    meta: { engine: used, ...(ctx.extendSrc ? { extended: true } : {}) },
+  });
+  await q("update video_jobs set status = 'done', media_url = $2, message_id = $3 where id = $1", [ctx.id, finalUrl, msg.id]).catch(() => {});
+  void notify(ctx.userId, "🎬 Video hazırdır", ctx.prompt.slice(0, 120), `/#/c/${ctx.convId}`);
+  return { mediaUrl: finalUrl, messageId: msg.id };
+}
+
+function failText(err: unknown, email: string): string {
+  recordError("video", err);
+  let t = toUserError(err).message;
+  // Admins see the provider's own reason so a failure can be diagnosed from the phone (no secrets in it).
+  if (isAdminEmail(email)) t += ` [${errorText(err).replace(/AIza[\w-]{20,}/g, "***").replace(/Key [\w:-]{16,}/g, "Key ***").slice(0, 400)}]`;
+  return t;
+}
+
+/** Mark failed (only from the expected state) and give the credits back once. */
+async function failJob(id: string, error: string, from: "running" | "resuming", refund: () => Promise<unknown>) {
+  const rows = await q<{ id: string }>("update video_jobs set status = 'failed', error = $2 where id = $1 and status = $3 returning id", [id, error, from]).catch(() => null);
+  let mine = rows === null || rows.length > 0;
+  if (!mine) mine = !(await one<{ id: string }>("select id from video_jobs where id = $1", [id]).catch(() => null));
+  if (mine) await refund().catch(() => {});
 }

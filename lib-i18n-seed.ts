@@ -6,6 +6,11 @@
 export const I18N_SEED: Record<string, Record<string, string>> = {
   tr: {
     videoSound: "Ses",
+    extendVideo: "Uzat",
+    extendHint: "Devamında ne olsun? (isteğe bağlı)",
+    srv203: "Video uzatma şu anda kullanılamıyor.",
+    srv204: "Bir video en fazla 30 saniye olabilir.",
+    srv205: "Video bulunamadı.",
     soundMusic: "Ses + müzik",
     soundAmbient: "Yalnızca doğal ses",
     planPerYear: "yıl",
@@ -99,6 +104,11 @@ export const I18N_SEED: Record<string, Record<string, string>> = {
   },
   ru: {
     videoSound: "Звук",
+    extendVideo: "Продлить",
+    extendHint: "Что будет дальше? (необязательно)",
+    srv203: "Продление видео сейчас недоступно.",
+    srv204: "Видео может длиться не более 30 секунд.",
+    srv205: "Видео не найдено.",
     soundMusic: "Звук + музыка",
     soundAmbient: "Только естественный звук",
     planPerYear: "год",

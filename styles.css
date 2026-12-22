@@ -2745,3 +2745,11 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 @keyframes rise-solid { from { transform: translateY(6px); } }
 .settings-detail { animation: rise-solid 0.22s var(--ease); }
 @media (max-width: 820px) { .settings-detail { animation: slide-in-solid 0.26s var(--ease); } }
+
+/* Extend a video (+5 / +10 s) */
+.vx { margin-top: 8px; }
+.vx-btn { gap: 6px; }
+.vx-panel { display: flex; flex-direction: column; gap: 8px; max-width: 460px; padding: 10px; border-radius: 16px; background: rgba(120,120,128,.14); border: 1px solid var(--border); animation: exOptsIn .2s ease-out; }
+.vx-panel input { height: 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 0 12px; font: inherit; font-size: 14px; }
+.vx-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.vx-row .chip.ghost { background: transparent; }

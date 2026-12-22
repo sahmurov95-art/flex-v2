@@ -541,6 +541,39 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     }
   };
 
+  // "Uzat" under a video: continue it by +5/+10 s; the joined video arrives as a new message.
+  const extendRef = useRef<(d: { messageId: string; duration: string; prompt: string }) => void>(() => {});
+  extendRef.current = async ({ messageId, duration, prompt }) => {
+    if (busy) return toast(t("waitAnswer"));
+    const conv = convRef.current;
+    if (!conv) return;
+    setBusy(true);
+    setMessages((list) => [
+      ...list,
+      { id: localId(), role: "user", kind: "text", content: prompt ? `+${parseInt(duration, 10)}s · ${prompt}` : `+${parseInt(duration, 10)}s`, media_url: null, meta: { mode: "video" } },
+      { id: localId(), role: "assistant", kind: "video", content: "", media_url: null, meta: {}, pending: true, created_at: new Date().toISOString() },
+    ]);
+    anchorRef.current = true;
+    try {
+      const r = await api<{ jobId: string; conversationId: string; credits: number }>("/video/extend", {
+        body: { messageId, duration, prompt, sound: opts.videoSound },
+      });
+      setCredits(r.credits);
+      setBusy(false);
+      saveVideoJob(r.conversationId, r.jobId);
+      await pollVideo(r.jobId, r.conversationId);
+    } catch (e) {
+      patchLast((m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    const on = (e: Event) => extendRef.current((e as CustomEvent).detail);
+    window.addEventListener("flex:extend", on);
+    return () => window.removeEventListener("flex:extend", on);
+  }, []);
+
   // ---- Entry points ------------------------------------------------------------
 
   const send = (text: string, attachment: Attachment | null, extra?: Record<string, unknown>) => {

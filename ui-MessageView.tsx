@@ -12,7 +12,7 @@ import { enhanceRendered, renderMarkdown } from "./lib-markdown";
 import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
+import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconPlus, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
 import { canSpeak, copyText, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
@@ -397,6 +397,46 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
   );
 }
 
+/** "Uzat": continue a finished video by +5 / +10 s (≤ 30 s in total); Chat runs it via the flex:extend event. */
+function ExtendVideo({ messageId, length }: { messageId: string; length: number }) {
+  const { t, user } = useApp();
+  const [open, setOpen] = useState(false);
+  const [wish, setWish] = useState("");
+  const left = 30 - length;
+  const go = (duration: "5s" | "10s") => {
+    window.dispatchEvent(new CustomEvent("flex:extend", { detail: { messageId, duration, prompt: wish.trim() } }));
+    setOpen(false);
+    setWish("");
+  };
+  if (!user || (user.plan === "free" && !user.isAdmin)) return null;
+  return (
+    <div className={`vx${open ? " open" : ""}`}>
+      {!open ? (
+        <button type="button" className="chip vx-btn" onClick={() => setOpen(true)}>
+          <IconPlus size={14} /> {t("extendVideo")} · {Math.round(length)}s
+        </button>
+      ) : (
+        <div className="vx-panel">
+          <input value={wish} onChange={(e) => setWish(e.target.value)} placeholder={t("extendHint")} maxLength={1500} />
+          <div className="vx-row">
+            <button type="button" className="chip" onClick={() => go("5s")}>
+              +5s
+            </button>
+            {left >= 10 && (
+              <button type="button" className="chip" onClick={() => go("10s")}>
+                +10s
+              </button>
+            )}
+            <button type="button" className="chip ghost" onClick={() => setOpen(false)}>
+              {t("cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: Props) {
   const { t, lang } = useApp();
   const [copied, setCopied] = useState(false);
@@ -404,6 +444,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
   const bodyRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   const [pickModel, setPickModel] = useState(false);
+  const [vidLen, setVidLen] = useState(0);
   // Earlier answers kept on "regenerate": ‹ 1/2 › switches between them (null = latest).
   const versions = (Array.isArray(m.meta?.versions) ? m.meta.versions : []) as Array<{ content: string; meta?: { sources?: { url: string; title: string }[] } }>;
   const [ver, setVer] = useState<number | null>(null);
@@ -486,13 +527,16 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
             <MediaProgress kind="video" since={m.created_at} />
           ) : (
             m.media_url && (
-              <div className="media-card">
-                <video src={m.media_url} controls playsInline preload="metadata" />
-                <a className="icon-btn dl" href={m.media_url} download="flex-video.mp4" aria-label={t("download")}>
-                  <IconDownload size={17} />
-                </a>
-                <FeatureToggle messageId={m.id} />
-              </div>
+              <>
+                <div className="media-card">
+                  <video src={m.media_url} controls playsInline preload="metadata" onLoadedMetadata={(e) => setVidLen(e.currentTarget.duration || 0)} />
+                  <a className="icon-btn dl" href={m.media_url} download="flex-video.mp4" aria-label={t("download")}>
+                    <IconDownload size={17} />
+                  </a>
+                  <FeatureToggle messageId={m.id} />
+                </div>
+                {!m.id.startsWith("local-") && vidLen > 0 && vidLen < 25.5 && <ExtendVideo messageId={m.id} length={vidLen} />}
+              </>
             )
           ))}
 

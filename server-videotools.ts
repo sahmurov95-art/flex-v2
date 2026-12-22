@@ -1,0 +1,89 @@
+/**
+ * ffmpeg helpers for "extend a video" (owner 2026-12-22 'videonun arxasına əlavə eləmək'): read a clip's length /
+ * size / audio, take its last frame (the start of the continuation) and join two clips into one MP4.
+ */
+import { execFile } from "node:child_process";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+function run(cmd: string, args: string[], timeout = 120_000): Promise<string> {
+  return new Promise((resolve, reject) =>
+    execFile(cmd, args, { timeout, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) =>
+      err ? reject(new Error(`${cmd}: ${String(stderr || err.message).slice(-300)}`)) : resolve(String(stdout))
+    )
+  );
+}
+
+async function withDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "flexvid-"));
+  try {
+    return await fn(dir);
+  } finally {
+    fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+export interface ClipInfo {
+  duration: number;
+  width: number;
+  height: number;
+  audio: boolean;
+}
+
+async function probeFile(file: string): Promise<ClipInfo> {
+  const out = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height", "-of", "json", file], 20_000);
+  const j = JSON.parse(out) as { format?: { duration?: string }; streams?: Array<{ codec_type?: string; width?: number; height?: number }> };
+  const v = j.streams?.find((s) => s.codec_type === "video");
+  return {
+    duration: Number(j.format?.duration) || 0,
+    width: v?.width ?? 1280,
+    height: v?.height ?? 720,
+    audio: Boolean(j.streams?.some((s) => s.codec_type === "audio")),
+  };
+}
+
+export const probeClip = (clip: Buffer) =>
+  withDir(async (dir) => {
+    const f = path.join(dir, "in.mp4");
+    await fs.writeFile(f, clip);
+    return probeFile(f);
+  });
+
+/** PNG of the clip's last frame (where the continuation starts). */
+export const lastFrame = (clip: Buffer) =>
+  withDir(async (dir) => {
+    const f = path.join(dir, "in.mp4");
+    const out = path.join(dir, "last.png");
+    await fs.writeFile(f, clip);
+    await run("ffmpeg", ["-v", "error", "-sseof", "-0.2", "-i", f, "-frames:v", "1", "-update", "1", "-y", out], 30_000);
+    return fs.readFile(out);
+  });
+
+/** a + b as one MP4 in a's size (b is fitted, never stretched); a silent track is added for a clip without sound. */
+export const concatClips = (a: Buffer, b: Buffer) =>
+  withDir(async (dir) => {
+    const fa = path.join(dir, "a.mp4");
+    const fb = path.join(dir, "b.mp4");
+    const out = path.join(dir, "out.mp4");
+    await fs.writeFile(fa, a);
+    await fs.writeFile(fb, b);
+    const [ia, ib] = await Promise.all([probeFile(fa), probeFile(fb)]);
+    const W = Math.max(2, Math.round(ia.width / 2) * 2);
+    const H = Math.max(2, Math.round(ia.height / 2) * 2);
+    const args = ["-v", "error", "-i", fa, "-i", fb];
+    let next = 2;
+    const silent = (info: ClipInfo) => {
+      args.push("-f", "lavfi", "-t", String(Math.max(0.1, info.duration)), "-i", "anullsrc=r=48000:cl=stereo");
+      return next++;
+    };
+    const aIdx = ia.audio ? "0:a" : `${silent(ia)}:a`;
+    const bIdx = ib.audio ? "1:a" : `${silent(ib)}:a`;
+    const fit = (i: number) =>
+      `[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v${i}]`;
+    const au = (src: string, n: number) => `[${src}]aresample=48000,aformat=channel_layouts=stereo[a${n}]`;
+    const filter = [fit(0), fit(1), au(aIdx, 0), au(bIdx, 1), "[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]"].join(";");
+    args.push("-filter_complex", filter, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-y", out);
+    await run("ffmpeg", args, 180_000);
+    return fs.readFile(out);
+  });
