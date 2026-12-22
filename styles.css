@@ -3142,3 +3142,10 @@ html.sb-moving .topbar-pill .icon-btn { background: transparent !important; }
 .welcome-hero::before { animation: none !important; }
 .usage-ring.hot { animation: none !important; box-shadow: var(--lg-shadow), 0 0 12px -3px var(--heat) !important; }
 .error-ico { animation: none !important; }
+
+/* Keyboard open on the start screen (owner 2026-12-22 'yazılanlar görsənmir'): the greeting + example cards +
+   'My people' row no longer fitted above the keyboard, so the text box ended up UNDER it. While typing, only the
+   message box stays — it sits right above the keyboard; the rest comes back when the keyboard closes. */
+html.kb-open .welcome > :not(.composer-wrap) { display: none !important; }
+html.kb-open .welcome { justify-content: flex-end !important; padding-top: 8px !important; }
+.cast-form-title { font-size: 14.5px; }

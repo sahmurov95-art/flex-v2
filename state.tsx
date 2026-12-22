@@ -2,6 +2,9 @@ import { forgetChat } from "./lib-chatcache";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+
+/** which app version each in-memory translation belongs to */
+const dictVersion = new Map<string, string>();
 import { api } from "./lib-api";
 import type { AppConfig, Conversation, User } from "./lib-api";
 import { detectLang, hasDict, isLang, isRtl, registerDict, translator } from "./lib-i18n";
@@ -130,13 +133,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = isRtl(lang) ? "rtl" : "ltr";
-    if (hasDict(lang)) return;
     // AI-translated UI strings: cached in the browser, fetched once per language and app version.
+    // A dict already in memory is only enough when it belongs to THIS app version: the app starts with a cached
+    // config (old version) → old dict, and when the fresh config arrived the early return kept the old dict, so
+    // strings added in the new version stayed English (owner 2026-12-22 'My people' on a Turkish phone).
+    const ver = config?.version ?? "dev";
+    if (hasDict(lang) && dictVersion.get(lang) === ver) return;
     const key = `flex.i18n.${lang}`;
     try {
       const cached = JSON.parse(localStorage.getItem(key) || "null");
-      if (cached?.dict && cached.v === (config?.version ?? "dev")) {
+      if (cached?.dict && cached.v === ver) {
         registerDict(lang, cached.dict);
+        dictVersion.set(lang, ver);
         setDictTick((n) => n + 1);
         return;
       }
@@ -162,8 +170,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .then((j) => {
           if (!alive || !j?.dict) return;
           registerDict(lang, j.dict);
+          if (j.complete) dictVersion.set(lang, ver);
           try {
-            localStorage.setItem(key, JSON.stringify({ v: j.complete ? (config?.version ?? "dev") : "partial", dict: j.dict }));
+            localStorage.setItem(key, JSON.stringify({ v: j.complete ? ver : "partial", dict: j.dict }));
           } catch {
             /* ignore */
           }

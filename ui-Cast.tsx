@@ -138,7 +138,7 @@ export function CastRow() {
           <span className="cast-face">
             <IconPlus size={18} />
           </span>
-          <span className="cast-name">{list.length ? t("castManage") : t("castAdd")}</span>
+          <span className="cast-name">{t("castAdd")}</span>
         </button>
       </div>
       {open && createPortal(<CastSheet onClose={() => setOpen(false)} />, document.body)}
@@ -212,7 +212,8 @@ function CastSheet({ onClose }: { onClose: () => void }) {
         )}
 
         {list.length < limit ? (
-          <div className="cast-form">
+          <div className="cast-form" ref={(el) => el && list.length > 0 && el.scrollIntoView({ block: "nearest" })}>
+            {list.length > 0 && <strong className="cast-form-title">{t("castAddAnother")}</strong>}
             <label className="cast-photo">
               {photo ? <img src={photo.preview} alt="" /> : <IconPlus size={22} />}
               <span>{photo ? t("castChange") : t("castPickPhoto")}</span>
