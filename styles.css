@@ -3019,3 +3019,6 @@ button.feed-act.ava { background: none; border: 0; padding: 0; }
 .feed-cm-editbar span { flex: 1; }
 .feed-cm-editbar button { background: none; border: 0; color: inherit; padding: 4px; display: grid; place-items: center; }
 .feed-cm-editing { opacity: .55; }
+/* 'Lentdə paylaş' on my own video cards (Explore → Mənimkilər) */
+.ex-share { position: absolute; left: 8px; bottom: 8px; z-index: 2; }
+.ex-share .chip { font-size: 11.5px; padding: 4px 9px; background: rgba(0,0,0,.55); color: #fff; border-color: rgba(255,255,255,.18); }
