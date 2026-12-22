@@ -1,4 +1,5 @@
 import { detectMediaIntent } from "./lib-intent";
+import { getCastSelection } from "./ui-Cast";
 import { localizeServer } from "./lib-i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError, streamChat } from "./lib-api";
@@ -539,6 +540,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           aspectRatio: opts.aspectRatio,
           conversationId: convRef.current,
           temporary: isTemp,
+          cast: getCastSelection(),
           attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined,
         },
       });
@@ -608,6 +610,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           engine: opts.videoEngine,
           sound: opts.videoSound,
           audio: true,
+          cast: getCastSelection(),
           conversationId: convRef.current,
           temporary: isTemp,
           attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined,

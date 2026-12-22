@@ -57,6 +57,7 @@ ${P} mətn yazışması, kod yazma, şəkil və video yaratma, səsli söhbət k
 - Süni intellekt oxşar sorğulara oxşar nəticələr verə bilər. Başqa istifadəçilərin aldığı oxşar nəticələr sizin məzmununuz sayılmır.
 - **Lentdə paylaşım.** Öz videonuzu «Lentdə paylaş» ilə özünüz paylaşa bilərsiniz. Video əvvəlcə süni intellektlə avtomatik yoxlanılır (qaydalara uyğun gəlməyən video paylaşılmır, şübhəli hallar insan yoxlamasına gedir); uyğun olduqdan sonra video, promptunuz, adınız (ad + soyadın ilk hərfi) və profil şəkliniz bütün istifadəçilərə görünür; başqaları onu bəyənə və rəy yaza bilər. Bunun üçün bizə videonu Flex-də göstərmək hüququ verirsiniz. Paylaşımı istənilən vaxt silə bilərsiniz. Rəylər də hamıya açıqdır; təhqiredici və qanunsuz rəylər silinir. İstifadəçilərin şikayəti ilə video və rəylər avtomatik gizlədilə bilər. Lentdə sıralama baxış, bəyənmə, rəy və təkrar istifadə sayına görə avtomatik qurulur.
 - **Yaradıcı mükafatları.** Lentdəki videonuzun promptu ilə başqa ödənişli istifadəçi video düzəltdikdə, videonuz 1000 tam baxışa çatdıqda və ya dəvət linkinizlə gələn dost ödənişli plan alıb 7 gün saxladıqda hesabınıza kredit əlavə olunur. Mükafat yalnız Flex kreditidir, nağd pula çevrilmir və köçürülmür; aylıq limiti var; saxta baxış, saxta hesab və ya geri qaytarılan ödəniş mükafat qazandırmır. Şərtləri və məbləğləri dəyişdirə və ya proqramı dayandıra bilərik.
+- **Öz şəkilləriniz (Personajlarım).** Şəkil və video üçün yüklədiyiniz insan şəkilləri yalnız sizin və ya icazə verən insanların olmalıdır. Məşhur insanların, siyasətçilərin və valideyn icazəsi olmadan uşaqların şəklini yükləmək, kimisə aldatmaq, təhqir etmək və ya razılığı olmadan intim/yanıltıcı görüntü yaratmaq qadağandır; belə hallarda hesab dayandırıla bilər. Nəticələr süni intellektlə yaradılır və real hadisə deyil.
 
 ## 5. Süni intellekt nəticələrinin dəqiqliyi
 ${P} səhv, natamam və ya köhnəlmiş məlumat verə bilər. Nəticələr tibbi, hüquqi, maliyyə və ya digər peşəkar məsləhət deyil. Vacib qərarlardan əvvəl məlumatı yoxlayın. Ətraflı: [Süni intellekt bildirişi](/ai-notice).
@@ -143,6 +144,7 @@ ${P} offers chat, coding help, image and video generation and voice conversation
 - AI may produce similar outputs for similar requests. Similar outputs that other users receive are not your content.
 - **Sharing to the Feed.** You can choose to share your own video with “Share to Feed”. The video is first checked automatically by AI (videos that break the rules are not shared; unclear cases go to a human); once accepted the video, your prompt, your name (first name + initial) and your profile picture are visible to all users, who can like and comment on it. You give us the right to show that video inside Flex. You can remove the post at any time. Comments are public too; abusive or unlawful comments are removed. Videos and comments can be hidden automatically after user reports. The Feed is ordered automatically by views, likes, comments and remixes.
 - **Creator rewards.** When another paying user makes a video with the prompt of your Feed video, when your video reaches 1,000 finished views, or when a friend who joined with your invite link buys a paid plan and keeps it for 7 days, credits are added to your account. Rewards are Flex credits only — they have no cash value and cannot be transferred; there is a monthly limit; fake views, fake accounts or refunded payments earn nothing. We may change the amounts and terms or end the programme.
+- **Your own photos (My people).** Photos of people you upload for pictures and videos must be of you or of people who have agreed. Uploading famous people, politicians or children without a parent's consent, deceiving or insulting anyone, or making intimate or misleading images of someone without their consent is forbidden and can end your account. The results are AI-generated and not real events.
 
 ## 5. Accuracy of AI output
 ${P} can be wrong, incomplete or out of date. Output is not medical, legal, financial or other professional advice. Check important information before you rely on it. See the [AI notice](/ai-notice).
@@ -252,6 +254,7 @@ const privacy: LegalDoc = {
 **Cihazınızda saxlananlar**
 - Giriş tokeni, dil və mövzu seçimi brauzerin yerli yaddaşında (localStorage) saxlanılır.
 - Son açdığınız bir neçə söhbət və kitabxana siyahısı da cihazınızda saxlanılır ki, dərhal açılsın. Hesabdan çıxanda silinir.
+- **Personajlarım:** şəkil/video üçün yüklədiyiniz insan şəkilləri və adları. Yalnız sizin istəyinizlə həmin şəkil/videonu yaratmaq üçün şəkil modelinə (Google Gemini) göndərilir, başqaları görmür, model öyrətmək üçün istifadə olunmur; sildikdə şəkil serverdən də silinir.
 - Bir texniki kuki var: **flex_theme** (açıq/qaranlıq mövzu), yalnız telefonda açılış ekranının rəngi düz olsun deyə.
 - Reklam və analitika kukiləri yoxdur.
 
@@ -367,6 +370,7 @@ Məxfilik sualları üçün: **${E}**`,
 **On your device**
 - Your sign-in token, language and theme, kept in local storage.
 - Your last few chats and your library list, so they open instantly. Removed when you sign out.
+- **My people:** photos and names of people you upload for pictures and videos. They are sent to the image model (Google Gemini) only to make the picture or video you ask for, are never shown to others or used for training, and the photo is deleted from the server when you remove it.
 - One technical cookie: **flex_theme** (light/dark), only so the phone's launch screen has the right colour.
 - No advertising or analytics cookies.
 

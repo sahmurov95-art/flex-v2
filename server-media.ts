@@ -19,6 +19,7 @@ import { recordAiUsage } from "./server-costs.ts";
 import { guessCategory } from "./lib-showcase.ts";
 import { ensurePoster } from "./server-growth.ts";
 import { rewardRemix } from "./server-rewards.ts";
+import { castPrompt, castRefs } from "./server-cast.ts";
 import { concatClips, faststart, lastFrame, needsFaststart, probeClip } from "./server-videotools.ts";
 
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
@@ -30,8 +31,10 @@ const VIDEO_ENGINES = new Set(["auto", "runway", "cinema", "motion", "fast"]);
 // Image generation
 // ---------------------------------------------------------------------------
 
-async function generatePrimaryImage(prompt: string, aspectRatio: string, attachment: AttachmentPayload | null) {
+async function generatePrimaryImage(prompt: string, aspectRatio: string, attachment: AttachmentPayload | null, refs: AttachmentPayload[] = []) {
   const parts: Array<{ text: string } | { inlineData: AttachmentPayload }> = [];
+  // the user's own people first (Photo 1, Photo 2 … in castPrompt), then an attached photo to edit
+  for (const r of refs) parts.push({ inlineData: r });
   if (attachment) parts.push({ inlineData: attachment });
   parts.push({ text: prompt });
 
@@ -446,6 +449,8 @@ export function mediaRouter(): Router {
       if (studio && (!s.engines.imageStudio || !config.falKey)) throw new HttpError(403, "Studio mühərriki hazırda söndürülüb.");
       if (!studio && !s.engines.imagePrimary) throw new HttpError(403, "Şəkil yaratma hazırda söndürülüb.");
       const attachment = isValidAttachment(req.body?.attachment) && isImageAttachment(req.body.attachment) ? req.body.attachment : null;
+      // "Personajlarım": the user's own people (picked, or named in the prompt) → reference photos for the image model
+      const cast = studio ? [] : await castRefs(user.id, req.body?.cast, prompt);
 
       // Screen the prompt before anything is saved, charged or sent to a model (Creem requirement; fails closed).
       const cost = s.pricing.imageCreditCost;
@@ -471,6 +476,10 @@ export function mediaRouter(): Router {
         if (studio) {
           img = await generateStudioImage(prompt, aspectRatio);
           used = { kind: "image_studio", model: process.env.FLEX_FAL_IMAGE?.trim() || "fal-ai/flux-2-pro" };
+        } else if (cast.length) {
+          // the image model that takes several reference photos at once keeps the user's faces
+          img = await generatePrimaryImage(castPrompt(cast, prompt, false), aspectRatio, attachment, cast.map((c) => c.attachment));
+          used = { kind: "image", model: IMAGE_MODEL };
         } else if (!attachment && openaiImageReady()) {
           try {
             const o = await generateOpenAIImage(prompt, aspectRatio);
@@ -502,7 +511,7 @@ export function mediaRouter(): Router {
           return;
         }
         const mediaUrl = await saveMedia(user.id, img.mimeType, markAiGenerated(img.mimeType, img.base64));
-        await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "image", aspectRatio } });
+        await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "image", aspectRatio, ...(cast.length ? { cast: cast.map((c) => c.name) } : {}) } });
         const msg = await addMessage(conv.id, {
           role: "assistant",
           kind: "image",
@@ -553,12 +562,15 @@ export function mediaRouter(): Router {
         // Every video gets sound that fits it (owner 2026-12-22): soft music + effects unless "natural sound only".
         audio: req.body?.audio !== false,
         sound: (req.body?.sound === "ambient" ? "ambient" : "music") as "music" | "ambient",
-        attachment: isValidAttachment(req.body?.attachment) && isImageAttachment(req.body.attachment) ? req.body.attachment : null,
+        attachment: (isValidAttachment(req.body?.attachment) && isImageAttachment(req.body.attachment) ? req.body.attachment : null) as AttachmentPayload | null,
         userId: user.id,
       };
+      // "Personajlarım": with the user's own people the video starts from a still made with their faces
+      const cast = await castRefs(user.id, req.body?.cast, prompt);
 
       // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second). Auto = the Cinema price.
-      const cost = (engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost) * (opts.duration === "10s" ? 2 : 1);
+      // With people from "Personajlarım" the opening still is one extra picture (image price on top).
+      const cost = (engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost) * (opts.duration === "10s" ? 2 : 1) + (cast.length ? s.pricing.imageCreditCost : 0);
       // Images and video are paid features (owner 2026-12-21: weak free results would put people off Flex).
       if (!isAdminEmail(user.email) && (await planOf(user)).id === "free") throw new HttpError(403, "Şəkil və video yaratmaq ödənişli planlardadır. Planı yüksəldin: Ayarlar → Abunəlik.", "PAID_ONLY");
       const spend = await spendGeneration(user.id, cost, "video", prompt, {
@@ -567,7 +579,7 @@ export function mediaRouter(): Router {
       });
       const credits = spend.credits;
       const conv = await ensureConversation(user.id, req.body?.conversationId, prompt, req.body?.temporary === true);
-      await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "video", engine } });
+      await addMessage(conv.id, { role: "user", content: prompt, meta: { mode: "video", engine, ...(cast.length ? { cast: cast.map((c) => c.name) } : {}) } });
 
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
       jobs.set(job.id, job);
@@ -582,6 +594,13 @@ export function mediaRouter(): Router {
       // Try each engine of the chain in turn; the first that delivers a video wins.
       const runChain = async (): Promise<{ mediaUrl: string; used: string }> => {
         let last: unknown = null;
+        if (cast.length) {
+          // opening frame with the user's people (their attached photo, if any, is used as the place/scene)
+          const still = await generatePrimaryImage(castPrompt(cast, prompt, true), opts.aspectRatio, opts.attachment, cast.map((c) => c.attachment));
+          recordAiUsage({ kind: "image", model: IMAGE_MODEL, units: 1, userId: user.id });
+          opts.attachment = { mimeType: still.mimeType, data: still.base64 };
+          opts.prompt = `${prompt}\nKeep the people exactly as they look in the first frame (same faces) for the whole video.`;
+        }
         for (const e of chain) {
           if (cancelledJobs.has(job.id)) throw new Error("cancelled");
           try {

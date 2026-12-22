@@ -2,6 +2,7 @@ import { openViewer } from "./lib-files";
 import { fromEn } from "./lib-i18n";
 import type { TKey } from "./lib-i18n";
 import { getStyle, setStyle } from "./lib-ux";
+import { CastRow } from "./ui-Cast";
 import type { AnswerStyle } from "./lib-ux";
 import { startDictation } from "./lib-dictation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -163,6 +164,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
           addFile(e.dataTransfer.files?.[0]);
         }}
       >
+        {(opts.mode === "image" || opts.mode === "video") && <CastRow />}
         {attachment && (
           <div className="composer-attachments">
             <div className={`attachment${attachment.kind === "file" ? " file" : ""}`}>

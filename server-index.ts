@@ -26,6 +26,7 @@ import { teamsRouter } from "./server-teams.ts";
 import { gatewaysRouter } from "./server-gateways.ts";
 import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
 import { growthRouter, startGrowthJobs } from "./server-growth.ts";
+import { castRouter } from "./server-cast.ts";
 import { startAdminNotifyJobs } from "./server-adminnotify.ts";
 import { servicesRouter } from "./server-services.ts";
 import { financeRouter } from "./server-finance.ts";
@@ -150,6 +151,7 @@ async function main() {
   app.use("/api/connectors", connectorsRouter());
   app.use("/api/billing", gatewaysRouter());
   app.use("/api", growthRouter());
+  app.use("/api", castRouter());
   app.use("/api", servicesRouter());
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());

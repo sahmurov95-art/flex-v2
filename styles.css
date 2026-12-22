@@ -3103,3 +3103,29 @@ html[data-oled].sb-moving :is(.topbar .icon-btn, .topbar-pill, .round-btn, .mode
   background: #1f1f21 !important;
 }
 html.sb-moving .topbar-pill .icon-btn { background: transparent !important; }
+
+/* ---- "Personajlarım" — own people for images/videos (owner 2026-12-22) ---- */
+.cast-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px 2px; min-width: 0; }
+.cast-label { font-size: 12px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.cast-scroll { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 2px; min-width: 0; }
+.cast-scroll::-webkit-scrollbar { display: none; }
+.cast-chip { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; padding: 0; color: var(--text-2); flex: none; width: 52px; }
+.cast-face { position: relative; width: 40px; height: 40px; border-radius: 50%; overflow: visible; display: grid; place-items: center; background: rgba(120,120,128,.18); border: 1.5px solid var(--border); }
+.cast-face img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.cast-chip.on .cast-face { border-color: #8b5cf6; box-shadow: 0 0 0 2px rgba(139,92,246,.35); }
+.cast-check { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-radius: 50%; background: #8b5cf6; color: #fff; display: grid; place-items: center; border: 2px solid var(--bg-elev); }
+.cast-name { font-size: 11px; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cast-chip.on .cast-name { color: var(--text); font-weight: 600; }
+.cast-chip.add .cast-face { border-style: dashed; color: var(--text-2); }
+.cast-help, .cast-tip { font-size: 13.5px; line-height: 1.45; margin: 2px 4px 12px; }
+.cast-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.cast-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border-radius: 16px; background: rgba(120,120,128,.12); border: 1px solid var(--border); font-size: 13px; }
+.cast-card img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; }
+.cast-card .icon-btn { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; }
+.cast-form { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; border: 1px solid var(--border); background: rgba(120,120,128,.08); }
+.cast-photo { display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 14.5px; color: var(--text-2); }
+.cast-photo > img, .cast-photo > svg { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; }
+.cast-photo > svg { padding: 20px; background: rgba(120,120,128,.18); border: 1.5px dashed var(--border-strong); box-sizing: border-box; }
+.cast-input { height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 0 12px; font: inherit; font-size: 16px; }
+.cast-agree { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+.cast-agree input { margin-top: 2px; width: 18px; height: 18px; flex: none; accent-color: #8b5cf6; }

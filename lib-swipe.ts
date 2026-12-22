@@ -23,7 +23,7 @@ export function useSwipeNavigation(opts: {
   useEffect(() => {
     const mobile = isCompact;
     const standalone = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-    const IGNORE = ".feed-root, pre, .table-wrap, .md table, table, .admin-tabs, .segmented, .sc-row, .lp-features, .suggestions, .composer-bar .grow, .theme-cards, .snd-packs, input, textarea, select, .voice, .overlay, video, .sheet-backdrop, .cm-backdrop, canvas, .lib-viewer, .voice-doc-kinds, .bl-table, .tl-tabs, .ex-cards, .ex-tabs, .ex-tools, .ex-modes, .ex-seg-row";
+    const IGNORE = ".feed-root, pre, .table-wrap, .md table, table, .admin-tabs, .segmented, .sc-row, .lp-features, .suggestions, .composer-bar .grow, .theme-cards, .snd-packs, input, textarea, select, .voice, .overlay, video, .sheet-backdrop, .cm-backdrop, canvas, .lib-viewer, .voice-doc-kinds, .bl-table, .tl-tabs, .ex-cards, .ex-tabs, .ex-tools, .ex-modes, .ex-seg-row, .cast-scroll";
 
     let mode: "open" | "close" | "back" | "forward" | null = null;
     let armed = false;

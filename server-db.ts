@@ -211,6 +211,14 @@ alter table showcase add column if not exists views integer not null default 0;
 -- Saves ('Yadda saxla' bookmark) + share counter (owner 2026-12-22 'TikTok kimi Kaydet düyməsi, kaydedilenlər bölməsi').
 alter table showcase add column if not exists saves integer not null default 0;
 alter table showcase add column if not exists shares integer not null default 0;
+create table if not exists user_cast (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references users(id) on delete cascade,
+  name       text not null,
+  media_url  text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists user_cast_user on user_cast (user_id, created_at);
 create table if not exists feed_saves (
   message_id uuid not null,
   user_id    uuid not null references users(id) on delete cascade,
