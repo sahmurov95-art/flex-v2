@@ -14,7 +14,7 @@ import { FeatureToggle, reloadShowcase, useShowcase } from "./ui-Showcase";
 import { InlineVideo } from "./ui-InlineVideo";
 import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { Viewer, type LibraryItem } from "./ui-Library";
-import { Feed } from "./ui-Feed";
+import { Feed, ShareFeedChip } from "./ui-Feed";
 import { IconChat as IconCm, IconHeart, IconPlay } from "./ui-Icons";
 
 export type ExploreMode = "chat" | "image" | "video" | "code";
@@ -399,6 +399,12 @@ export function ExploreHome({
                     {user?.isAdmin && (
                       <span className="ex-feature" onClick={(e) => e.stopPropagation()}>
                         <FeatureToggle messageId={it.id} />
+                      </span>
+                    )}
+                    {/* a customer's own video stays private here; 'Lentdə paylaş' publishes it only if they want (owner 2026-12-22) */}
+                    {!user?.isAdmin && it.kind === "video" && (
+                      <span className="ex-feature ex-share" onClick={(e) => e.stopPropagation()}>
+                        <ShareFeedChip messageId={it.id} />
                       </span>
                     )}
                   </div>
