@@ -17,6 +17,7 @@ import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { Viewer, type LibraryItem } from "./ui-Library";
 import { Feed, ShareFeedChip, type FeedPost } from "./ui-Feed";
 import { prefetchLent } from "./ui-Lent";
+import { CastRow } from "./ui-Cast";
 import { IconChat as IconCm, IconHeart, IconPlay } from "./ui-Icons";
 
 export type ExploreMode = "chat" | "image" | "video" | "code";
@@ -266,6 +267,8 @@ export function ExploreHome({
                   />
                 </>
               )}
+              {/* My people right here too (owner 2026-12-23 'şəkil əlavə etmək görmədim') — the pick is saved and used by the chat. */}
+              {loggedIn && <CastRow />}
               {/* Clear way into the chat that makes it (owner 2026-12-22 'knopka qoy, basanda ora düşsün'):
                   with text → sends it there; empty → opens that chat in image/video mode to write there. */}
               <button

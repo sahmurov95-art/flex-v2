@@ -138,7 +138,7 @@ export function CastRow() {
           <span className="cast-face">
             <IconPlus size={18} />
           </span>
-          <span className="cast-name">{t("castAdd")}</span>
+          <span className="cast-name">{t("castAddPhoto")}</span>
         </button>
       </div>
       {open && createPortal(<CastSheet onClose={() => setOpen(false)} />, document.body)}

@@ -3146,6 +3146,16 @@ html.sb-moving .topbar-pill .icon-btn { background: transparent !important; }
 /* Keyboard open on the start screen (owner 2026-12-22 'yazılanlar görsənmir'): the greeting + example cards +
    'My people' row no longer fitted above the keyboard, so the text box ended up UNDER it. While typing, only the
    message box stays — it sits right above the keyboard; the rest comes back when the keyboard closes. */
-html.kb-open .welcome > :not(.composer-wrap) { display: none !important; }
-html.kb-open .welcome { justify-content: flex-end !important; padding-top: 8px !important; }
+/* Start screen (owner 2026-12-23 'yazanda hamısı görsənsin'): nothing is hidden while typing — the welcome
+   screen scrolls like a chat and the text box sticks right above the keyboard (no layout swap = no jump). */
+@media (max-width: 820px), (pointer: coarse) and (max-width: 1100px) {
+  .welcome { justify-content: flex-start; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+  .welcome-hero { flex: 1 0 auto; }
+  .welcome .composer-wrap { position: sticky; bottom: 0; z-index: 3; background: var(--bg); }
+}
+/* Keyboard pin moves the app with a GPU transform instead of 'top' (no relayout per frame while iOS animates). */
+html.standalone.kb-open #root { top: 0; transform: translate3d(0, var(--vv-top, 0px), 0); }
+.ex-opts .cast-row { width: 100%; padding: 4px 0 2px; }
+.cast-chip.add { width: auto; min-width: 52px; }
+.cast-chip.add .cast-name { max-width: 96px; color: var(--text); }
 .cast-form-title { font-size: 14.5px; }
