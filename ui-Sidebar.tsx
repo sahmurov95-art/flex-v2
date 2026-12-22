@@ -1,3 +1,4 @@
+import { isIOS } from "./lib-device";
 import { openViewer } from "./lib-files";
 import { tNow } from "./lib-i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -132,7 +133,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
   const [langOpen, setLangOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const standalone = typeof window !== "undefined" && (matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
-  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const ios = isIOS();
   const planName = user?.plan && user.plan !== "free" ? user.plan.charAt(0).toUpperCase() + user.plan.slice(1) : "Free";
   const openPage = (path: string) => openViewer({ url: `${path}?lang=${lang === "az" ? "az" : "en"}`, name: "Flex", page: true });
   const toggleArchive = async (c: Conversation) => {

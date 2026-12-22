@@ -1,3 +1,4 @@
+import { isCompact } from "./lib-device";
 /**
  * App-wide touch niceties:
  *  • swipe a bottom sheet down from ANYWHERE on it to close it (like iOS sheets): it follows the finger,
@@ -44,7 +45,7 @@ function installSheetDrag() {
       if (e.touches.length !== 1) return;
       const el = e.target as HTMLElement | null;
       const sh = el?.closest?.(".sheet") as HTMLElement | null;
-      if (!sh || window.innerWidth > 820) return;
+      if (!sh || !isCompact()) return;
       // Typing, sliders and sideways scrollers keep their own gestures.
       if (el?.closest('input, textarea, select, [contenteditable="true"], input[type="range"], .no-sheet-drag')) return;
       sheet = sh;

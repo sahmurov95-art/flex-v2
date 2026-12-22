@@ -1,3 +1,4 @@
+import { isIOS } from "./lib-device";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
@@ -11,7 +12,7 @@ const urlB64ToUint8 = (b64: string) => {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 };
 const pushSupported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const isIos = isIOS;
 const standalone = () => matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export function NotificationsSection() {

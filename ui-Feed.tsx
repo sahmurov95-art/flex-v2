@@ -188,8 +188,14 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
           const liked = mine?.liked.has(p.message_id) ?? false;
           return (
             <section key={p.message_id} className="feed-page" onClick={() => onTap(p)}>
+              {near && poster(p.media_url) && <img className="feed-bg" src={poster(p.media_url)} alt="" aria-hidden="true" />}
               {near ? (
                 <video
+                  onLoadedMetadata={(e) => {
+                    const v = e.currentTarget;
+                    // landscape clips are shown whole (contain) over a blurred copy, like TikTok; tall ones fill the screen
+                    v.classList.toggle("wide", v.videoWidth > v.videoHeight * 1.05);
+                  }}
                   ref={(v) => {
                     if (v) vids.current.set(i, v);
                     else vids.current.delete(i);

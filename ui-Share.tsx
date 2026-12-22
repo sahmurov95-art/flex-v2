@@ -1,3 +1,4 @@
+import { isCompact } from "./lib-device";
 import { localizeServer } from "./lib-i18n";
 import { copyText } from "./lib-ux";
 import { useEffect, useState } from "react";
@@ -55,7 +56,7 @@ export function ShareDialog({ conversationId, onClose }: { conversationId: strin
   };
   const copy = async () => {
     if (!st?.url) return;
-    if (navigator.share && matchMedia("(max-width: 820px)").matches) {
+    if (navigator.share && isCompact()) {
       navigator.share({ url: st.url, title: "Flex" }).catch(() => {});
       return;
     }

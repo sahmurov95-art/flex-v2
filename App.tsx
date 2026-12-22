@@ -1,4 +1,5 @@
 import { Canvas } from "./ui-Canvas";
+import { isCompact } from "./lib-device";
 import { FileViewer } from "./ui-FileViewer";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, useBadge, watchBadge } from "./lib-badge";
@@ -119,7 +120,7 @@ const IconMoreInline = () => (
   </svg>
 );
 
-const isMobile = () => matchMedia("(max-width: 820px)").matches;
+const isMobile = isCompact;
 
 export function App() {
   const { user, setUser, config, t, toast, lang, conversations } = useApp();

@@ -7,6 +7,7 @@
  * just those blocks (POST /api/docs/rewrite) and the change lands in the document at once (flash + undo).
  * Autosaves (PUT /api/docs/canvas/:key, plus a local copy) and downloads as Word or PDF.
  */
+import { isCompact } from "./lib-device";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "./state";
 import { api, session } from "./lib-api";
@@ -229,7 +230,7 @@ export function Canvas() {
   }, [doc, save]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!doc) return null;
-  const phone = matchMedia("(max-width: 899px)").matches;
+  const phone = matchMedia("(max-width: 899px)").matches || isCompact();
   return (
     <aside className="canvas-pane" aria-label={title}>
       <header className="cv-head">

@@ -1,4 +1,5 @@
 import { deliverFile } from "./lib-files";
+import { COMPACT_MQ, isCompact } from "./lib-device";
 import { applyTextSize, getTextSize } from "./lib-ux";
 import type { TextSize } from "./lib-ux";
 import { SORTED_LANGUAGES } from "./lib-i18n";
@@ -94,13 +95,13 @@ interface Props {
   onLogout: () => void;
 }
 
-const isMobile = () => matchMedia("(max-width: 820px)").matches;
+const isMobile = isCompact;
 
 export function Settings({ section, onNavigate, onLogout }: Props) {
   const { t, user } = useApp();
   const [mobile, setMobile] = useState(isMobile);
   useEffect(() => {
-    const mq = matchMedia("(max-width: 820px)");
+    const mq = matchMedia(COMPACT_MQ);
     const on = () => setMobile(mq.matches);
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);

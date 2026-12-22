@@ -1,3 +1,4 @@
+import { isCompact } from "./lib-device";
 import { useEffect, useRef } from "react";
 
 /**
@@ -20,7 +21,7 @@ export function useSwipeNavigation(opts: {
   state.current = opts;
 
   useEffect(() => {
-    const mobile = () => matchMedia("(max-width: 820px)").matches;
+    const mobile = isCompact;
     const standalone = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
     const IGNORE = ".feed-root, pre, .table-wrap, .md table, table, .admin-tabs, .segmented, .sc-row, .lp-features, .suggestions, .composer-bar .grow, .theme-cards, .snd-packs, input, textarea, select, .voice, .overlay, video, .sheet-backdrop, .cm-backdrop, canvas, .lib-viewer, .voice-doc-kinds, .bl-table, .tl-tabs, .ex-cards, .ex-tabs, .ex-tools, .ex-modes, .ex-seg-row";
 
