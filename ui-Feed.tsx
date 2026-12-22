@@ -13,6 +13,18 @@ import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconArrowUp, IconChat, IconFlag, IconHeart, IconPencil, IconPlay, IconShare, IconSparkle, IconTrash, IconVolume, IconVolumeOff, IconX } from "./ui-Icons";
 
+// landscape or tall — known BEFORE the clip shows (meta.aspectRatio or the poster's size), so poster and video
+// get the same fit and nothing shrinks/grows when the video starts (owner 'kiçilir böyüyür, titrəyir')
+const wideCache = new Map<string, boolean>();
+function knownWide(p: FeedPost): boolean | undefined {
+  const a = p.meta?.aspectRatio;
+  if (typeof a === "string") {
+    const [w, h] = a.split(":").map(Number);
+    if (w && h) return w > h * 1.05;
+  }
+  return wideCache.get(p.media_url);
+}
+
 export interface FeedPost {
   message_id: string;
   media_url: string;
@@ -76,6 +88,9 @@ export function Feed({
   onUse,
   header,
   onNearEnd,
+  onSwipeX,
+  enter,
+  resetKey,
 }: {
   posts: FeedPost[];
   start: number;
@@ -83,12 +98,23 @@ export function Feed({
   onUse: (prompt: string) => void;
   /** e.g. the Lent tabs, shown at the top centre */
   header?: ReactNode;
+  /** horizontal swipe on the feed: return true when handled (Lent tabs); otherwise swipe right closes */
+  onSwipeX?: (dir: "left" | "right") => boolean;
+  /** slide in from a side (Lent tab change) */
+  enter?: "left" | "right";
+  /** a new list in the SAME feed (Lent tab): back to the first clip, pooled videos (and their sound) are kept */
+  resetKey?: string;
   /** called when the viewer is 3 videos from the end (load more) */
   onNearEnd?: () => void;
 }) {
   // the list can be swapped for a creator's videos (profile) or grow (load more)
   const [list, setList] = useState(posts);
-  useEffect(() => setList(posts), [posts]);
+  // new posts (load more / Lent tab) are taken in the same render — no frame with the old list
+  const [prevPosts, setPrevPosts] = useState(posts);
+  if (posts !== prevPosts) {
+    setPrevPosts(posts);
+    setList(posts);
+  }
   const { t, user, toast } = useApp();
   const loggedIn = Boolean(user);
   const mine = useFeedMe(loggedIn);
@@ -104,6 +130,20 @@ export function Feed({
   const [profile, setProfile] = useState<string | null>(null);
   const [cmFor, setCmFor] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null); // expanded prompt
+  // landscape clips (shown whole over a blurred poster) — the blur layer exists only for these
+  const [, setAspTick] = useState(0);
+  const isWide = (p: FeedPost) => knownWide(p) ?? false;
+  const learnWide = (url: string, w: number, h: number) => {
+    if (!w || !h || wideCache.has(url)) return;
+    wideCache.set(url, w > h * 1.05);
+    setAspTick((x) => x + 1);
+  };
+  // SMOOTHNESS: a fixed pool of 3 <video> elements is reused for the current, next and previous clip
+  // (moved between pages, never re-created). iPhone grants sound per element after a tap, so a reused,
+  // once-unlocked element keeps sound while swiping — new elements per page made the sound drop in and out.
+  const pool = useRef<HTMLVideoElement[]>([]);
+  const unlocked = useRef(new WeakSet<HTMLVideoElement>());
+  const autoMuted = useRef(false); // iPhone refused sound (not the user) → the next tap turns it back on
   const tapTimer = useRef(0);
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
   // ✕ / sound fade away after a moment like TikTok; any touch brings them back
@@ -120,10 +160,17 @@ export function Feed({
   }, [wake]);
 
   // open on the tapped video, instantly
+  const [shownKey, setShownKey] = useState(resetKey);
+  if (shownKey !== resetKey) {
+    setShownKey(resetKey);
+    setActive(start);
+    setPaused(false);
+    setOpen(null);
+  }
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = start * el.clientHeight;
-  }, [start]);
+  }, [start, resetKey]);
 
   // back gesture / Esc closes
   const closeRef = useRef(onClose);
@@ -164,12 +211,121 @@ export function Feed({
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
-    const i = Math.round(el.scrollTop / Math.max(1, el.clientHeight));
+    const pos = el.scrollTop / Math.max(1, el.clientHeight);
+    const i = Math.round(pos);
+    // still between two clips (finger down / settling) → keep the current one; switching mid-swipe stuttered
+    if (Math.abs(pos - i) > 0.12 || i < 0 || i >= list.length) return;
     if (i !== active) {
       if (onNearEnd && i >= list.length - 3) onNearEnd();
       setActive(i);
       setPaused(false);
       setOpen(null);
+    }
+  };
+
+  // assign the pooled <video> elements to active, next, previous (runs after every render; cheap when nothing changes)
+  useLayoutEffect(() => {
+    const root = scroller.current;
+    if (!root) return;
+    if (!pool.current.length) {
+      pool.current = [0, 1, 2].map(() => {
+        const v = document.createElement("video");
+        v.className = "feed-video";
+        v.muted = true;
+        v.setAttribute("muted", "");
+        v.playsInline = true;
+        v.setAttribute("playsinline", "");
+        v.setAttribute("webkit-playsinline", "");
+        v.loop = true;
+        v.preload = "auto";
+        v.controls = false;
+        v.setAttribute("disablepictureinpicture", "");
+        v.addEventListener("loadedmetadata", () => {
+          if (v.dataset.src) learnWide(v.dataset.src, v.videoWidth, v.videoHeight);
+        });
+        return v;
+      });
+    }
+    const want = [active, active + 1, active - 1].filter((i) => i >= 0 && i < list.length);
+    const keep = new Map<number, HTMLVideoElement>();
+    const free: HTMLVideoElement[] = [];
+    for (const v of pool.current) {
+      const i = Number(v.dataset.i ?? -1);
+      if (want.includes(i) && !keep.has(i) && v.dataset.src === list[i].media_url) keep.set(i, v);
+      else free.push(v);
+    }
+    for (const i of want) {
+      let v = keep.get(i);
+      if (!v) {
+        v = free.shift()!;
+        v.pause();
+        v.dataset.i = String(i);
+        v.dataset.id = list[i].message_id;
+        v.dataset.src = list[i].media_url;
+        v.poster = poster(list[i].media_url) ?? "";
+        v.src = list[i].media_url;
+        keep.set(i, v);
+      }
+      const holder = root.querySelector<HTMLElement>(`.feed-slot[data-i="${i}"]`);
+      if (holder && v.parentElement !== holder) holder.appendChild(v);
+    }
+    for (const v of free) {
+      // unused at the ends of the list: free the decoder
+      if (!v.dataset.src) continue;
+      v.pause();
+      v.removeAttribute("src");
+      v.load();
+      delete v.dataset.i;
+      delete v.dataset.src;
+      delete v.dataset.id;
+      v.remove();
+    }
+    vids.current = keep;
+  });
+  // learn the shape of the next clips from their posters before they are on screen
+  useEffect(() => {
+    for (let i = Math.max(0, active - 3); i <= Math.min(list.length - 1, active + 3); i++) {
+      const p = list[i];
+      const src = poster(p.media_url);
+      if (!src || knownWide(p) !== undefined) continue;
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => learnWide(p.media_url, img.naturalWidth, img.naturalHeight);
+      img.src = src;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, list]);
+  // closing the feed frees every decoder
+  useEffect(
+    () => () => {
+      for (const v of pool.current) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+        v.remove();
+      }
+    },
+    []
+  );
+  // inside a real tap: unlock sound on every pooled element once, and bring sound back if iPhone muted it
+  const unlockSound = () => {
+    const cur = vids.current.get(active);
+    for (const v of pool.current) {
+      if (unlocked.current.has(v) || v === cur || !v.paused) continue;
+      unlocked.current.add(v);
+      const m = v.muted;
+      v.muted = false;
+      const pr = v.play();
+      v.pause();
+      v.muted = m;
+      pr?.catch(() => {});
+    }
+    if (autoMuted.current && cur) {
+      autoMuted.current = false;
+      cur.muted = false;
+      unlocked.current.add(cur);
+      void cur.play().catch(() => {});
+      setSound(true);
     }
   };
 
@@ -187,6 +343,7 @@ export function Feed({
     v.play().catch(() => {
       // iPhone refused sound without a fresh tap → play silently, the speaker button turns sound on
       v.muted = true;
+      autoMuted.current = true;
       setSound(false);
       void v.play().catch(() => {});
     });
@@ -288,6 +445,7 @@ export function Feed({
       role="dialog"
       aria-modal="true"
       onMouseMove={wake}
+      onClickCapture={unlockSound}
       onTouchStart={(e) => {
         wake();
         const tch = e.touches[0];
@@ -298,43 +456,32 @@ export function Feed({
         const s0 = swipe.current;
         swipe.current = null;
         const tch = e.changedTouches[0];
+        if (autoMuted.current) unlockSound();
         if (!s0 || !tch) return;
         const dx = tch.clientX - s0.x;
         const dy = tch.clientY - s0.y;
-        if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - s0.t < 700) close();
+        if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - s0.t < 700) {
+          const dir = dx > 0 ? "right" : "left";
+          if (onSwipeX?.(dir)) return;
+          if (dir === "right") close();
+        }
       }}
     >
-      <div className="feed-scroll" ref={scroller} onScroll={onScroll}>
+      <div key={resetKey} className={`feed-scroll${enter ? ` enter-${enter}` : ""}`} ref={scroller} onScroll={onScroll}>
         {list.map((p, i) => {
-          const near = Math.abs(i - active) <= 1;
+          const dist = Math.abs(i - active);
+          // only ±2 pages carry content — hundreds of clips in the Lent stay as light as five
+          if (dist > 2) return <section key={p.message_id} className="feed-page" />;
+          const near = dist <= 1;
           const c = countOf(p);
           const liked = mine?.liked.has(p.message_id) ?? false;
           return (
-            <section key={p.message_id} className="feed-page" onClick={() => onTap(p)}>
-              {near && poster(p.media_url) && <img className="feed-bg" src={poster(p.media_url)} alt="" aria-hidden="true" />}
+            <section key={p.message_id} className={`feed-page${isWide(p) ? " wide" : ""}`} onClick={() => onTap(p)}>
+              {isWide(p) && poster(p.media_url) && <img className="feed-bg" src={poster(p.media_url)} alt="" aria-hidden="true" />}
               {near ? (
-                <video
-                  onLoadedMetadata={(e) => {
-                    const v = e.currentTarget;
-                    // landscape clips are shown whole (contain) over a blurred copy, like TikTok; tall ones fill the screen
-                    v.classList.toggle("wide", v.videoWidth > v.videoHeight * 1.05);
-                  }}
-                  ref={(v) => {
-                    if (v) vids.current.set(i, v);
-                    else vids.current.delete(i);
-                  }}
-                  className="feed-video"
-                  src={p.media_url}
-                  poster={poster(p.media_url)}
-                  playsInline
-                  loop
-                  muted
-                  preload="auto"
-                  disablePictureInPicture
-                  controls={false}
-                />
+                <div className="feed-slot" data-i={i} />
               ) : (
-                poster(p.media_url) && <img className="feed-video" src={poster(p.media_url)} alt="" loading="lazy" decoding="async" />
+                poster(p.media_url) && <img className="feed-video" src={poster(p.media_url)} alt="" decoding="async" />
               )}
               {i === active && paused && (
                 <span className="feed-paused">
@@ -510,16 +657,27 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [orig, setOrig] = useState<Set<string>>(() => new Set()); // comments shown in their original language
-  const [kb, setKb] = useState(0); // keyboard height — the panel rides above it so you see what you type
+  // keyboard open → the panel is pinned to exactly the VISIBLE area (iOS pans the page up by about the keyboard
+  // height, so 'innerHeight − height − offsetTop' read 0 and the input stayed under the keyboard)
+  const [vbox, setVbox] = useState<{ top: number; h: number } | null>(null);
+  const kb = vbox ? 1 : 0;
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const sync = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    const sync = () => {
+      const open = window.innerHeight - vv.height > 80;
+      setVbox(open ? { top: Math.round(vv.offsetTop), h: Math.round(vv.height) } : null);
+    };
+    const later = () => [60, 250, 500].forEach((ms) => window.setTimeout(sync, ms));
     vv.addEventListener("resize", sync);
     vv.addEventListener("scroll", sync);
+    window.addEventListener("focusin", later);
+    window.addEventListener("focusout", later);
     return () => {
       vv.removeEventListener("resize", sync);
       vv.removeEventListener("scroll", sync);
+      window.removeEventListener("focusin", later);
+      window.removeEventListener("focusout", later);
     };
   }, []);
   useEffect(() => {
@@ -574,7 +732,7 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
     toast(t("feedReported"));
   };
   return (
-    <div className="feed-cm-back" style={kb ? { bottom: kb } : undefined} onClick={onClose}>
+    <div className={`feed-cm-back${vbox ? " kb" : ""}`} style={vbox ? { top: vbox.top, height: vbox.h } : undefined} onClick={onClose}>
       <div className={`feed-cm${kb ? " kb" : ""}`} onClick={(e) => e.stopPropagation()}>
         <header>
           <strong>{t("feedComments")}</strong>

@@ -14,48 +14,56 @@ type Tab = "foryou" | "new";
 export function LentPage({ onClose, onUse, onMake }: { onClose: () => void; onUse: (prompt: string) => void; onMake: () => void }) {
   const { t } = useApp();
   const [tab, setTab] = useState<Tab>("foryou");
-  const [items, setItems] = useState<FeedPost[] | null>(null);
-  const [key, setKey] = useState(0); // remount the feed on tab change (start from the top)
-  const loading = useRef(false);
-  const ended = useRef(false);
+  // both tabs are kept loaded, so switching (tap or swipe left/right) is instant — no black loading frame
+  const [data, setData] = useState<Record<Tab, FeedPost[] | null>>({ foryou: null, new: null });
+  const [enter, setEnter] = useState<"left" | "right" | undefined>(undefined);
+  const loading = useRef<Record<Tab, boolean>>({ foryou: false, new: false });
+  const ended = useRef<Record<Tab, boolean>>({ foryou: false, new: false });
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
-  const load = useCallback(
-    async (reset: boolean) => {
-      if (loading.current || (!reset && ended.current)) return;
-      loading.current = true;
-      try {
-        const offset = reset ? 0 : (items?.length ?? 0);
-        const r = await api<{ items: FeedPost[] }>(`/feed/list?tab=${tab}&offset=${offset}`);
-        ended.current = r.items.length < 20;
-        setItems((cur) => {
-          if (reset || !cur) return r.items;
-          const seen = new Set(cur.map((x) => x.message_id));
-          return [...cur, ...r.items.filter((x) => !seen.has(x.message_id))];
-        });
-      } catch {
-        if (reset) setItems([]);
-      } finally {
-        loading.current = false;
-      }
-    },
-    [tab, items?.length]
-  );
+  const load = useCallback(async (which: Tab, reset: boolean) => {
+    if (loading.current[which] || (!reset && ended.current[which])) return;
+    loading.current[which] = true;
+    try {
+      const offset = reset ? 0 : (dataRef.current[which]?.length ?? 0);
+      const r = await api<{ items: FeedPost[] }>(`/feed/list?tab=${which}&offset=${offset}`);
+      ended.current[which] = r.items.length < 20;
+      setData((d) => {
+        const cur = d[which];
+        if (reset || !cur) return { ...d, [which]: r.items };
+        const seen = new Set(cur.map((x) => x.message_id));
+        return { ...d, [which]: [...cur, ...r.items.filter((x) => !seen.has(x.message_id))] };
+      });
+    } catch {
+      if (reset) setData((d) => ({ ...d, [which]: d[which] ?? [] }));
+    } finally {
+      loading.current[which] = false;
+    }
+  }, []);
 
   useEffect(() => {
-    ended.current = false;
-    setItems(null);
-    setKey((k) => k + 1);
-    void (async () => {
-      loading.current = false;
-      await load(true);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+    void load("foryou", true).then(() => load("new", true));
+  }, [load]);
+
+  const go = (next: Tab) => {
+    if (next === tab) return;
+    setEnter(next === "new" ? "right" : "left");
+    setTab(next);
+    if (!dataRef.current[next]) void load(next, true);
+  };
+  // swipe left on 'Sənin üçün' → 'Yeni'; swipe right on 'Yeni' → 'Sənin üçün'; swipe right on 'Sənin üçün' closes
+  const onSwipeX = (dir: "left" | "right") => {
+    if (dir === "left" && tab === "foryou") return go("new"), true;
+    if (dir === "right" && tab === "new") return go("foryou"), true;
+    return false;
+  };
+  const items = data[tab];
 
   const tabs = (
     <div className="lent-tabs" role="tablist">
       {(["foryou", "new"] as const).map((id) => (
-        <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+        <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => go(id)}>
           {t(id === "foryou" ? "lentForYou" : "lentNew")}
         </button>
       ))}
@@ -79,5 +87,5 @@ export function LentPage({ onClose, onUse, onMake }: { onClose: () => void; onUs
         </div>
       </div>
     );
-  return <Feed key={key} posts={items} start={0} onClose={onClose} onUse={onUse} header={tabs} onNearEnd={() => void load(false)} />;
+  return <Feed resetKey={tab} posts={items} start={0} onClose={onClose} onUse={onUse} header={tabs} onSwipeX={onSwipeX} enter={enter} onNearEnd={() => void load(tab, false)} />;
 }
