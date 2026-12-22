@@ -33,7 +33,7 @@ const ENGINE_LABELS: Record<string, string> = {
   imageOpenAI: "GPT Image — ən güclü şəkil (OPENAI_API_KEY)",
   autoCode: "Kod/sayt sorğularında avtomatik Claude (Plus → Sonnet, Pro/Max → Opus)",
   videoCinema: "Video Cinema 1080p",
-  videoMotion: "Video Motion (FAL · Seedance 2.5)",
+  videoMotion: "Video Motion (fal · Meta Muse Video 2)",
   videoFast: "Video Fast 720p",
   videoRunway: "Video Runway Gen-4.5 (RUNWAY_API_KEY)",
   voice: "Səsli söhbət",

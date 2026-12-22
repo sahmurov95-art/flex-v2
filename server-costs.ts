@@ -95,7 +95,7 @@ const DEFAULT_PRICES: Prices = {
   imageStudio: 0.03,
   imageOpenAI: 0.05,
   videoVeoPerSec: 0.4,
-  videoFalPerSec: 0.47,
+  videoFalPerSec: 0.08, // Meta Muse Video 2 on fal (2026-12-22; Seedance 2.5 was 0.47)
   videoRunwayPerSec: 0.12,
   voicePerMin: 0.05,
   ttsPerMin: 0.02,
@@ -154,8 +154,8 @@ export async function getCostSettings(): Promise<CostSettings> {
   return {
     prices: (() => {
       const pr = { ...DEFAULT_PRICES, ...(row?.value?.prices ?? {}) };
-      // 2026-12-21: fal moved from Seedance v1 lite / FLUX schnell to Seedance 2.5 / FLUX.2 pro — old saved estimates are stale.
-      if (pr.videoFalPerSec === 0.08) pr.videoFalPerSec = DEFAULT_PRICES.videoFalPerSec;
+      // 2026-12-22: fal video = Muse Video 2 ($0.08/s) — the Seedance 2.5 estimate (0.47) is stale.
+      if (pr.videoFalPerSec === 0.47) pr.videoFalPerSec = DEFAULT_PRICES.videoFalPerSec;
       if (pr.imageStudio === 0.05) pr.imageStudio = DEFAULT_PRICES.imageStudio;
       return pr;
     })(),

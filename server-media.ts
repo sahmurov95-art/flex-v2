@@ -140,7 +140,7 @@ async function pollFal(queueUrl: string, payload: object): Promise<string> {
   const isFal = (u?: string) => !!u && /^https:\/\/([a-z0-9-]+\.)*fal\.(run|ai)\//i.test(u);
   if (!isFal(s.status_url) || !isFal(s.response_url)) throw new Error("Unexpected queue response.");
 
-  const deadline = Date.now() + 10 * 60_000; // Seedance 2.5 can take several minutes
+  const deadline = Date.now() + 10 * 60_000; // video models can take several minutes
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 4000));
     const st = await fetch(s.status_url!, { headers });
@@ -216,14 +216,18 @@ async function runVideo(opts: {
 }): Promise<string> {
   if (opts.engine === "runway") return runRunway(opts);
   if (opts.engine === "motion" && config.falKey) {
-    // Seedance 2.5 (ByteDance's newest; was Seedance v1 lite). 720p keeps the cost near Veo; native sound when asked.
-    const base = `https://queue.fal.run/${process.env.FLEX_FAL_VIDEO?.trim() || "bytedance/seedance-2.5"}`;
-    const url = await pollFal(`${base}/${opts.attachment ? "image-to-video" : "text-to-video"}`, {
-      prompt: opts.prompt,
+    // Meta Muse Video 2 (owner 2026-12-22 'connect the best once'): #1 on the Artificial Analysis text-to-video and
+    // image-to-video boards in Dec 2026, video WITH sound, 4–30 s, 720p, $0.08/s; a planning model reads the prompt first,
+    // so plain one-line prompts still come out cinematic. FLEX_FAL_VIDEO can switch the model (Seedance keeps its own fields).
+    const model = process.env.FLEX_FAL_VIDEO?.trim() || "meta/muse-video-2";
+    const seedance = model.includes("seedance");
+    const secs = opts.duration === "10s" ? 10 : 5;
+    const url = await pollFal(`https://queue.fal.run/${model}/${opts.attachment ? "image-to-video" : "text-to-video"}`, {
+      prompt: opts.audio || seedance ? opts.prompt : `${opts.prompt}\n(No dialogue or music — only quiet natural ambient sound.)`,
       aspect_ratio: opts.aspectRatio,
-      duration: opts.duration === "10s" ? "10" : "5",
+      duration: seedance ? String(secs) : secs,
       resolution: process.env.FLEX_FAL_VIDEO_RES?.trim() || "720p",
-      generate_audio: opts.audio,
+      ...(seedance ? { generate_audio: opts.audio } : {}),
       ...(opts.attachment ? { image_url: `data:${opts.attachment.mimeType};base64,${opts.attachment.data}` } : {}),
     });
     const vid = await fetch(url);
@@ -370,7 +374,7 @@ export function mediaRouter(): Router {
       const prompt = String(req.body?.prompt ?? "").trim().slice(0, 4000);
       if (!prompt) throw new HttpError(400, "Video üçün təsvir yazın.");
       // "auto" (default): the strongest engine that is switched on; if it fails, the next one takes over (owner 2026-12-21).
-      // Order: Cinema (Google, 1080p, top-ranked) → Motion (Seedance 2.5, when fal is set up) → Runway Gen-4.5.
+      // Order: Motion (Meta Muse Video 2 via fal — #1 ranked, with sound) → Cinema (Google, 1080p) → Runway Gen-4.5.
       const engine: string = VIDEO_ENGINES.has(req.body?.engine) ? req.body.engine : "auto";
       const available = {
         runway: s.engines.videoRunway && Boolean(config.runwayKey),
@@ -378,7 +382,7 @@ export function mediaRouter(): Router {
         motion: s.engines.videoMotion && Boolean(config.falKey),
         fast: s.engines.videoFast,
       };
-      const chain = engine === "auto" ? (["cinema", "motion", "runway"] as const).filter((e) => available[e]) : [engine];
+      const chain = engine === "auto" ? (["motion", "cinema", "runway"] as const).filter((e) => available[e]) : [engine];
       const enabled = engine === "auto" ? chain.length > 0 : engine === "motion" ? s.engines.videoMotion : available[engine as "cinema"];
       if (!enabled) throw new HttpError(403, "Bu video mühərriki hazırda söndürülüb.");
 
