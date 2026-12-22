@@ -7,6 +7,7 @@ export const I18N_SEED: Record<string, Record<string, string>> = {
   tr: {
     videoSound: "Ses",
     extendVideo: "Uzat",
+    remakeMedia: "Yeniden oluştur",
     extendHint: "Devamında ne olsun? (isteğe bağlı)",
     srv203: "Video uzatma şu anda kullanılamıyor.",
     srv204: "Bir video en fazla 30 saniye olabilir.",
@@ -105,6 +106,7 @@ export const I18N_SEED: Record<string, Record<string, string>> = {
   ru: {
     videoSound: "Звук",
     extendVideo: "Продлить",
+    remakeMedia: "Создать заново",
     extendHint: "Что будет дальше? (необязательно)",
     srv203: "Продление видео сейчас недоступно.",
     srv204: "Видео может длиться не более 30 секунд.",

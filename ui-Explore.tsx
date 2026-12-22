@@ -80,7 +80,7 @@ export function ExploreHome({
   /** Open a screen (signed out: sign-up). */
   onNavigate: (path: string) => void;
 }) {
-  const { t, user, toast } = useApp();
+  const { t, user, toast, config } = useApp();
   const [seedBusy, setSeedBusy] = useState(false);
   const [text, setText] = useState("");
   const [mode, setMode] = useState<ExploreMode>("chat");
@@ -101,6 +101,8 @@ export function ExploreHome({
   // Your own images/videos ('Mənimkilər' tab — replaces the separate Library screen, owner 2026-12-22).
   const [mine, setMine] = useState<LibraryItem[] | null>(() => (loggedIn ? (cachedLibrary() as LibraryItem[] | null) : null));
   const [viewIdx, setViewIdx] = useState<number | null>(null);
+  // Real results open full screen (watch with sound); "Use" puts their prompt in the box.
+  const [scIdx, setScIdx] = useState<number | null>(null);
   useEffect(() => {
     if (!loggedIn) return;
     loadLibrary()
@@ -208,6 +210,11 @@ export function ExploreHome({
                 }}
               >
                 {mode === "video" ? <IconVideo size={17} /> : <IconImage size={17} />} {t(mode === "video" ? "createVideo" : "createImage")}
+                {config?.pricing && (
+                  <span className="ex-go-cost">
+                    {t("imageCost", { n: mode === "video" ? config.pricing.videoCreditCost * (vidLen === "10s" ? 2 : 1) : config.pricing.imageCreditCost })}
+                  </span>
+                )}
               </button>
             </div>
           )}
@@ -300,8 +307,8 @@ export function ExploreHome({
               </div>
             </button>
           ))}
-        {made.map((it) => (
-          <button key={it.id} type="button" className="ex-card" onClick={() => pick(it.prompt, it.kind)}>
+        {made.map((it, idx) => (
+          <button key={it.id} type="button" className="ex-card" onClick={() => setScIdx(idx)}>
             <div className="ex-card-media">
               {it.kind === "video" ? <LazyVideo src={it.media_url} /> : <img src={it.media_url} alt="" loading="lazy" decoding="async" />}
               <span className="ex-made">
@@ -378,6 +385,20 @@ export function ExploreHome({
         ))}
       </div>
       {loggedIn && <p className="ex-hint">{t("exSwipeHint")}</p>}
+      {scIdx !== null && made[scIdx] && (
+        <Viewer
+          items={made.map((x) => ({ id: x.id, kind: x.kind, media_url: x.media_url, prompt: x.prompt, conversation_id: x.id, created_at: "" }))}
+          index={scIdx}
+          onIndex={setScIdx}
+          onClose={() => setScIdx(null)}
+          onOpenChat={(id) => {
+            const it = made.find((x) => x.id === id);
+            setScIdx(null);
+            if (it) pick(it.prompt, it.kind);
+          }}
+          labels={{ download: t("download"), openChat: t("exUse") }}
+        />
+      )}
       {viewIdx !== null && mine && mine[viewIdx] && (
         <Viewer
           items={mine}

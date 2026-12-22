@@ -288,18 +288,17 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
             {opts.mode === "video" && (
               <span className="tag">
                 <IconVideo size={14} /> <span className="tag-label">{t("createVideo")}</span>
-                <select value={opts.videoAspect} onChange={(e) => set({ videoAspect: e.target.value })} aria-label={t("aspect")}>
-                  <option>16:9</option>
-                  <option>9:16</option>
-                </select>
-                <select value={opts.duration} onChange={(e) => set({ duration: e.target.value })} aria-label={t("duration")}>
-                  <option value="5s">5s{videoCost ? ` · ${videoCost}` : ""}</option>
-                  <option value="10s">10s{videoCost ? ` · ${videoCost * 2}` : ""}</option>
-                </select>
-                <select value={opts.videoSound} onChange={(e) => set({ videoSound: e.target.value as ComposerOptions["videoSound"] })} aria-label={t("videoSound")}>
-                  <option value="music">{t("soundMusic")}</option>
-                  <option value="ambient">{t("soundAmbient")}</option>
-                </select>
+                {/* visible toggles (a hidden select read as "no 10 s") — tap switches the value */}
+                <button type="button" className="tag-tog" aria-label={t("aspect")} onClick={() => set({ videoAspect: opts.videoAspect === "16:9" ? "9:16" : "16:9" })}>
+                  {opts.videoAspect}
+                </button>
+                <button type="button" className="tag-tog" aria-label={t("duration")} onClick={() => set({ duration: opts.duration === "10s" ? "5s" : "10s" })}>
+                  {opts.duration}
+                  {videoCost ? ` · ${opts.duration === "10s" ? videoCost * 2 : videoCost}` : ""}
+                </button>
+                <button type="button" className="tag-tog" aria-label={t("videoSound")} onClick={() => set({ videoSound: opts.videoSound === "music" ? "ambient" : "music" })}>
+                  {opts.videoSound === "music" ? t("soundMusic") : t("soundAmbient")}
+                </button>
                 <select value={opts.videoEngine} onChange={(e) => set({ videoEngine: e.target.value })} aria-label={t("engine")}>
                   <option value="auto">{t("engineAuto")}{pricing ? ` · ${pricing.videoCreditCost}` : ""}</option>
                   {config?.runwayVideo && (

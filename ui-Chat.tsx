@@ -575,6 +575,28 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     return () => window.removeEventListener("flex:extend", on);
   }, []);
 
+  // "Yenidən yarat" under an image/video: the prompt right before it, same mode, sent again.
+  const remakeRef = useRef<(id: string) => void>(() => {});
+  remakeRef.current = (id) => {
+    if (busy) return toast(t("waitAnswer"));
+    const i = messages.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const kind = messages[i].kind;
+    let prompt = "";
+    for (let j = i - 1; j >= 0; j--) if (messages[j].role === "user") {
+      prompt = messages[j].content.replace(/^\+\d+s(?: · )?/, "");
+      break;
+    }
+    if (!prompt.trim() || (kind !== "image" && kind !== "video")) return;
+    setOpts((o) => ({ ...o, mode: kind }));
+    setTimeout(() => sendRef.current(prompt), 60);
+  };
+  useEffect(() => {
+    const on = (e: Event) => remakeRef.current(String((e as CustomEvent).detail ?? ""));
+    window.addEventListener("flex:remake", on);
+    return () => window.removeEventListener("flex:remake", on);
+  }, []);
+
   // ---- Entry points ------------------------------------------------------------
 
   const send = (text: string, attachment: Attachment | null, extra?: Record<string, unknown>) => {

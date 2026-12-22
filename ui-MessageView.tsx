@@ -1,6 +1,6 @@
 import { openCanvas } from "./ui-Canvas";
 import { DocActions, ImageActions } from "./ui-DocActions";
-import { deliverFile } from "./lib-files";
+import { deliverFile, shareFile } from "./lib-files";
 import { fromEn, tNow } from "./lib-i18n";
 import { saveSnippet } from "./lib-saved";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -397,6 +397,28 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
   );
 }
 
+/** Save an image/video: phones get the share sheet first (→ "Save to Photos"), else the in-app viewer; computers download. */
+async function saveMediaFile(url: string, name: string) {
+  try {
+    const blob = await (await fetch(url)).blob();
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    if (coarse && (await shareFile(blob, name))) return;
+    await deliverFile(blob, name);
+  } catch {
+    /* network error: nothing to save */
+  }
+}
+
+/** "Yenidən yarat": the same prompt and mode again (a new take). */
+function RemakeChip({ messageId }: { messageId: string }) {
+  const { t } = useApp();
+  return (
+    <button type="button" className="chip vx-btn" onClick={() => window.dispatchEvent(new CustomEvent("flex:remake", { detail: messageId }))}>
+      <IconRefresh size={14} /> {t("remakeMedia")}
+    </button>
+  );
+}
+
 /** "Uzat": continue a finished video by +5 / +10 s (≤ 30 s in total); Chat runs it via the flex:extend event. */
 function ExtendVideo({ messageId, length }: { messageId: string; length: number }) {
   const { t, user } = useApp();
@@ -514,13 +536,14 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
             m.media_url && (
               <div className="media-card">
                 <img src={m.media_url} alt={m.content || ""} loading="lazy" />
-                <a className="icon-btn dl" href={m.media_url} download="flex-image" aria-label={t("download")}>
+                <button type="button" className="icon-btn dl" aria-label={t("download")} onClick={() => void saveMediaFile(m.media_url!, "flex-image.png")}>
                   <IconDownload size={17} />
-                </a>
+                </button>
                 <FeatureToggle messageId={m.id} />
               </div>
             )
           ))}
+        {m.kind === "image" && !m.pending && m.media_url && !m.id.startsWith("local-") && <RemakeChip messageId={m.id} />}
 
         {m.kind === "video" &&
           (m.pending ? (
@@ -530,12 +553,17 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
               <>
                 <div className="media-card">
                   <video src={m.media_url} controls playsInline preload="metadata" onLoadedMetadata={(e) => setVidLen(e.currentTarget.duration || 0)} />
-                  <a className="icon-btn dl" href={m.media_url} download="flex-video.mp4" aria-label={t("download")}>
+                  <button type="button" className="icon-btn dl" aria-label={t("download")} onClick={() => void saveMediaFile(m.media_url!, "flex-video.mp4")}>
                     <IconDownload size={17} />
-                  </a>
+                  </button>
                   <FeatureToggle messageId={m.id} />
                 </div>
-                {!m.id.startsWith("local-") && vidLen > 0 && vidLen < 25.5 && <ExtendVideo messageId={m.id} length={vidLen} />}
+                {!m.id.startsWith("local-") && (
+                  <div className="media-actions">
+                    {vidLen > 0 && vidLen < 25.5 && <ExtendVideo messageId={m.id} length={vidLen} />}
+                    <RemakeChip messageId={m.id} />
+                  </div>
+                )}
               </>
             )
           ))}
