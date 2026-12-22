@@ -103,6 +103,14 @@ Plans (DEFAULTS in server-billing; saved values equal to older defaults are migr
 8. Epoint or Payriff merchant contract → put keys in Railway (see env-example) and set the result URL in the Epoint cabinet; enter the contract fee % in Maliyyə settings.
 9. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, Apple ($99) / Google Play ($25) then build `native/`.
 
+## Evening session plan (owner 2026-12-22 'axşam bir-bir yerləşdirəcəyik')
+Do together, step by step, with screenshots — never ask for card number/CVV/keys in chat:
+1. VÖEN: call 195 → add activity code 62.01 (software), confirm tax regime + whether a business account can be opened on it.
+2. Bank: business (current) account + IBAN, USD account preferred (Creem payouts go to IBAN, NOT to the card).
+3. Creem: sign-up, KYC (ID, VÖEN, IBAN) → products Plus/Pro/Max (month+year; yearly delivers 12× credits), Ultra monthly, credit packs → prod_ IDs in Admin → Planlar → CREEM_API_KEY + CREEM_WEBHOOK_SECRET in Railway (webhook /api/billing/webhook/creem) → test mode purchase/upgrade/refund first.
+4. Business card (expenses only): fal → payment method + auto top-up ($10 → $25, monthly cap $100); Admin → Xərclər: card last 4 digits on Railway/fal rows, update Railway next due date (Hobby already paid).
+5. Optional later: Epoint/Payriff contract for local ₼ cards.
+
 ## Business plan (owner, 2026-12-10)
 Flex and Viviinn stay independent brands under the owner's sole-proprietor VÖEN for now. Later, once they are running and new products are added (e.g. a Netflix-like streaming app), set up an umbrella company (working name "Optimus" — check the trademark/domain first; MMC via e-registration, talk to an accountant about the tax regime) with each product as its own brand under it. The single admin panel + staff roles should then cover all brands.
 
