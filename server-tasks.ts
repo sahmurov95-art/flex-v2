@@ -8,7 +8,8 @@ import type { Router } from "express";
 import { ai, CHAT_MODELS, errorText, IDENTITY_RULES } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
-import { planOf } from "./server-billing.ts";
+import { budgetError, planOf, usageBudget } from "./server-billing.ts";
+import type { UserRow } from "./server-auth.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
@@ -102,8 +103,14 @@ export function nextRun(t: Pick<TaskRow, "schedule" | "hour" | "minute" | "weekd
 /* ------------------------------------------------------------ running */
 
 async function runTask(t: TaskRow): Promise<void> {
-  const user = await one<{ id: string; name: string; banned: boolean }>("select id, name, banned from users where id = $1", [t.user_id]);
+  const user = await one<UserRow>("select * from users where id = $1", [t.user_id]);
   if (!user || user.banned) return;
+  // Scheduled runs use the same 5-hour/week/month caps as chat (no free AI past the limit).
+  const budget = await usageBudget(user);
+  if (budget.state === "over") {
+    await q("update scheduled_tasks set last_error = $1 where id = $2", [budgetError(budget).message, t.id]);
+    return;
+  }
   const model = CHAT_MODELS["flex-flash"].id;
   const local = zoned(Date.now(), t.tz);
   const today = `${local.y}-${String(local.m).padStart(2, "0")}-${String(local.d).padStart(2, "0")}`;

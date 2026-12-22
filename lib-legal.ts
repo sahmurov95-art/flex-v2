@@ -60,7 +60,7 @@ ${P} mətn yazışması, kod yazma, şəkil və video yaratma, səsli söhbət k
 ${P} səhv, natamam və ya köhnəlmiş məlumat verə bilər. Nəticələr tibbi, hüquqi, maliyyə və ya digər peşəkar məsləhət deyil. Vacib qərarlardan əvvəl məlumatı yoxlayın. Ətraflı: [Süni intellekt bildirişi](/ai-notice).
 
 ## 6. Kreditlər, abunəliklər və ödənişlər
-- Şəkil və video yaratmaq **kredit** tələb edir. Mətn söhbətinin gündəlik limiti planınızdan asılıdır.
+- Şəkil və video yaratmaq **kredit** tələb edir. Söhbət istifadəsinin limitləri planınızdan asılıdır: hər 5 saatlıq sessiya və hər həftə üçün ayrıca limit var, onlar avtomatik yenilənir. Limit dolanda yenilənmə vaxtı göstərilir.
 - Yeni hesablara başlanğıc kreditlər verilə bilər. Hər əməliyyatın qiyməti **Ayarlar → Kreditlər və planlar** bölməsində göstərilir.
 - Kreditlərin nağd pul dəyəri yoxdur. Onlar pula çevrilmir və başqa hesaba ötürülmür.
 - Yaratma texniki səbəbdən alınmasa, xərclənən kredit **avtomatik geri qaytarılır**.
@@ -144,7 +144,7 @@ ${P} offers chat, coding help, image and video generation and voice conversation
 ${P} can be wrong, incomplete or out of date. Output is not medical, legal, financial or other professional advice. Check important information before you rely on it. See the [AI notice](/ai-notice).
 
 ## 6. Credits, subscriptions and payments
-- Generating images and video uses **credits**. Daily text chat limits depend on your plan.
+- Generating images and video uses **credits**. Chat usage limits depend on your plan: there is a limit per 5-hour session and per week, and both reset automatically. When a limit is reached, the reset time is shown.
 - New accounts may receive starter credits. Each action's price is shown in **Settings → Credits & plans**.
 - Credits have no cash value. They cannot be exchanged for money or transferred to another account.
 - If a generation fails for technical reasons, its credits are **refunded automatically**.

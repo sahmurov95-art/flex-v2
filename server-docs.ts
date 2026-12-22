@@ -9,7 +9,7 @@ import type { Router } from "express";
 import { CHAT_MODELS, LANGUAGE_NAMES } from "./server-ai.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
-import { assertDailyMessages } from "./server-billing.ts";
+import { assertDailyMessages, usageBudget } from "./server-billing.ts";
 import { one, q } from "./server-db.ts";
 import { ai } from "./server-ai.ts";
 import { recordAiUsage } from "./server-costs.ts";
@@ -170,7 +170,8 @@ export function docsRouter(): Router {
       if (!text.trim() || !instruction) throw new HttpError(400, "Yanlış sorğu.");
       await assertDailyMessages(req.user!);
       const plan = await planOf(req.user!);
-      const model = (plan.proModel ? CHAT_MODELS["flex-pro"] : CHAT_MODELS["flex-flash"]).id;
+      const economy = (await usageBudget(req.user!)).state !== "ok";
+      const model = (plan.proModel && !economy ? CHAT_MODELS["flex-pro"] : CHAT_MODELS["flex-flash"]).id;
       const prompt =
         "You are editing ONE part of a document inside a document editor.\n" +
         `Instruction: ${instruction}\n\n` +

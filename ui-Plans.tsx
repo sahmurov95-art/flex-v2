@@ -114,7 +114,7 @@ export function PlansSection() {
         <div className="faint" style={{ fontSize: 13 }}>
           Plan: <strong style={{ color: "var(--text)" }}>{current?.name ?? "Pulsuz"}</strong>
           {until ? ` · ${t("planUntil", { d: until })}` : ""}
-          {current ? ` · ${t("planMonthlyCredits", { n: current.monthlyCredits })}` : ""}
+          {current && current.monthlyCredits > 0 ? ` · ${t("planMonthlyCredits", { n: current.monthlyCredits })}` : ""}
         </div>
         {user?.planPortal && (
           <a

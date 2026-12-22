@@ -38,7 +38,7 @@ interface State {
   settings: { plans: Plan[]; packs: Pack[]; team?: TeamOffer };
   creem?: boolean;
   creemTest?: boolean;
-  subscribers: { plus: number; pro: number };
+  subscribers: { plus: number; pro: number; max?: number; ultra?: number };
   revenueMonth: number;
 }
 
@@ -103,8 +103,8 @@ export function AdminPlans() {
       <div className="stat-grid">
         <div className="stat">
           <div className="label">Abunəçilər</div>
-          <div className="value">{s.subscribers.plus + s.subscribers.pro}</div>
-          <div className="delta">Plus {s.subscribers.plus} · Pro {s.subscribers.pro}</div>
+          <div className="value">{s.subscribers.plus + s.subscribers.pro + (s.subscribers.max ?? 0) + (s.subscribers.ultra ?? 0)}</div>
+          <div className="delta">Plus {s.subscribers.plus} · Pro {s.subscribers.pro} · Max {s.subscribers.max ?? 0} · Ultra {s.subscribers.ultra ?? 0}</div>
         </div>
         <div className="stat">
           <div className="label">Gəlir bu ay</div>
@@ -224,9 +224,9 @@ export function AdminPlans() {
           <input className="input" style={{ flex: "2 1 200px" }} placeholder="istifadəçinin e-poçtu" value={grant.email} onChange={(e) => setGrant({ ...grant, email: e.target.value })} />
           <select className="input" style={{ flex: "1 1 90px" }} value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}>
             <option value="plus">Plus</option>
+            <option value="pro">Pro</option>
             <option value="max">Max</option>
             <option value="ultra">Ultra</option>
-            <option value="pro">Pro</option>
           </select>
           <input className="input" style={{ flex: "0 1 80px" }} type="number" min="0" max="36" value={grant.months} onChange={(e) => setGrant({ ...grant, months: Number(e.target.value) })} />
           <button className="btn btn-secondary" disabled={!grant.email.includes("@")} onClick={doGrant}>

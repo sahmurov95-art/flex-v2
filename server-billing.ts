@@ -153,7 +153,7 @@ const DEFAULTS: BillingSettings = {
       proModel: true,
       voiceMinutes: 500,
       usageCapUsd: 40,
-      features: ["Pro-dakı hər şey", "Pro-dan ~5 dəfə çox istifadə", "Hər ay 1500 kredit", "Ayda 500 dəq səsli söhbət", "Yüklənmə vaxtı prioritet", "Yeni funksiyalara ilk giriş"],
+      features: ["Pro-dakı hər şey", "Pro-dan ~5 dəfə çox istifadə", "Hər ay 1500 kredit", "Ayda 500 dəq səsli söhbət"],
       priceIdMonth: "",
       priceIdYear: "",
       enabled: true,
@@ -213,10 +213,14 @@ export async function getBilling(): Promise<BillingSettings> {
     pro: JSON.stringify(["Plus-dakı hər şey", "Claude Fable 5.2 — ən güclü model", "Hər ay 500 kredit", "Gündə 1000 mesaj", "Ayda 200 dəq səsli söhbət", "Runway video"]),
     max: JSON.stringify(["Pro-dakı hər şey", "Pro-dan ~3 dəfə çox Claude Fable və Opus", "Hər ay 2500 kredit", "Gündə 3000 mesaj", "Ayda 600 dəq səsli söhbət", "Yeni funksiyalara ilk giriş"]),
   };
+  // 2026-12-22 morning: Max listed 'priority' and 'early access' — not real features, removed.
+  const OLD_FEATURES_3: Record<string, string> = {
+    max: JSON.stringify(["Pro-dakı hər şey", "Pro-dan ~5 dəfə çox istifadə", "Hər ay 1500 kredit", "Ayda 500 dəq səsli söhbət", "Yüklənmə vaxtı prioritet", "Yeni funksiyalara ilk giriş"]),
+  };
   const plans = DEFAULTS.plans.map((d) => {
     const saved: Partial<Plan> = { ...(row?.value?.plans?.find((p) => p.id === d.id) ?? {}) };
     for (const old of [OLD, OLDER]) for (const [k, v] of Object.entries(old[d.id] ?? {})) if ((saved as Record<string, unknown>)[k] === v) delete (saved as Record<string, unknown>)[k];
-    if (saved.features && (JSON.stringify(saved.features) === OLD_FEATURES[d.id] || JSON.stringify(saved.features) === OLD_FEATURES_2[d.id])) delete saved.features;
+    if (saved.features && (JSON.stringify(saved.features) === OLD_FEATURES[d.id] || JSON.stringify(saved.features) === OLD_FEATURES_2[d.id] || JSON.stringify(saved.features) === OLD_FEATURES_3[d.id])) delete saved.features;
     return { ...d, ...saved, id: d.id };
   });
   const packs = (row?.value?.packs ?? DEFAULTS.packs).map((p) => ({ ...DEFAULTS.packs[0], ...p }));
@@ -321,6 +325,21 @@ export async function assertDailyMessages(u: UserRow): Promise<void> {
   );
   if ((r?.n ?? 0) >= plan.dailyMessages)
     throw new HttpError(429, `Bu günün mesaj limiti (${plan.dailyMessages}) doldu. Sabah yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.`, "PLAN_LIMIT");
+  // Every AI feature outside chat (canvas rewrite, PDF → Word, reconciliation, analysis) obeys the same 5-hour/week/month caps.
+  const b = await usageBudget(u);
+  if (b.state === "over") throw budgetError(b);
+}
+
+/** The 429 a user sees when a usage window is full (chat, documents, tasks). */
+export function budgetError(b: { pool?: boolean; limit?: "session" | "week" | "month"; resetAt?: string | null }): HttpError {
+  const left = Date.parse(b.resetAt ?? "") - Date.now();
+  if (b.pool) return new HttpError(429, "Bu ay üçün pulsuz istifadə yeri doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "FREE_POOL");
+  if (b.limit === "session")
+    return left > 90 * 60_000
+      ? new HttpError(429, `5 saatlıq istifadə limiti doldu. Təxminən ${Math.round(left / 3_600_000)} saata yenilənir.`, "SESSION_CAP")
+      : new HttpError(429, `5 saatlıq istifadə limiti doldu. Təxminən ${Math.max(1, Math.ceil(left / 60_000) || 1)} dəqiqəyə yenilənir.`, "SESSION_CAP");
+  if (b.limit === "week") return new HttpError(429, `Həftəlik istifadə limiti doldu. Təxminən ${Math.max(1, Math.ceil(left / 3_600_000) || 1)} saata yenilənir.`, "WEEK_CAP");
+  return new HttpError(429, "Bu ayın AI istifadə limiti doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "USAGE_CAP");
 }
 
 /** Where the user stands against this month's AI budget for chat + voice (see Plan.usageCapUsd). Admins: always ok. */
@@ -593,9 +612,11 @@ export function billingRouter(): Router {
     requireUser,
     requireAdmin,
     ah(async (_req, res) => {
-      const [stats] = await q<{ plus: number; pro: number }>(
+      const [stats] = await q<{ plus: number; pro: number; max: number; ultra: number }>(
         `select count(*) filter (where plan = 'plus' and plan_until > now())::int as plus,
-                count(*) filter (where plan = 'pro' and plan_until > now())::int as pro from users`
+                count(*) filter (where plan = 'pro' and plan_until > now())::int as pro,
+                count(*) filter (where plan = 'max' and plan_until > now())::int as max,
+                count(*) filter (where plan = 'ultra' and plan_until > now())::int as ultra from users`
       );
       res.json({ settings: await getBilling(), creem: creemConfigured(), creemTest: creemTestMode(), subscribers: stats, revenueMonth: await revenueThisMonth() });
     })

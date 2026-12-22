@@ -29,7 +29,7 @@ import { getSettings } from "./server-settings.ts";
 import { memoryPrompt, updateMemory } from "./server-memory.ts";
 import { knowledgePrompt, learnFromFeedback } from "./server-knowledge.ts";
 import { projectPrompt, userProjectId } from "./server-projects.ts";
-import { assertDailyMessages, planOf, usageBudget } from "./server-billing.ts";
+import { assertDailyMessages, budgetError, planOf, usageBudget } from "./server-billing.ts";
 import type { Proposal } from "./server-connectors.ts";
 import { recordError } from "./server-system.ts";
 
@@ -357,14 +357,7 @@ export function chatRouter(): Router {
       if (code && plan.id === "free") throw new HttpError(403, "Kod rejimi ödənişli planlardadır. Planı yüksəldin: Ayarlar → Abunəlik.", "PAID_ONLY");
       // Monthly AI budget (loss guard): past 60 % only the cheap Flex Flash, at 100 % chat waits for next month.
       const aiBudget = await usageBudget(user);
-      if (aiBudget.state === "over")
-        throw aiBudget.pool
-          ? new HttpError(429, "Bu ay üçün pulsuz istifadə yeri doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "FREE_POOL")
-          : aiBudget.limit === "session"
-            ? new HttpError(429, `5 saatlıq istifadə limiti doldu. Təxminən ${Math.max(1, Math.ceil((Date.parse(aiBudget.resetAt ?? "") - Date.now()) / 60_000) || 1)} dəqiqəyə yenilənir.`, "SESSION_CAP")
-            : aiBudget.limit === "week"
-              ? new HttpError(429, `Həftəlik istifadə limiti doldu. Təxminən ${Math.max(1, Math.ceil((Date.parse(aiBudget.resetAt ?? "") - Date.now()) / 3_600_000) || 1)} saata yenilənir.`, "WEEK_CAP")
-              : new HttpError(429, "Bu ayın AI istifadə limiti doldu. Yeni ayda yenilənir və ya planı yüksəldin: Ayarlar → Abunəlik.", "USAGE_CAP");
+      if (aiBudget.state === "over") throw budgetError(aiBudget);
       const economy = aiBudget.state === "economy";
       const wantsPro = code || body.model === "flex-pro";
       // Flex Pro is a paid feature: free users quietly get Flex Flash.
