@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { TKey } from "./lib-i18n";
 import { useApp } from "./state";
+import { api } from "./lib-api";
 import { FlexMark } from "./ui-Logo";
 import { IconArrowUp, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
 import { useShowcase } from "./ui-Showcase";
@@ -79,7 +80,8 @@ export function ExploreHome({
   /** Open a screen (signed out: sign-up). */
   onNavigate: (path: string) => void;
 }) {
-  const { t, user } = useApp();
+  const { t, user, toast } = useApp();
+  const [seedBusy, setSeedBusy] = useState(false);
   const [text, setText] = useState("");
   const [mode, setMode] = useState<ExploreMode>("chat");
   const [tab, setTab] = useState("popular");
@@ -254,6 +256,33 @@ export function ExploreHome({
           </button>
         ))}
       </nav>
+
+      {user?.isAdmin && showcase && showcase.length < 8 && (
+        // Admin only (az): one tap fills the public gallery with real Flex results.
+        <div className="ex-seed">
+          <div>
+            <strong>Kəşf et-i nümunələrlə doldur</strong>
+            <p>6 video + 8 şəkil hazır mətnlərlə yaradılıb öz qruplarına düşəcək. fal balansından ≈ $2.5, 10–20 dəqiqə. Hazır olanda bildiriş gələcək.</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={seedBusy}
+            onClick={async () => {
+              setSeedBusy(true);
+              try {
+                const r = await api<{ started?: boolean; running?: boolean }>("/showcase-seed", { method: "POST" });
+                toast(r.running ? "Artıq hazırlanır…" : "Başladı — hazır olanda bildiriş gələcək");
+              } catch (e) {
+                toast((e as Error).message);
+                setSeedBusy(false);
+              }
+            }}
+          >
+            {seedBusy ? "Hazırlanır…" : "Başlat"}
+          </button>
+        </div>
+      )}
 
       <div className="ex-tabs" role="tablist">
         {tabs.map(([id, label]) => (

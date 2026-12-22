@@ -2753,3 +2753,7 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .vx-panel input { height: 38px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 0 12px; font: inherit; font-size: 14px; }
 .vx-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .vx-row .chip.ghost { background: transparent; }
+.ex-seed { display: flex; align-items: center; gap: 14px; margin: 8px 16px 18px; padding: 16px; border-radius: 20px; border: 1px dashed rgba(139,92,246,.55); background: rgba(139,92,246,.08); }
+.ex-seed strong { display: block; font-size: 15px; margin-bottom: 4px; }
+.ex-seed p { margin: 0; font-size: 13px; color: var(--text-2, var(--text)); opacity: .8; }
+.ex-seed .btn { flex: none; }

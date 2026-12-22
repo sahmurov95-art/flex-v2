@@ -3,7 +3,7 @@ import { markAiGenerated } from "./lib-aimark.ts";
 import express from "express";
 import type { Router } from "express";
 import { ai, errorText, IMAGE_MODEL, isRetryable, sleep, toUserError, VIDEO_MODEL } from "./server-ai.ts";
-import { requireUser } from "./server-auth.ts";
+import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { config, isAdminEmail } from "./server-config.ts";
 import { planOf } from "./server-billing.ts";
@@ -16,6 +16,7 @@ import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia
 import { recordError } from "./server-system.ts";
 import { notify } from "./server-push.ts";
 import { recordAiUsage } from "./server-costs.ts";
+import { guessCategory } from "./lib-showcase.ts";
 import { concatClips, lastFrame, probeClip } from "./server-videotools.ts";
 
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
@@ -596,6 +597,22 @@ export function mediaRouter(): Router {
     })
   );
 
+  // Admin: fill the public gallery in one tap (owner 2026-12-22 'içi dolu olsun') — 6 short Motion videos + 8 Muse
+  // images from ready prompts, saved in an admin chat "Flex nümunələr" and featured in their Explore groups. ≈ $2.5 of fal.
+  r.post(
+    "/showcase-seed",
+    requireUser,
+    requireAdmin,
+    ah(async (req: AuthedRequest, res) => {
+      if (!config.falKey) throw new HttpError(403, "FAL_KEY yoxdur.");
+      if (seeding) return void res.json({ running: true });
+      seeding = true;
+      const user = req.user!;
+      void seedShowcase(user.id).finally(() => (seeding = false));
+      res.status(202).json({ started: true, total: SEED.length });
+    })
+  );
+
   r.get(
     "/video/:jobId",
     requireUser,
@@ -745,4 +762,54 @@ async function failJob(id: string, error: string, from: "running" | "resuming", 
   let mine = rows === null || rows.length > 0;
   if (!mine) mine = !(await one<{ id: string }>("select id from video_jobs where id = $1", [id]).catch(() => null));
   if (mine) await refund().catch(() => {});
+}
+
+// ---- Showcase seeding (admin) ------------------------------------------------------------------------------
+
+let seeding = false;
+const SEED: Array<{ kind: "video" | "image"; aspect: string; prompt: string; cat?: string }> = [
+  { kind: "video", aspect: "9:16", cat: "fashion", prompt: "Cinematic fashion film. A tall model in a flowing silver satin dress stands on a Baku rooftop at golden hour, the Flame Towers glowing behind her. She slowly turns toward the camera, the wind lifts the fabric, then she holds a confident pose. Slow dolly-in, shallow depth of field, warm sunlight with soft lens flare, 35mm film look." },
+  { kind: "video", aspect: "16:9", cat: "cars", prompt: "Two sleek sports cars, one matte black and one metallic red, race side by side on a wet mountain road at night. Low tracking shot just above the asphalt, headlights cutting through light rain, water spraying from the tires. The red car overtakes on a sharp curve. Neon reflections, motion blur, high contrast. Roaring engines and rising drums." },
+  { kind: "video", aspect: "9:16", cat: "ads", prompt: "Luxury perfume commercial. A crystal perfume bottle rises slowly out of dark water, droplets falling in slow motion, golden light rays from above. The camera circles the bottle as it catches the light. Black background, premium studio lighting, ultra-detailed reflections. Deep water swell and a single elegant piano note." },
+  { kind: "video", aspect: "16:9", cat: "nature", prompt: "A golden eagle glides over the snowy Caucasus mountains at sunset, drone shot following from behind, pink and orange sky, clouds below the peaks, epic and calm. The sound of wind and a soft orchestral swell." },
+  { kind: "video", aspect: "16:9", cat: "chars", prompt: "A small cute robot with big round eyes reads a book by candlelight in an old wooden library, dust floating in warm light, it turns a page and smiles. Original 3D animation style, warm colours, cosy atmosphere, gentle music box melody." },
+  { kind: "video", aspect: "9:16", cat: "ads", prompt: "Iced coffee commercial. Cold coffee is poured over ice into a tall glass, cream swirls in slow motion, condensation drops run down the glass, bright summer sunlight on a marble table. Energetic, fresh, premium. Ice clinking and an upbeat soft groove." },
+  { kind: "image", aspect: "3:4", cat: "fashion", prompt: "Editorial portrait of a young woman in a red wool coat sitting on a blue vintage carpet in an old apartment, soft window daylight, 1970s film photo look, natural skin texture, fashion magazine quality." },
+  { kind: "image", aspect: "1:1", cat: "ads", prompt: "Luxury wristwatch with a dark green dial on a black volcanic stone, dramatic side light, tiny water droplets, deep shadows, premium product photography, no logo, no text." },
+  { kind: "image", aspect: "16:9", cat: "nature", prompt: "Ancient Gobustan rock carvings in Azerbaijan at sunset, warm golden light, long shadows across the stone, wide landscape, documentary photography, ultra detailed." },
+  { kind: "image", aspect: "3:4", cat: "chars", prompt: "A little snow fox in a snowy fairy-tale forest trying to catch falling snowflakes, soft glowing light, whimsical storybook illustration, original character, warm and magical." },
+  { kind: "image", aspect: "16:9", cat: "cars", prompt: "A silver supercar parked on desert sand dunes at dusk, purple and orange sky, low angle, glossy reflections, cinematic automotive photography, no logos, no text." },
+  { kind: "image", aspect: "3:4", cat: "ads", prompt: "Minimal skincare bottle on a pastel pink podium surrounded by fresh peonies and soft shadows, clean beauty advertising photo, soft daylight, no brand name." },
+  { kind: "image", aspect: "3:4", cat: "nature", prompt: "Baku Old City narrow stone street at blue hour, warm lanterns glowing, ancient walls, a quiet cat on the steps, travel photography, cinematic colours." },
+  { kind: "image", aspect: "1:1", cat: "ads", prompt: "Top-down food photography of Azerbaijani plov with saffron rice, dried fruits and chestnuts on a copper tray, rustic table, warm natural light, appetizing, magazine quality." },
+];
+
+async function seedShowcase(userId: string) {
+  let made = 0;
+  const failed: string[] = [];
+  const conv = await ensureConversation(userId, null, "Flex nümunələr");
+  for (const it of SEED) {
+    try {
+      let mediaUrl: string;
+      if (it.kind === "image") {
+        const img = await generateMuseImage(it.prompt, it.aspect);
+        mediaUrl = await saveMedia(userId, img.mimeType, img.base64);
+        recordAiUsage({ kind: "image_studio", model: "muse-image-2", units: 1, userId });
+      } else {
+        mediaUrl = await runVideo({ engine: "motion", prompt: it.prompt, aspectRatio: it.aspect, duration: "5s", audio: true, sound: "music", attachment: null, userId });
+        recordAiUsage({ kind: "video_fal", model: "motion", units: 5, userId });
+      }
+      await addMessage(conv.id, { role: "user", content: it.prompt, meta: { mode: it.kind } });
+      const msg = await addMessage(conv.id, { role: "assistant", kind: it.kind, content: "", mediaUrl, meta: { engine: it.kind === "video" ? "motion" : "muse", seeded: true } });
+      await q(
+        "insert into showcase (message_id, kind, media_url, prompt, meta, category) values ($1, $2, $3, $4, '{}'::jsonb, $5) on conflict (message_id) do nothing",
+        [msg.id, it.kind, mediaUrl, it.prompt, it.cat ?? guessCategory(it.prompt)]
+      );
+      made++;
+    } catch (err) {
+      failed.push(errorText(err).slice(0, 120));
+      recordError("nümunə", err);
+    }
+  }
+  void notify(userId, "✨ Nümunələr hazırdır", `${made} / ${SEED.length} nümunə Kəşf et-ə əlavə olundu${failed.length ? ` · ${failed.length} alınmadı` : ""}`, "/#/explore");
 }
