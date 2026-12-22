@@ -53,6 +53,13 @@ const tempChats = new Set<string>();
 const sameThread = (a: Message[], b: Message[]) =>
   a.length === b.length && a.every((m, i) => m.id === b[i].id && m.content === b[i].content);
 
+/** fetch failed below HTTP (Safari "Load failed", Chrome "Failed to fetch", Firefox "NetworkError…"). */
+function isNetworkError(e: unknown): boolean {
+  if (e instanceof ApiError) return false;
+  const m = String((e as Error)?.message ?? e);
+  return e instanceof TypeError || /load failed|failed to fetch|networkerror|network connection was lost|network error/i.test(m);
+}
+
 /** Video jobs that are still running, per conversation — several per chat (survives leaving the chat / reloading). */
 type VideoJob = { jobId: string; at: number };
 function videoJobs(): Record<string, VideoJob[]> {
@@ -299,6 +306,19 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     sp.style.height = "0px";
     if (stickRef.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
+  // Opening a chat must land on the LAST message (owner 2026-12-22 'ortalardan başlamasın'): pictures, videos,
+  // formulas and diagrams finish loading after the first scroll and push the bottom down — keep following the bottom
+  // while they grow, until the user scrolls up or sends (anchor mode).
+  useEffect(() => {
+    const el = scrollRef.current;
+    const inner = el?.firstElementChild;
+    if (!el || !inner || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (stickRef.current && !anchorRef.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, []);
 
   const pendingText = useRef("");
   const flushRaf = useRef(0);
@@ -382,6 +402,27 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   // ---- Chat ----------------------------------------------------------------
 
+  /** After a dropped stream: re-read the chat every 3 s (≤ 3 min) until the server has saved the answer. */
+  const recoverAnswer = async (conv: string): Promise<boolean> => {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? null;
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      if (convRef.current !== conv) return true; // user moved on; the saved answer shows when they come back
+      try {
+        const r = await api<{ conversation: { title: string }; messages: Message[] }>(`/conversations/${conv}`);
+        const last = r.messages[r.messages.length - 1];
+        if (last?.role === "assistant" && (lastUser === null || r.messages.some((m) => m.role === "user" && m.content === lastUser))) {
+          if (convRef.current === conv) setMessages(r.messages);
+          rememberChat(conv, { title: r.conversation.title, messages: r.messages });
+          return true;
+        }
+      } catch {
+        /* still offline — keep waiting */
+      }
+    }
+    return false;
+  };
+
   const runChat = async (body: Record<string, unknown>) => {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -453,8 +494,16 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       else await waitDrained();
     } catch (e) {
       flushPending();
+      // Connection lost while the answer was being written ("Load failed" on iPhone: weak LTE, app in the background,
+      // a deploy): the server keeps writing and saves it — wait for it instead of showing an error.
+      const conv = convRef.current;
+      if (!ctrl.signal.aborted && conv && isNetworkError(e)) {
+        patchLast((m) => ({ ...m, pending: true, meta: { ...m.meta, reconnecting: true } }));
+        const ok = await recoverAnswer(conv);
+        if (ok) return void setBusy(false);
+      }
       if (!ctrl.signal.aborted) playSound("error");
-      patchLast((m) => ({ ...m, pending: false, error: errorText(e) }));
+      patchLast((m) => ({ ...m, pending: false, error: isNetworkError(e) ? t("netLost") : errorText(e) }));
     } finally {
       patchLast((m) => (m.pending ? { ...m, pending: false } : m));
       setBusy(false);
@@ -562,10 +611,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     if (!conv) return;
     setBusy(true);
     const cardId = localId();
+    const srcAr = messages.find((x) => x.id === messageId)?.meta?.aspectRatio;
     setMessages((list) => [
       ...list,
       { id: localId(), role: "user", kind: "text", content: prompt ? `+${parseInt(duration, 10)}s · ${prompt}` : `+${parseInt(duration, 10)}s`, media_url: null, meta: { mode: "video" } },
-      { id: cardId, role: "assistant", kind: "video", content: "", media_url: null, meta: {}, pending: true, created_at: new Date().toISOString() },
+      { id: cardId, role: "assistant", kind: "video", content: "", media_url: null, meta: srcAr ? { aspectRatio: srcAr } : {}, pending: true, created_at: new Date().toISOString() },
     ]);
     anchorRef.current = true;
     try {
@@ -637,7 +687,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       kind: mode === "chat" ? "text" : mode,
       content: "",
       media_url: null,
-      meta: {},
+      // the progress box already has the final picture/video shape (no jump when it arrives)
+      meta: mode === "video" ? { aspectRatio: opts.videoAspect } : mode === "image" ? { aspectRatio: opts.aspectRatio } : {},
       pending: true,
       created_at: new Date().toISOString(),
     };
@@ -699,7 +750,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const onEdit = useCallback((m: Message, text: string) => handlers.current.editMessage(m, text), []);
   const onFeedback = useCallback((m: Message, v: 1 | -1 | 0) => handlers.current.feedback(m, v), []);
 
-  const stop = useCallback(() => abortRef.current?.abort(), []);
+  // Stop = tell the server to stop writing (a dropped connection alone no longer stops the answer), then cut the stream.
+  const stop = useCallback(() => {
+    if (convRef.current) void api("/chat/stop", { body: { conversationId: convRef.current } }).catch(() => {});
+    abortRef.current?.abort();
+  }, []);
 
   // Desktop shortcuts: Esc stops the answer, ⌘/Ctrl+Shift+C copies the last answer.
   const msgsRef = useRef(messages);

@@ -2782,3 +2782,7 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
   .composer-bar .tag { gap: 4px; }
   .tag-tog { padding: 0 8px; font-size: 12px; }
 }
+/* Media cards have their final size from the first frame (no growing when the file loads) */
+.media-card.fixed { display: block; }
+.media-card.fixed img, .media-card.fixed video { width: 100%; height: 100%; max-height: none; object-fit: cover; background: #000; }
+.media-pending.mp { max-width: 100%; }

@@ -254,7 +254,7 @@ const Markdown = memo(function Markdown({ text }: { text: string }) {
 /** Live progress while an image / video is being made (owner 2026-12-22 'donub qalmasın, iş getdiyi görünsün'):
  *  drifting colour light, a stage line that changes every few seconds, elapsed time and a bar that eases toward
  *  ~95 % over the usual duration (it never claims to be done before the result arrives). */
-function MediaProgress({ kind, since }: { kind: "image" | "video"; since?: string }) {
+function MediaProgress({ kind, since, aspect }: { kind: "image" | "video"; since?: string; aspect?: unknown }) {
   const { t } = useApp();
   const start = useRef(since ? Date.parse(since) || Date.now() : Date.now());
   const [now, setNow] = useState(Date.now());
@@ -270,7 +270,7 @@ function MediaProgress({ kind, since }: { kind: "image" | "video"; since?: strin
   const stage = stages[Math.min(stages.length - 1, Math.floor(sec / step))];
   const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   return (
-    <div className={`media-pending mp${kind === "image" ? " square" : ""}`} role="status" aria-live="polite">
+    <div className="media-pending mp" style={mediaBox(aspect, kind === "image" ? "1:1" : "16:9")} role="status" aria-live="polite">
       <div className="mp-glow" aria-hidden="true" />
       <div className="mp-center">
         <FlexMark size={26} className="mp-mark" />
@@ -397,6 +397,15 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
   );
 }
 
+/** Final on-screen size of a picture/video card from its aspect ("16:9"), so it lands at full size at once —
+ *  the progress box, the poster and the loaded media all take the same box (owner 2026-12-22 'birbaşa böyük düşsün'). */
+function mediaBox(aspect: unknown, fallback: string): React.CSSProperties {
+  const m = /^(\d+(?:\.\d+)?)[:/](\d+(?:\.\d+)?)$/.exec(String(aspect ?? fallback)) ?? /^(\d+):(\d+)$/.exec(fallback)!;
+  const w = Number(m[1]);
+  const h = Number(m[2]);
+  return { aspectRatio: `${w} / ${h}`, width: `min(100%, ${Math.round((520 * w) / h)}px)` };
+}
+
 /** Save an image/video: phones get the share sheet first (→ "Save to Photos"), else the in-app viewer; computers download. */
 async function saveMediaFile(url: string, name: string) {
   try {
@@ -467,6 +476,9 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
   const [menu, setMenu] = useState(false);
   const [pickModel, setPickModel] = useState(false);
   const [vidLen, setVidLen] = useState(0);
+  // older messages have no saved aspect: learn it once from the file (newer ones never resize)
+  const [vidAr, setVidAr] = useState<string | null>(null);
+  const [imgAr, setImgAr] = useState<string | null>(null);
   // Earlier answers kept on "regenerate": ‹ 1/2 › switches between them (null = latest).
   const versions = (Array.isArray(m.meta?.versions) ? m.meta.versions : []) as Array<{ content: string; meta?: { sources?: { url: string; title: string }[] } }>;
   const [ver, setVer] = useState<number | null>(null);
@@ -531,11 +543,11 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
 
         {m.kind === "image" &&
           (m.pending ? (
-            <MediaProgress kind="image" since={m.created_at} />
+            <MediaProgress kind="image" since={m.created_at} aspect={m.meta?.aspectRatio} />
           ) : (
             m.media_url && (
-              <div className="media-card">
-                <img src={m.media_url} alt={m.content || ""} loading="lazy" />
+              <div className="media-card fixed" style={mediaBox(m.meta?.aspectRatio ?? imgAr, "1:1")}>
+                <img src={m.media_url} alt={m.content || ""} loading="lazy" decoding="async" onLoad={(e) => !m.meta?.aspectRatio && setImgAr(`${e.currentTarget.naturalWidth}:${e.currentTarget.naturalHeight}`)} />
                 <button type="button" className="icon-btn dl" aria-label={t("download")} onClick={() => void saveMediaFile(m.media_url!, "flex-image.png")}>
                   <IconDownload size={17} />
                 </button>
@@ -547,12 +559,23 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
 
         {m.kind === "video" &&
           (m.pending ? (
-            <MediaProgress kind="video" since={m.created_at} />
+            <MediaProgress kind="video" since={m.created_at} aspect={m.meta?.aspectRatio} />
           ) : (
             m.media_url && (
               <>
-                <div className="media-card">
-                  <video src={m.media_url} controls playsInline preload="metadata" onLoadedMetadata={(e) => setVidLen(e.currentTarget.duration || 0)} />
+                <div className="media-card fixed" style={mediaBox(m.meta?.aspectRatio ?? vidAr, "16:9")}>
+                  <video
+                    src={m.media_url}
+                    poster={`${m.media_url}/poster`}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    onLoadedMetadata={(e) => {
+                      setVidLen(e.currentTarget.duration || 0);
+                      const v = e.currentTarget;
+                      if (!m.meta?.aspectRatio && v.videoWidth) setVidAr(`${v.videoWidth}:${v.videoHeight}`);
+                    }}
+                  />
                   <button type="button" className="icon-btn dl" aria-label={t("download")} onClick={() => void saveMediaFile(m.media_url!, "flex-video.mp4")}>
                     <IconDownload size={17} />
                   </button>

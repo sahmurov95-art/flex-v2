@@ -45,6 +45,7 @@ import { projectsRouter } from "./server-projects.ts";
 import { pushRouter } from "./server-push.ts";
 import { startTaskRunner, tasksRouter } from "./server-tasks.ts";
 import { i18nRouter, warmTranslations } from "./server-i18n.ts";
+import { chatStreamsActive } from "./server-chat.ts";
 import { Marked } from "marked";
 import { LEGAL, LEGAL_DOCS, getLegalDoc } from "./lib-legal.ts";
 
@@ -396,6 +397,22 @@ ${md.parse(doc.body[lang]) as string}
   }
 
   server.listen(config.port, "0.0.0.0", () => console.log(`Flex → http://localhost:${config.port}`));
+  // Graceful deploys (owner 2026-12-22 'Load failed'): on SIGTERM stop taking new requests and let answers that are
+  // still being written finish (up to ~110 s, Railway drainingSeconds = 120) before exiting.
+  let stopping = false;
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    server.close();
+    const started = Date.now();
+    const tick = () => {
+      if (chatStreamsActive() === 0 || Date.now() - started > 110_000) process.exit(0);
+      setTimeout(tick, 500);
+    };
+    tick();
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
   process.on("unhandledRejection", (err) => {
     console.error("[unhandledRejection]", err);
     recordError("process", err);

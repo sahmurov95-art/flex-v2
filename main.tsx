@@ -102,9 +102,8 @@ fontsReady.then(() =>
 
 /**
  * Home-screen apps on iPhone are kept asleep in the background, so after a deploy people would keep the old
- * version until they force-close it. We look for a new build when the app comes back or every few minutes, but
- * reload only while it is HIDDEN (on the way out), so nobody sees the screen blink. If it never goes to the
- * background, a long-idle visible app reloads only when nothing is being typed, answered or recorded.
+ * version until they force-close it. We look for a new build when the app comes back or every few minutes and apply it
+ * only on a cold start or after ≥ 30 min away — never while switching apps or while something is in progress.
  */
 (() => {
   const mine = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute("src") ?? "";
@@ -113,7 +112,17 @@ fontsReady.then(() =>
   let lastCheck = Date.now();
   const busy = () => {
     const box = document.querySelector<HTMLTextAreaElement>("textarea");
-    return Boolean(box?.value.trim()) || Boolean(document.querySelector(".thinking, .voice, .overlay, .sheet, .cm-sheet, .lib-viewer"));
+    return (
+      Boolean(box?.value.trim()) ||
+      Boolean(document.querySelector(".thinking, .voice, .overlay, .sheet, .cm-sheet, .lib-viewer, .mp-glow")) ||
+      (() => {
+        try {
+          return localStorage.getItem("flex.videoJobs")?.includes("jobId") ?? false; // a video is still being made
+        } catch {
+          return false;
+        }
+      })()
+    );
   };
   const check = async () => {
     lastCheck = Date.now();
@@ -125,12 +134,17 @@ fontsReady.then(() =>
       /* offline — try next time */
     }
   };
+  // Owner 2026-12-22 'yeniləmə iş vaxtı yox, proqram sönəndə olsun': never reload when he just switches apps (e.g. to
+  // copy a prompt). A new build is picked up on a cold start, or when the app comes back after ≥ 30 min away
+  // (iOS has usually frozen it by then — it feels like reopening the app), and never while something is in progress.
+  let hiddenAt = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
-      if (fresh && !busy()) location.reload(); // swapped while nobody is looking
-    } else if (Date.now() - lastCheck > 60_000) {
-      void check();
+      hiddenAt = Date.now();
+      return;
     }
+    if (fresh && hiddenAt && Date.now() - hiddenAt > 30 * 60_000 && !busy()) return location.reload();
+    if (Date.now() - lastCheck > 60_000) void check();
   });
   window.setInterval(() => {
     if (document.visibilityState !== "visible") return;

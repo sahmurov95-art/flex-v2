@@ -566,14 +566,17 @@ export function chatRouter(): Router {
       res.flushHeaders();
 
       const send = (payload: object) => {
-        if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
+        if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(payload)}\n\n`);
       };
+      res.on("error", () => {}); // a dropped phone connection must never crash the request
       send({ type: "meta", conversationId: conv.id, title: conv.title, created: conv.created, userMessageId });
 
+      // The connection dropping (phone locked, weak LTE, app in the background, a deploy) does NOT stop the answer
+      // any more (owner 2026-12-22 'Load failed'): it keeps generating and is saved, and the app picks it up when it
+      // reconnects. Only the stop button (POST /api/chat/stop) aborts.
       const abort = new AbortController();
-      res.on("close", () => {
-        if (!res.writableEnded) abort.abort();
-      });
+      runningChats.set(conv.id, abort);
+      activeStreams++;
 
       let full = "";
       const sources = new Map<string, string>();
@@ -809,10 +812,31 @@ export function chatRouter(): Router {
           send({ type: "error", error: e.message, code: e.code });
         }
       } finally {
-        if (!res.writableEnded) res.end();
+        if (runningChats.get(conv.id) === abort) runningChats.delete(conv.id);
+        activeStreams--;
+        if (!res.writableEnded && !res.destroyed) res.end();
       }
+    })
+  );
+
+  // Stop button: abort the answer being written for this chat (the stream dropping alone never does).
+  r.post(
+    "/chat/stop",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const id = String(req.body?.conversationId ?? "");
+      if (UUID_RE.test(id)) {
+        const own = await one<{ id: string }>("select id from conversations where id = $1 and user_id = $2", [id, req.user!.id]);
+        if (own) runningChats.get(id)?.abort();
+      }
+      res.json({ ok: true });
     })
   );
 
   return r;
 }
+
+const runningChats = new Map<string, AbortController>();
+let activeStreams = 0;
+/** Answers still being written (graceful shutdown waits for them). */
+export const chatStreamsActive = () => activeStreams;

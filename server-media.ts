@@ -481,10 +481,10 @@ export function mediaRouter(): Router {
       jobs.set(job.id, job);
       const secs = opts.duration === "10s" ? 10 : 5;
       await q(
-        "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs) values ($1, $2, $3, $4, $5, $6, $7)",
-        [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, conv.id, prompt.slice(0, 500), secs]
+        "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs, aspect) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+        [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, conv.id, prompt.slice(0, 500), secs, opts.aspectRatio]
       ).catch(() => {});
-      const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: conv.id, prompt, secs, extendSrc: null };
+      const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: conv.id, prompt, secs, extendSrc: null, aspect: opts.aspectRatio };
 
       // Try each engine of the chain in turn; the first that delivers a video wins.
       const runChain = async (): Promise<{ mediaUrl: string; used: string }> => {
@@ -568,10 +568,10 @@ export function mediaRouter(): Router {
       const job: VideoJob = { id: crypto.randomUUID(), userId: user.id, status: "running", createdAt: Date.now() };
       jobs.set(job.id, job);
       await q(
-        "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs, extend_src) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-        [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, src.conversation_id, (wish || orig?.content || "").slice(0, 500), secs, srcId]
+        "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs, extend_src, aspect) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, src.conversation_id, (wish || orig?.content || "").slice(0, 500), secs, srcId, info.height > info.width ? "9:16" : "16:9"]
       ).catch(() => {});
-      const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: src.conversation_id, prompt: wish || orig?.content || "", secs, extendSrc: srcId };
+      const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: src.conversation_id, prompt: wish || orig?.content || "", secs, extendSrc: srcId, aspect: info.height > info.width ? "9:16" : "16:9" };
       withSlot(user.id, () => runVideo({
         engine: "motion",
         prompt,
@@ -638,7 +638,7 @@ export function mediaRouter(): Router {
  *  resumed — they end with a clear message and the credits go back. */
 export async function recoverVideoJobs(bootAt: Date): Promise<void> {
   const rows = await q<RecRow>(
-    `select id, user_id, cost, via, conversation_id, prompt, secs, extend_src, fal_status, fal_response
+    `select id, user_id, cost, via, conversation_id, prompt, secs, extend_src, fal_status, fal_response, aspect
        from video_jobs where status = 'running' and created_at < $1`,
     [bootAt.toISOString()]
   ).catch(() => [] as RecRow[]);
@@ -650,7 +650,7 @@ export async function recoverVideoJobs(bootAt: Date): Promise<void> {
       if (!claimed.length) continue;
       resumed++;
       const u = await one<{ email: string }>("select email from users where id = $1", [r.user_id]).catch(() => null);
-      const ctx: JobCtx = { id: r.id, userId: r.user_id, email: u?.email ?? "", convId: r.conversation_id, prompt: r.prompt ?? "", secs: r.secs ?? 5, extendSrc: r.extend_src };
+      const ctx: JobCtx = { id: r.id, userId: r.user_id, email: u?.email ?? "", convId: r.conversation_id, prompt: r.prompt ?? "", secs: r.secs ?? 5, extendSrc: r.extend_src, aspect: r.aspect ?? undefined };
       void (async () => {
         try {
           const url = await waitFal(r.fal_status!, r.fal_response!, 20 * 60_000);
@@ -680,6 +680,7 @@ interface RecRow {
   extend_src: string | null;
   fal_status: string | null;
   fal_response: string | null;
+  aspect: string | null;
 }
 
 async function refundJob(r: { id: string; user_id: string; cost: number; via: string }) {
@@ -717,6 +718,8 @@ interface JobCtx {
   secs: number;
   /** Media id of the video this job continues (extend) — the result is that video + the new part. */
   extendSrc: string | null;
+  /** "16:9" | "9:16" — saved on the message so the card has its final size from the first frame. */
+  aspect?: string;
 }
 
 async function saveQueued(id: string, statusUrl: string, responseUrl: string) {
@@ -760,7 +763,7 @@ async function completeJob(ctx: JobCtx, mediaUrl: string, used: string, duration
     kind: "video",
     content: "",
     mediaUrl: finalUrl,
-    meta: { engine: used, ...(ctx.extendSrc ? { extended: true } : {}) },
+    meta: { engine: used, ...(ctx.aspect ? { aspectRatio: ctx.aspect } : {}), ...(ctx.extendSrc ? { extended: true } : {}) },
   });
   await q("update video_jobs set status = 'done', media_url = $2, message_id = $3 where id = $1", [ctx.id, finalUrl, msg.id]).catch(() => {});
   void notify(ctx.userId, "🎬 Video hazırdır", ctx.prompt.slice(0, 120), `/#/c/${ctx.convId}`);
@@ -821,7 +824,7 @@ async function seedShowcase(userId: string) {
         recordAiUsage({ kind: "video_fal", model: "motion", units: 5, userId });
       }
       await addMessage(conv.id, { role: "user", content: it.prompt, meta: { mode: it.kind } });
-      const msg = await addMessage(conv.id, { role: "assistant", kind: it.kind, content: "", mediaUrl, meta: { engine: it.kind === "video" ? "motion" : "muse", seeded: true } });
+      const msg = await addMessage(conv.id, { role: "assistant", kind: it.kind, content: "", mediaUrl, meta: { engine: it.kind === "video" ? "motion" : "muse", seeded: true, aspectRatio: it.aspect } });
       await q(
         "insert into showcase (message_id, kind, media_url, prompt, meta, category) values ($1, $2, $3, $4, '{}'::jsonb, $5) on conflict (message_id) do nothing",
         [msg.id, it.kind, mediaUrl, it.prompt, it.cat ?? guessCategory(it.prompt)]
