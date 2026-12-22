@@ -21,6 +21,8 @@ if (standalone) {
   const root = () => document.getElementById("root");
   let maxH = window.innerHeight;
 
+  // last values written, so a sync that changes nothing touches no style (no extra layout while iOS pans)
+  let last = "";
   const sync = () => {
     maxH = Math.max(maxH, window.innerHeight);
     // iOS standalone reports innerHeight ~status-bar taller than the visual viewport even with no keyboard;
@@ -31,15 +33,79 @@ if (standalone) {
     const gap = vv ? Math.max(0, Math.round(window.innerHeight - vv.height)) : 0;
     const kb = gap > 150 ? gap : 0;
     const de = document.documentElement;
-    de.style.setProperty("--kb", `${kb}px`);
-    // While the keyboard is open, pin the app exactly onto the visible area (top = how far iOS panned,
-    // height = what is left above the keyboard), so the composer always sits right above the keyboard.
-    de.style.setProperty("--vv-top", `${kb && vv ? Math.round(vv.offsetTop) : 0}px`);
-    de.style.setProperty("--vv-h", `${kb && vv ? Math.round(vv.height) : 0}px`);
-    de.classList.toggle("kb-open", kb > 0);
-    if (window.scrollY) window.scrollTo(0, 0);
+    const top = kb && vv ? Math.round(vv.offsetTop) : 0;
+    const h = kb && vv ? Math.round(vv.height) : 0;
+    const key = `${kb}|${top}|${h}`;
+    if (key !== last) {
+      last = key;
+      de.style.setProperty("--kb", `${kb}px`);
+      // While the keyboard is open, pin the app exactly onto the visible area (top = how far iOS panned,
+      // height = what is left above the keyboard), so the composer always sits right above the keyboard.
+      de.style.setProperty("--vv-top", `${top}px`);
+      de.style.setProperty("--vv-h", `${h}px`);
+      de.classList.toggle("kb-open", kb > 0);
+    }
+    // Only reset the page offset when the keyboard is closed: with it open, iOS owns that offset and pulling it
+    // back on every scroll event fought iOS frame by frame (owner 2026-12-22 'mesaj yazanda yuxarı dartanda titrəyir').
+    if (!kb && window.scrollY) window.scrollTo(0, 0);
     return kb;
   };
+  // at most one sync per frame (iOS fires visualViewport scroll many times per frame while panning)
+  let syncQueued = 0;
+  const syncSoon = () => {
+    if (syncQueued) return;
+    syncQueued = requestAnimationFrame(() => {
+      syncQueued = 0;
+      sync();
+    });
+  };
+
+  // ROOT FIX for the keyboard-open tremble: with the keyboard up the visible area is shorter than the page, so
+  // iOS lets a finger drag the WHOLE page (the visual viewport pans). We then moved the app after it, one frame
+  // late — the screen shook. Now, while the keyboard is open, a drag that would move the page itself is stopped:
+  // only real scroll areas (the chat, lists, sheets) scroll, and they don't hand an over-pull on to the page.
+  const scrollerOf = (el: Element | null): HTMLElement | null => {
+    for (let n = el as HTMLElement | null; n && n !== document.body; n = n.parentElement) {
+      const oy = getComputedStyle(n).overflowY;
+      if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight + 1) return n;
+    }
+    return null;
+  };
+  let touchY = 0;
+  let touchX = 0;
+  document.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 1) {
+      touchY = e.touches[0].clientY;
+      touchX = e.touches[0].clientX;
+    }
+  }, { passive: true });
+  const sideScroller = (el: Element | null) => {
+    for (let n = el as HTMLElement | null; n && n !== document.body; n = n.parentElement) {
+      const ox = getComputedStyle(n).overflowX;
+      if ((ox === "auto" || ox === "scroll") && n.scrollWidth > n.clientWidth + 1) return true;
+    }
+    return false;
+  };
+  document.addEventListener("touchmove", (e) => {
+    if (!document.documentElement.classList.contains("kb-open") || e.touches.length !== 1) return;
+    const t = e.target as HTMLElement;
+    if (t.closest("input, textarea, [contenteditable='true']")) return; // cursor dragging / selection stays native
+    const y = e.touches[0].clientY;
+    const x = e.touches[0].clientX;
+    const dy = y - touchY;
+    const dx = x - touchX;
+    touchY = y;
+    touchX = x;
+    if (Math.abs(dx) > Math.abs(dy) && sideScroller(t)) return; // sideways rows (faces, cards) keep scrolling
+    const sc = scrollerOf(t);
+    if (!sc) {
+      if (e.cancelable) e.preventDefault(); // nothing to scroll here → don't let the page itself slide
+      return;
+    }
+    const atTop = sc.scrollTop <= 0;
+    const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+    if (((atTop && dy > 0) || (atBottom && dy < 0)) && e.cancelable) e.preventDefault(); // over-pull → no page pan
+  }, { passive: false });
 
   // WebKit bug (iOS standalone, Dynamic Island): the viewport gets stuck one status bar (~54–59 px) short
   // — at launch or after the keyboard closes — leaving a dead band under the message box. Hiding and
@@ -66,7 +132,7 @@ if (standalone) {
   vv?.addEventListener("resize", () => {
     if (!sync()) setTimeout(heal, 140);
   });
-  vv?.addEventListener("scroll", sync);
+  vv?.addEventListener("scroll", syncSoon);
   // iOS sometimes reports the keyboard a moment after focus without a resize event.
   document.addEventListener("focusin", () => {
     sync();
