@@ -1,3 +1,4 @@
+import { detectMediaIntent } from "./lib-intent";
 import { localizeServer } from "./lib-i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError, streamChat } from "./lib-api";
@@ -601,14 +602,20 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   const send = (text: string, attachment: Attachment | null, extra?: Record<string, unknown>) => {
     if (busy) return;
-    const mode = opts.mode;
+    // Flex picks the function itself (owner 2026-12-22): a chat message that clearly asks for a picture / video goes
+    // to image / video generation with the current size/length/sound settings (a photo attached → edit / animate it).
+    const auto =
+      opts.mode === "chat" && !extra && !opts.code && !opts.research && !opts.analyze && (!attachment || attachment.kind === "image")
+        ? detectMediaIntent(text, attachment?.kind === "image")
+        : null;
+    const mode = auto ?? opts.mode;
     const userMsg: Message = {
       id: localId(),
       role: "user",
       kind: "text",
       content: text,
       media_url: null,
-      meta: mode === "chat" ? {} : { mode },
+      meta: mode === "chat" ? {} : { mode, ...(auto ? { auto: true } : {}) },
       localAttachment: attachment?.kind === "image" ? attachment.preview : undefined,
       localFile: attachment?.kind === "file" ? attachment.name : undefined,
     };
