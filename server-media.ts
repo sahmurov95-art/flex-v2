@@ -112,6 +112,25 @@ async function generateStudioImage(prompt: string, aspectRatio: string) {
   return { mimeType, base64, caption: "" };
 }
 
+/** Meta Muse Image 2 on fal (owner 2026-12-22 'the best, once'): top-5 on the image arenas, $0.01/image, realistic
+ *  photos + clean text. Used for normal images when the OpenAI key (GPT Image, #1) is not set — so images work on the
+ *  fal balance without Google credits. FLEX_FAL_MAIN_IMAGE overrides the endpoint. */
+const MUSE_IMAGE = () => process.env.FLEX_FAL_MAIN_IMAGE?.trim() || "meta/muse-image-2";
+async function generateMuseImage(prompt: string, aspectRatio: string): Promise<{ mimeType: string; base64: string; caption: string }> {
+  const res = await fetch(`https://fal.run/${MUSE_IMAGE()}`, {
+    method: "POST",
+    headers: { Authorization: `Key ${config.falKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, aspect_ratio: aspectRatio, num_images: 1 }),
+    signal: AbortSignal.timeout(150_000),
+  });
+  if (!res.ok) throw new Error(`Muse Image ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+  const data = (await res.json()) as { images?: Array<{ url?: string }> };
+  const url = data.images?.[0]?.url;
+  if (!url) throw new Error("Muse Image şəkil qaytarmadı.");
+  const img = await fetch(url);
+  return { mimeType: img.headers.get("content-type") || "image/png", base64: Buffer.from(await img.arrayBuffer()).toString("base64"), caption: "" };
+}
+
 // ---------------------------------------------------------------------------
 // Video jobs (async: request returns immediately, client polls)
 // ---------------------------------------------------------------------------
@@ -323,7 +342,7 @@ export function mediaRouter(): Router {
       const conv = await ensureConversation(user.id, req.body?.conversationId, prompt, req.body?.temporary === true);
 
       try {
-        // Strongest first: GPT Image (when set up, text-only requests) → Google; Studio = FLUX.2 pro on fal.
+        // Strongest first: GPT Image (when set up, text-only) → Meta Muse Image 2 on fal (when FAL_KEY) → Google; Studio = FLUX.2 pro.
         let img: { mimeType: string; base64: string; caption: string };
         let used: { kind: "image" | "image_studio" | "image_openai"; model: string };
         if (studio) {
@@ -337,6 +356,16 @@ export function mediaRouter(): Router {
           } catch (e) {
             console.warn("[image] OpenAI failed, Google takes over:", (e as Error).message);
             recordError("şəkil-openai", e);
+            img = await generatePrimaryImage(prompt, aspectRatio, attachment);
+            used = { kind: "image", model: IMAGE_MODEL };
+          }
+        } else if (!attachment && config.falKey && s.engines.imageStudio !== false) {
+          try {
+            img = await generateMuseImage(prompt, aspectRatio);
+            used = { kind: "image_studio", model: MUSE_IMAGE() };
+          } catch (e) {
+            console.warn("[image] Muse Image failed, Google takes over:", (e as Error).message);
+            recordError("şəkil-muse", e);
             img = await generatePrimaryImage(prompt, aspectRatio, attachment);
             used = { kind: "image", model: IMAGE_MODEL };
           }

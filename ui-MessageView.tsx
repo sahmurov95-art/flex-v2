@@ -263,7 +263,7 @@ function MediaProgress({ kind, since }: { kind: "image" | "video"; since?: strin
     return () => window.clearInterval(id);
   }, []);
   const sec = Math.max(0, Math.floor((now - start.current) / 1000));
-  const expected = kind === "video" ? 90 : 14;
+  const expected = kind === "video" ? 120 : 35; // Muse Video 2 ≈ 1–3 min, Muse Image 2 ≈ 30–45 s
   const pct = Math.min(95, Math.round(95 * (1 - Math.exp(-sec / (expected * 0.55)))));
   const stages = kind === "video" ? ["mpV1", "mpV2", "mpV3", "mpV4", "mpV5", "mpV6"] : ["mpI1", "mpI2", "mpI3", "mpI4"];
   const step = kind === "video" ? 12 : 3.5;
