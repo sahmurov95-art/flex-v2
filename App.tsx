@@ -338,13 +338,19 @@ export function App() {
     setRoute({ name: "chat", id: null });
   };
 
-  // Swipe back / forward between screens. Owner 2026-12-22 'sağa edəndə yalnız ana menyu gəlsin': on a chat AND on every
-  // top-level screen (Explore, Projects, Files, Saved, Templates, Baza, Tools, Settings) swipe right opens the main menu;
-  // only real sub-screens (a settings section, one project) go back to their parent.
+  // Swipe back / forward between screens (a chat keeps swipe-right for the menu).
   const parentOf = (r: Route): string | null =>
-    r.name === "settings" ? (r.section ? "/settings" : null)
+    r.name === "settings"
+      ? r.section ? "/settings" : ""
       : r.name === "project" ? "/projects"
+      : r.name === "projects" ? ""
       : r.name === "library" ? libFrom.current
+      : r.name === "files" ? ""
+      : r.name === "saved" ? ""
+      : r.name === "templates" ? ""
+      : r.name === "base" ? ""
+      : r.name === "tools" ? ""
+      : r.name === "explore" ? libFrom.current // Explore ⇄ chat: swipe right goes back to the chat you came from
       : null;
   const swipeBack = () => {
     const parent = parentOf(route);
@@ -355,14 +361,17 @@ export function App() {
     swipingBack.current = false;
   };
   const swipeForward = () => {
+    // In a chat swipe left ALWAYS opens Explore (owner 2026-12-22: after Settings → back to the chat, swiping again
+    // re-opened Settings from the forward stack instead of the usual screen). The forward stack is for other screens.
+    if (route.name === "chat") fwdStack.current = [];
     const next = fwdStack.current.pop();
     if (!next) {
       // Any chat: swipe left opens Explore (owner 2026-12-22 'daimi keçid olsun' — the separate Library screen is gone;
-      // your own images/videos are Explore's 'Mənimkilər' tab). Swipe left again on Explore comes back to this chat (swipe right = main menu).
+      // your own images/videos are Explore's 'Mənimkilər' tab). Swipe right on Explore comes back to this chat.
       if (route.name === "chat") {
         libFrom.current = (location.hash || "#/").replace(/^#/, "").replace(/^\/$/, "");
         navigate("/explore");
-      } else if (route.name === "explore") navigate(libFrom.current); // left again on Explore → back to that chat
+      }
       return;
     }
     keepFwd.current = true;
@@ -464,7 +473,7 @@ export function App() {
     setSidebarOpen,
     canGoBack: parentOf(route) !== null,
     onBack: swipeBack,
-    canGoForward: fwdStack.current.length > 0 || route.name === "chat" || route.name === "explore",
+    canGoForward: fwdStack.current.length > 0 || route.name === "chat",
     onForward: swipeForward,
   });
 
