@@ -442,10 +442,19 @@ function ExtendVideo({ messageId, length }: { messageId: string; length: number 
   const [open, setOpen] = useState(false);
   const [wish, setWish] = useState("");
   const left = 30 - length;
+  // ONE calm move (owner 2026-12-22 'video uzadanda ekran yer dəyişir, qarışıqlıq düşür'): if the keyboard is up,
+  // close it first and wait until iPhone has finished shrinking it — only then add the new card and glide to it.
+  // Before, the keyboard drop, the panel closing and the glide to the new card all happened at once.
   const go = (duration: "5s" | "10s") => {
-    window.dispatchEvent(new CustomEvent("flex:extend", { detail: { messageId, duration, prompt: wish.trim() } }));
-    setOpen(false);
-    setWish("");
+    const ae = document.activeElement as HTMLElement | null;
+    const kb = !!ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName);
+    if (kb) ae!.blur();
+    const prompt = wish.trim();
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("flex:extend", { detail: { messageId, duration, prompt } }));
+      setOpen(false);
+      setWish("");
+    }, kb ? 380 : 0);
   };
   if (!user || (user.plan === "free" && !user.isAdmin)) return null;
   return (
@@ -456,7 +465,8 @@ function ExtendVideo({ messageId, length }: { messageId: string; length: number 
         </button>
       ) : (
         <div className="vx-panel">
-          <input value={wish} onChange={(e) => setWish(e.target.value)} placeholder={t("extendHint")} maxLength={1500} />
+          <input value={wish} onChange={(e) => setWish(e.target.value)} placeholder={t("extendHint")} maxLength={1500} enterKeyHint="done"
+            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && (e.preventDefault(), (e.target as HTMLInputElement).blur())} />
           <div className="vx-row">
             <button type="button" className="chip" onClick={() => go("5s")}>
               +5s
