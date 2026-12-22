@@ -186,6 +186,17 @@ create table if not exists video_jobs (
 );
 create index if not exists video_jobs_running on video_jobs (status) where status = 'running';
 
+-- Telegram bot: one linked private chat per account + one-time link codes (15 min)
+alter table users add column if not exists telegram_chat_id bigint;
+alter table users add column if not exists telegram_username text;
+alter table users add column if not exists telegram_conv_id uuid;
+create unique index if not exists users_telegram_chat on users (telegram_chat_id) where telegram_chat_id is not null;
+create table if not exists telegram_links (
+  code        text primary key,
+  user_id     uuid not null references users(id) on delete cascade,
+  expires_at  timestamptz not null
+);
+
 -- Memory: facts Flex remembers about a user across chats
 alter table users add column if not exists memory_enabled boolean not null default true;
 alter table users add column if not exists email_verified boolean not null default false;

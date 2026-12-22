@@ -56,6 +56,7 @@ export function DocActions({ fileName, fileMime, originalUrl, originalMime }: { 
         <button className="chip sm" onClick={() => sendToChat(t("docSummaryPrompt"))}>{t("docSummary")}</button>
         <button className="chip sm" onClick={() => sendToChat(t("docFactsPrompt"))}>{t("docFacts")}</button>
         <button className="chip sm" onClick={() => sendToChat(t("docComparePrompt"))}>{t("docCompare")}</button>
+        {isPdf && <button className="chip sm" onClick={() => sendToChat(t("toExcelPrompt"))}>{t("toExcel")}</button>}
         <button className="chip sm" disabled={busy} onClick={() => setPick(true)}>
           {busy ? <span className="spinner xs" /> : null} {t("docTranslate")}
         </button>
@@ -89,5 +90,16 @@ export function DocActions({ fileName, fileMime, originalUrl, originalMime }: { 
           document.body
         )}
     </>
+  );
+}
+
+/** Chips under a photo the user sent (receipt, invoice, table, handwritten note): to Excel / extract the text. */
+export function ImageActions() {
+  const { t } = useApp();
+  return (
+    <div className="doc-actions">
+      <button className="chip sm" onClick={() => sendToChat(t("toExcelPrompt"))}>{t("toExcel")}</button>
+      <button className="chip sm" onClick={() => sendToChat(t("toTextPrompt"))}>{t("toText")}</button>
+    </div>
   );
 }

@@ -15,6 +15,7 @@ import { getSettings, loadSettings } from "./server-settings.ts";
 import { authRouter } from "./server-auth.ts";
 import { chatRouter } from "./server-chat.ts";
 import { mediaRouter, recoverVideoJobs } from "./server-media.ts";
+import { setupTelegram, telegramRouter } from "./server-telegram.ts";
 import { adminRouter } from "./server-admin.ts";
 import { attachLive } from "./server-live.ts";
 import { HttpError } from "./server-http.ts";
@@ -76,6 +77,7 @@ async function main() {
   // running during a Railway deploy and may still finish them — only jobs older than this boot are touched).
   const bootAt = new Date();
   setTimeout(() => void recoverVideoJobs(bootAt), 3 * 60_000);
+  setTimeout(() => void setupTelegram(), 15_000); // Telegram bot webhook (only when TELEGRAM_BOT_TOKEN is set)
 
   const app = express();
   app.set("trust proxy", 1);
@@ -172,6 +174,7 @@ async function main() {
   app.use("/api/finance", financeRouter());
   app.use("/api", shareRouter());
   app.use("/api/i18n", i18nRouter());
+  app.use("/api", telegramRouter());
   app.use("/api", mediaRouter());
   app.use("/api", chatRouter());
   app.use("/api", (_req, res) => res.status(404).json({ error: "Tapılmadı." }));

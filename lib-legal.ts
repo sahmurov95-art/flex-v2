@@ -268,6 +268,7 @@ Məlumatlarınızı **satmırıq**. Yalnız xidmətin işləməsi üçün aşağ
 - **Railway Corp.** Server və verilənlər bazası (hosting).
 - **Creem** (creem.io). Ödənişlər (satıcı/Merchant of Record): ad, e-poçt, ölkə, ödəniş məlumatları. Kart məlumatları birbaşa Creem-ə daxil edilir və bizdə saxlanmır. Şəkil və video təsvirləriniz yaratmadan əvvəl təhlükəsizlik yoxlaması üçün Creem-in moderasiya xidmətinə göndərilir.
 - **Resend**: hesab məktubları (şifrə yeniləmə, e-poçt təsdiqi) üçün e-poçt ünvanınız.
+- **Telegram** (Telegram Messenger Inc.) — yalnız Telegram hesabınızı Flex-ə qoşsanız: botla yazışmanız Telegram vasitəsilə ötürülür və Flex-də «Telegram» söhbəti kimi saxlanılır. İstənilən vaxt Ayarlar → Qoşulmalar-dan ayıra bilərsiniz.
 - **fal.ai** (Meta Muse Video 2, Meta Muse Image 2 və FLUX modellərini işlədir) və **Runway AI, Inc.** Şəkil və ya video istəyəndə təsviriniz (və əlavə etdiyiniz şəkil) bu mühərriklərdən birinə göndərilə bilər; avtomatik rejimdə Flex ən güclü işləyən mühərriki özü seçir.
 - **Anthropic PBC** və **OpenAI**: yalnız tərəfdaş modellərdən birini özünüz seçəndə həmin söhbətin mesajları onlara göndərilir. Şəkil yaradanda yazdığınız təsvir OpenAI-a (GPT Image) göndərilə bilər.
 - **Epoint** və **Payriff** (yalnız manatla kartla ödəyəndə): sifariş nömrəsi və məbləğ. Kart məlumatları birbaşa onların səhifəsində daxil edilir və bizdə saxlanmır.
@@ -381,6 +382,7 @@ We **do not sell** your data. We pass it only to providers that run the service:
 - **Railway Corp.** Servers and database (hosting).
 - **Creem** (creem.io). Payments (Merchant of Record): name, email, country and payment details. Card details are entered directly with Creem and are never stored by us. Your image and video prompts are also sent to Creem's moderation service for a safety check before generation.
 - **Resend**: your email address, for account emails (password reset, email confirmation).
+- **Telegram** (Telegram Messenger Inc.) — only if you link your Telegram account: your bot chat passes through Telegram and is saved in Flex as a “Telegram” chat. You can unlink any time in Settings → Connections.
 - **fal.ai** (runs Meta Muse Video 2, Meta Muse Image 2 and FLUX models) and **Runway AI, Inc.** When you ask for an image or video, your prompt (and any image you attach) may be sent to one of these engines; in automatic mode Flex picks the strongest working engine itself.
 - **Anthropic PBC** and **OpenAI**: only when you pick one of the partner models yourself, the messages of that chat are sent to them. When you create an image, your prompt may be sent to OpenAI (GPT Image).
 - **Epoint** and **Payriff** (only when paying by card in AZN): order number and amount. Card details are entered on their page and never stored by us.

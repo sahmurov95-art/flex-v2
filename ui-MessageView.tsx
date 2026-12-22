@@ -1,5 +1,5 @@
 import { openCanvas } from "./ui-Canvas";
-import { DocActions } from "./ui-DocActions";
+import { DocActions, ImageActions } from "./ui-DocActions";
 import { deliverFile } from "./lib-files";
 import { fromEn, tNow } from "./lib-i18n";
 import { saveSnippet } from "./lib-saved";
@@ -325,6 +325,7 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
         />
       )}
       {thumb && <img className="thumb" src={thumb} alt="" />}
+      {thumb && m.role === "user" && !m.meta?.mode && <ImageActions />}
       {fileName && <FileChip name={fileName} mime={m.meta?.fileMime as string | undefined} href={m.meta?.attachmentUrl} />}
       {fileName && m.meta?.attachmentUrl && (
         <DocActions

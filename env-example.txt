@@ -32,6 +32,8 @@ GITHUB_CLIENT_SECRET=
 
 # fal.ai açarı: "Vision Studio" şəkilləri və "Motion" videoları üçün
 FAL_KEY=
+# Telegram bot (from @BotFather) — Flex answers linked users in Telegram
+TELEGRAM_BOT_TOKEN=
 
 PORT=3000
 

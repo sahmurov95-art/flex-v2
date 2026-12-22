@@ -525,6 +525,19 @@ export function chatRouter(): Router {
           "\n[Fərqlərin sonu]";
       }
 
+      // Follow-ups about a photo sent a moment ago ("Excel-ə çevir", "mətni çıxar", "bu nədir?"): re-attach the newest
+      // image from the last 2 user turns when this turn has none, so the model still sees it.
+      let prevImage: { id: string; data: string; mimeType: string } | null = null;
+      if (!attachment) {
+        const lastUsers = turns.filter((m) => m.role === "user").slice(-3, -1);
+        const imgTurn = [...lastUsers].reverse().find((m) => m.meta?.attachmentUrl && !m.meta?.fileMime);
+        const id = imgTurn ? String(imgTurn.meta.attachmentUrl).split("/").pop() ?? "" : "";
+        if (imgTurn && UUID_RE.test(id)) {
+          const row = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1 and user_id = $2", [id, user.id]);
+          if (row && /^image\//.test(row.mime_type) && row.data.length < 8_000_000) prevImage = { id: imgTurn.id, data: row.data.toString("base64"), mimeType: row.mime_type };
+        }
+      }
+
       const contents = turns.map((m, i, arr) => {
         const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [];
         const doc = docData.get(m.id);
@@ -538,6 +551,8 @@ export function chatRouter(): Router {
           }
         } else if (attachment && isImageAttachment(attachment) && i === arr.length - 1 && m.role === "user") {
           parts.push({ inlineData: { data: attachment.data, mimeType: attachment.mimeType } });
+        } else if (prevImage && prevImage.id === m.id) {
+          parts.push({ inlineData: { data: prevImage.data, mimeType: prevImage.mimeType } });
         }
         if (diffNote && i === arr.length - 1 && m.role === "user") parts.push({ text: diffNote });
         parts.push({ text: m.content || (m.meta?.fileMime ? "Bu faylı təhlil et." : "(şəkil)") });

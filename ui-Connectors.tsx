@@ -76,6 +76,7 @@ export function ConnectorsSection() {
   return (
     <>
       <p className="muted" style={{ marginTop: 0 }}>{t("cnIntro")}</p>
+      <TelegramCard />
       {(list ?? [{ id: "github" } as ConnectorState]).map((c) => {
         const m = META[c.id];
         return (
@@ -144,5 +145,85 @@ export function ConnectorsSection() {
       )}
       <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }}>{t("cnPrivacy")}</p>
     </>
+  );
+}
+
+const TelegramMark = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+    <path d="M21 4 3 11l6 2 2 6 3-4 5 4 2-15Z" />
+    <path d="m9 13 9-7" />
+  </svg>
+);
+
+/** Telegram: link this account to the Flex bot (one-time t.me link), then chat with Flex in Telegram. */
+function TelegramCard() {
+  const { t, toast } = useApp();
+  const [st, setSt] = useState<{ available: boolean; connected: boolean; account: string | null; bot: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api<typeof st>("/telegram").then(setSt).catch(() => setSt({ available: false, connected: false, account: null, bot: null }));
+  useEffect(() => {
+    load();
+    // Coming back from Telegram after tapping Start: refresh the status.
+    const on = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const link = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ url: string }>("/telegram/link", { method: "POST" });
+      location.href = r.url; // opens the Telegram app; "Start" links the chat
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const unlink = async () => {
+    if (!confirm(t("cnDisconnectConfirm"))) return;
+    setBusy(true);
+    try {
+      await api("/telegram", { method: "DELETE" });
+      await load();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="settings-card connector" style={{ marginBottom: 12 }}>
+      <div className="connector-icon">
+        <TelegramMark />
+      </div>
+      <div className="connector-text">
+        <div className="settings-row-label">
+          Telegram
+          {st?.connected && (
+            <span className="pill ok">
+              <IconCheck size={12} /> {t("cnConnected")}
+            </span>
+          )}
+        </div>
+        <div className="settings-row-hint">
+          {st?.connected ? `${st.account ? "@" + st.account + " · " : ""}${t("cnTelegramConnectedHint").replace("{bot}", st.bot ? "@" + st.bot : "")}` : t("cnTelegramHint")}
+        </div>
+      </div>
+      <div className="connector-action">
+        {!st ? (
+          <span className="spinner" />
+        ) : !st.available ? (
+          <span className="faint" style={{ fontSize: 13 }}>{t("stSoon")}</span>
+        ) : st.connected ? (
+          <button className="btn btn-secondary" disabled={busy} onClick={unlink}>
+            {t("cnDisconnect")}
+          </button>
+        ) : (
+          <button className="btn btn-primary" disabled={busy} onClick={link}>
+            {t("cnConnect")}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
