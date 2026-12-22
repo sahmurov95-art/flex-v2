@@ -88,8 +88,21 @@ installGestures();
 installPress();
 installFileLinks();
 
-// Wait (briefly) for the web fonts so text appears once in its final shape instead of swapping on screen.
-const fontsReady = Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 450))]);
+// Fast, reliable launch (owner 2026-12-22 'basan kimi açılsın'): sw.js keeps the app shell (page + code) on the phone,
+// so the home-screen app opens from the device even on a slow or dropped network. ?fresh=… = one network-first load
+// (after a deploy / a failed code chunk); strip it so it never sticks in the address.
+if (/[?&]fresh=/.test(location.search)) {
+  const q = new URLSearchParams(location.search);
+  q.delete("fresh");
+  history.replaceState(null, "", location.pathname + (q.toString() ? `?${q}` : "") + location.hash);
+}
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {}));
+}
+
+// Wait only a moment for web fonts (Apple devices use the system font, so there is nothing to wait for).
+const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+const fontsReady = apple ? Promise.resolve() : Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 200))]);
 fontsReady.then(() =>
   createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>
@@ -143,7 +156,7 @@ fontsReady.then(() =>
       hiddenAt = Date.now();
       return;
     }
-    if (fresh && hiddenAt && Date.now() - hiddenAt > 30 * 60_000 && !busy()) return location.reload();
+    if (fresh && hiddenAt && Date.now() - hiddenAt > 30 * 60_000 && !busy()) return location.replace(`/?fresh=${Date.now()}${location.hash}`);
     if (Date.now() - lastCheck > 60_000) void check();
   });
   window.setInterval(() => {
