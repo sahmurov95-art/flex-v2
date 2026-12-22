@@ -167,7 +167,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             /* ignore */
           }
           setDictTick((n) => n + 1);
-          if (!j.complete && attempt < 8) timer = window.setTimeout(() => load(attempt + 1), Math.min(120_000, 15_000 * 2 ** attempt));
+          if (!j.complete && attempt < 12) timer = window.setTimeout(() => load(attempt + 1), Math.min(120_000, 15_000 * 2 ** attempt));
         })
         .catch(() => {
           if (alive && attempt < 8) timer = window.setTimeout(() => load(attempt + 1), 30_000);
