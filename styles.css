@@ -3003,7 +3003,10 @@ button.feed-act.ava { background: none; border: 0; padding: 0; }
 @media (min-aspect-ratio: 3/4) { .feed-page .feed-video { object-fit: contain; } }
 /* keyboard open: comments panel fills exactly the visible area above the keyboard */
 .feed-cm-back.kb { position: fixed; left: 0; right: 0; bottom: auto; inset-inline: 0; z-index: 950; transition: none; }
-.feed-cm.kb { height: 100%; border-radius: 0; animation: none; padding-bottom: 0; }
+/* owner 2026-12-22 'ekran dəyişməsin': with the keyboard open the panel keeps its look (rounded top, video visible
+   above) and just rides up so the input sits right on the keyboard; its colour continues under the translucent
+   keyboard bar so the video doesn't show through there */
+.feed-cm.kb { height: 68%; min-height: 230px; max-height: 100%; animation: none; padding-bottom: 0; box-shadow: 0 420px 0 0 var(--bg-elev, #1c1c1e); }
 /* hold = 2× speed badge; long-press must not open the iOS callout */
 .feed-page { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .feed-fast { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translateX(-50%); z-index: 5; display: inline-flex; align-items: center; gap: 2px; padding: 6px 12px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font-weight: 700; font-size: 14px; pointer-events: none; }
