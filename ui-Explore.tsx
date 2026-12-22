@@ -258,7 +258,7 @@ export function ExploreHome({
         <div className="ex-seed">
           <div>
             <strong>Kəşf et-i nümunələrlə doldur</strong>
-            <p>6 video + 8 şəkil hazır mətnlərlə yaradılıb öz qruplarına düşəcək. fal balansından ≈ $2.5, 10–20 dəqiqə. Hazır olanda bildiriş gələcək.</p>
+            <p>8 video + 8 şəkil hazır mətnlərlə yaradılıb öz qruplarına düşəcək. fal balansından ≈ $3.3, 15–25 dəqiqə. Hazır olanda bildiriş gələcək.</p>
           </div>
           <button
             type="button"

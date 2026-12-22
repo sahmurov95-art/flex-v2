@@ -597,8 +597,8 @@ export function mediaRouter(): Router {
     })
   );
 
-  // Admin: fill the public gallery in one tap (owner 2026-12-22 'içi dolu olsun') — 6 short Motion videos + 8 Muse
-  // images from ready prompts, saved in an admin chat "Flex nümunələr" and featured in their Explore groups. ≈ $2.5 of fal.
+  // Admin: fill the public gallery in one tap (owner 2026-12-22 'içi dolu olsun') — 8 short Motion videos + 8 Muse
+  // images from ready prompts, saved in an admin chat "Flex nümunələr" and featured in their Explore groups. ≈ $3.3 of fal.
   r.post(
     "/showcase-seed",
     requireUser,
@@ -774,6 +774,8 @@ const SEED: Array<{ kind: "video" | "image"; aspect: string; prompt: string; cat
   { kind: "video", aspect: "16:9", cat: "nature", prompt: "A golden eagle glides over the snowy Caucasus mountains at sunset, drone shot following from behind, pink and orange sky, clouds below the peaks, epic and calm. The sound of wind and a soft orchestral swell." },
   { kind: "video", aspect: "16:9", cat: "chars", prompt: "A small cute robot with big round eyes reads a book by candlelight in an old wooden library, dust floating in warm light, it turns a page and smiles. Original 3D animation style, warm colours, cosy atmosphere, gentle music box melody." },
   { kind: "video", aspect: "9:16", cat: "ads", prompt: "Iced coffee commercial. Cold coffee is poured over ice into a tall glass, cream swirls in slow motion, condensation drops run down the glass, bright summer sunlight on a marble table. Energetic, fresh, premium. Ice clinking and an upbeat soft groove." },
+  { kind: "video", aspect: "16:9", cat: "fashion", prompt: "1970s editorial fashion film. A young woman with slicked-back dark hair in an oversized rust-red wool coat sits on a blue carpet in an old room with floral wallpaper and a wooden dresser. Static camera from above at an angle. She slowly shifts her pose, leans back on one hand, turns her head and looks calmly into the lens. Soft window daylight, muted film colours, fine grain, high-fashion magazine mood. Quiet room tone and a slow minimal synth melody." },
+  { kind: "video", aspect: "9:16", cat: "ads", prompt: "Authentic UGC-style skincare testimonial filmed on a phone. A young woman with loose messy hair stands by a white door in soft daylight, holds a plain white cream jar with no label next to her cheek and talks excitedly to the camera, then gently taps a little cream on her cheek and smiles. Handheld selfie framing, natural skin texture, no logos, no text, no brand names. Natural speaking voice with light room ambience." },
   { kind: "image", aspect: "3:4", cat: "fashion", prompt: "Editorial portrait of a young woman in a red wool coat sitting on a blue vintage carpet in an old apartment, soft window daylight, 1970s film photo look, natural skin texture, fashion magazine quality." },
   { kind: "image", aspect: "1:1", cat: "ads", prompt: "Luxury wristwatch with a dark green dial on a black volcanic stone, dramatic side light, tiny water droplets, deep shadows, premium product photography, no logo, no text." },
   { kind: "image", aspect: "16:9", cat: "nature", prompt: "Ancient Gobustan rock carvings in Azerbaijan at sunset, warm golden light, long shadows across the stone, wide landscape, documentary photography, ultra detailed." },
