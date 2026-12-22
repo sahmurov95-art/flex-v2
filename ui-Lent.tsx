@@ -19,7 +19,7 @@ export function prefetchLent(clips = true) {
   for (const tab of ["foryou", "new"] as const) {
     if (pre[tab]) continue;
     if (got[tab] && Date.now() - got[tab]!.at < 60_000) {
-      if (clips && tab === "foryou") preloadFeedClips(got[tab]!.items.slice(0, 2).map((p) => p.media_url));
+      if (clips && tab === "foryou") preloadFeedClips(got[tab]!.items.slice(0, 3).map((p) => p.media_url));
       continue;
     }
     pre[tab] = api<{ items: FeedPost[] }>(`/feed/list?tab=${tab}&offset=0`)
@@ -27,7 +27,7 @@ export function prefetchLent(clips = true) {
         got[tab] = { at: Date.now(), items: r.items };
         for (const p of r.items.slice(0, 3)) if (p.media_url.startsWith("/api/media/")) new Image().src = `${p.media_url}/poster`;
         // the first two 'Sənin üçün' clips start loading into the shared video pool — the Lent opens playing
-        if (clips && tab === "foryou") preloadFeedClips(r.items.slice(0, 2).map((p) => p.media_url));
+        if (clips && tab === "foryou") preloadFeedClips(r.items.slice(0, 3).map((p) => p.media_url));
         return r.items;
       })
       .finally(() => delete pre[tab]);

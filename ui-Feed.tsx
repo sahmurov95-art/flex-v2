@@ -85,11 +85,13 @@ const poster = (src: string) => (src.startsWith("/api/media/") ? `${src}/poster`
 // 4 <video> elements created once and reused by every Feed: current + next 2 + previous. They survive closing the
 // feed (paused, detached, file kept), so the Lent's first clips can start loading on Explore — before the swipe —
 // and an element iPhone unlocked for sound keeps it.
+// owner 2026-12-22 '4-5 video qabaq açılsın': current + the next 5 + the previous one are kept loaded
+const AHEAD = 5;
 const POOL: HTMLVideoElement[] = [];
 const unlockedEls = new WeakSet<HTMLVideoElement>();
 let onShape: ((url: string, w: number, h: number) => void) | null = null;
 function poolEls(): HTMLVideoElement[] {
-  while (POOL.length < 4) {
+  while (POOL.length < AHEAD + 2) {
     const v = document.createElement("video");
     v.className = "feed-video";
     v.muted = true;
@@ -117,19 +119,21 @@ function loadInto(v: HTMLVideoElement, url: string) {
 export function preloadFeedClips(urls: string[]) {
   if (typeof document === "undefined") return;
   const els = poolEls();
-  for (const url of urls.slice(0, 2)) {
-    if (els.some((v) => v.dataset.src === url)) continue;
-    const v = els.find((e) => !e.isConnected && (!e.dataset.src || !urls.includes(e.dataset.src)));
-    if (!v) return;
-    loadInto(v, url);
-    // iPhone only buffers a paused video after a play: a silent play → pause pulls the first seconds in
-    void v
-      .play()
-      .then(() => {
-        if (!v.isConnected) v.pause();
-      })
-      .catch(() => {});
-  }
+  // the first clips one after another (the first matters most), each with a silent play → pause so iPhone buffers it
+  urls.slice(0, 3).forEach((url, k) => {
+    window.setTimeout(() => {
+      if (els.some((v) => v.dataset.src === url)) return;
+      const v = els.find((e) => !e.isConnected && (!e.dataset.src || !urls.includes(e.dataset.src)));
+      if (!v) return;
+      loadInto(v, url);
+      void v
+        .play()
+        .then(() => {
+          if (!v.isConnected) v.pause();
+        })
+        .catch(() => {});
+    }, k * 900);
+  });
 }
 
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(n));
@@ -315,7 +319,7 @@ export function Feed({
     const root = scroller.current;
     if (!root) return;
     const els = poolEls();
-    const want = [active, active + 1, active + 2, active - 1].filter((i) => i >= 0 && i < list.length);
+    const want = [active, ...Array.from({ length: AHEAD }, (_, k) => active + k + 1), active - 1].filter((i) => i >= 0 && i < list.length);
     const keep = new Map<number, HTMLVideoElement>();
     const used = new Set<HTMLVideoElement>();
     for (const i of want) {
@@ -381,7 +385,7 @@ export function Feed({
 
   // learn the shape of the next clips from their posters before they are on screen
   useEffect(() => {
-    for (let i = Math.max(0, active - 3); i <= Math.min(list.length - 1, active + 3); i++) {
+    for (let i = Math.max(0, active - 2); i <= Math.min(list.length - 1, active + AHEAD + 1); i++) {
       const p = list[i];
       const src = poster(p.media_url);
       if (!src || knownWide(p) !== undefined) continue;
@@ -413,24 +417,44 @@ export function Feed({
     });
     // MAX SPEED (owner 'toxunan kimi açılsın'): iPhone ignores preload on paused videos, so the next and previous
     // clips get a silent play → pause right away; that makes Safari buffer their start and the swipe opens instantly
-    const warm = window.setTimeout(() => {
-      for (const i of [active + 1, active + 2, active - 1]) {
-        const n = vids.current.get(i);
-        if (!n || n.dataset.warm === n.dataset.src || n.readyState >= 3) continue;
-        n.dataset.warm = n.dataset.src;
-        n.muted = true;
-        void n
-          .play()
-          .then(() => {
-            if (activeRef.current !== i) {
-              n.pause();
-              n.currentTime = 0;
-            }
-          })
-          .catch(() => {});
-      }
-    }, 350);
-    return () => window.clearTimeout(warm);
+    // the next 5 (then the previous one) are pulled in ONE AFTER ANOTHER — each starts when the one before has
+    // enough buffered (or after 1.5 s), so the clip on screen never competes with five downloads at once
+    let stop = false;
+    let timer = 0;
+    const order = [...Array.from({ length: AHEAD }, (_, k) => active + k + 1), active - 1];
+    const warmNext = (k: number) => {
+      if (stop || k >= order.length) return;
+      const i = order[k];
+      const n = vids.current.get(i);
+      if (!n || n.dataset.warm === n.dataset.src || n.readyState >= 3) return warmNext(k + 1);
+      n.dataset.warm = n.dataset.src;
+      n.muted = true;
+      let moved = false;
+      const go = () => {
+        if (moved) return;
+        moved = true;
+        n.removeEventListener("canplaythrough", go);
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => warmNext(k + 1), 120);
+      };
+      n.addEventListener("canplaythrough", go);
+      timer = window.setTimeout(go, 1500);
+      void n
+        .play()
+        .then(() => {
+          if (activeRef.current !== i) {
+            n.pause();
+            n.currentTime = 0;
+          }
+        })
+        .catch(() => {});
+    };
+    const warm = window.setTimeout(() => warmNext(0), 350);
+    return () => {
+      stop = true;
+      window.clearTimeout(warm);
+      window.clearTimeout(timer);
+    };
   }, [active, sound, paused]);
 
   // thin progress line (rAF on the current video only)

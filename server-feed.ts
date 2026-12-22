@@ -354,7 +354,7 @@ export function feedRouter(): Router {
             );
       // max speed (owner 'toxunan kimi açılsın'): the first clips of every page are pulled into the media memory
       // cache + poster right away, so the phone's first byte request is answered from RAM
-      for (const r of rows.slice(0, 8)) if (r.media_url) warmMedia(r.media_url);
+      for (const r of rows) if (r.media_url) warmMedia(r.media_url); // the whole page: the phone keeps 5 clips ahead
       res.json({ items: shape(rows) });
     })
   );
