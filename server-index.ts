@@ -334,7 +334,7 @@ ${md.parse(doc.body[lang]) as string}
   startTaskRunner();
   startGrowthJobs();
   // Translate new UI strings for languages already in use (2 min after boot, in the background).
-  if (config.isProd) setTimeout(() => void warmTranslations(), 120_000);
+  if (config.isProd) setTimeout(() => void warmTranslations(), 20_000);
   startAdminNotifyJobs();
 
   if (!config.isProd) {

@@ -254,6 +254,7 @@ export function AdminPanel({ embedded = false, onNavigate }: { embedded?: boolea
         </div>
 
         <h3>Tərcümələr</h3>
+        <I18nStatus />
         <div className="card">
           <p className="faint" style={{ fontSize: 13, margin: "0 0 10px" }}>
             Azərbaycan və ingilis dili əl ilə yazılıb, qalan dillər avtomatik tərcümədir. Bir dildə səhv görsən, onu yenidən tərcümə etdir — bu dilin ilk açılışında yenidən hazırlanacaq.
@@ -421,5 +422,54 @@ function ApiKeys() {
         {editing && <AssistantProfileEditor key={editing.id} keyId={editing.id} keyName={editing.name} onClose={() => setEditing(null)} />}
       </div>
     </>
+  );
+}
+
+
+/** How complete each automatic language is + one tap to finish them all now. */
+function I18nStatus() {
+  const { toast } = useApp();
+  const [st, setSt] = useState<{ total: number; items: Array<{ lang: string; have: number }>; warming: boolean } | null>(null);
+  const load = () => api<typeof st>("/i18n/admin/status").then(setSt).catch(() => {});
+  useEffect(() => {
+    void load();
+    const t = setInterval(load, 20_000);
+    return () => clearInterval(t);
+  }, []);
+  if (!st) return null;
+  const items = [...st.items].sort((a, b) => a.have - b.have);
+  const done = items.filter((i) => i.have >= st.total).length;
+  return (
+    <div className="card" style={{ padding: 14, marginBottom: 10 }}>
+      <div className="row" style={{ justifyContent: "space-between", gap: 10 }}>
+        <strong style={{ fontSize: 14 }}>
+          {done}/{items.length} dil tam · {st.total} mətn
+        </strong>
+        <button
+          className="btn btn-secondary"
+          onClick={async () => {
+            try {
+              await api("/i18n/admin/warm", { method: "POST" });
+              toast("Tərcümə başladı — bir neçə dəqiqə çəkə bilər");
+              setTimeout(load, 3000);
+            } catch (e) {
+              toast((e as Error).message);
+            }
+          }}
+        >
+          {st.warming ? "Gedir…" : "İndi tamamla"}
+        </button>
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+        {items.map((i) => {
+          const p = Math.floor((i.have / st.total) * 100);
+          return (
+            <span key={i.lang} className="chip" style={{ fontSize: 12, opacity: p >= 100 ? 0.6 : 1 }}>
+              {i.lang.toUpperCase()} {p}%
+            </span>
+          );
+        })}
+      </div>
+    </div>
   );
 }

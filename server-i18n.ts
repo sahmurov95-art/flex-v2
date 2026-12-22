@@ -80,17 +80,19 @@ async function buildDict(lang: string): Promise<Dict | null> {
   const missing = KEYS.filter((k) => !stored[k]);
   if (!missing.length) return stored;
   const result: Dict = { ...stored };
-  for (let i = 0; i < missing.length; i += 40) {
-    if (i) await sleep(4_000); // stay under per-minute limits
-    const chunk = Object.fromEntries(missing.slice(i, i + 40).map((k) => [k, SOURCE[k]]));
-    Object.assign(result, await translateChunk(lang, chunk));
-  }
-  const before = validate(row?.value);
-  if (Object.keys(result).length > Object.keys(before).length) {
-    await q(`insert into settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`, [
-      `i18n:${lang}`,
-      JSON.stringify(result),
-    ]);
+  // Saved after EVERY chunk (owner 2026-12-22 'hər yer bütün dillərə'): frequent deploys used to restart the
+  // process before a language finished, and everything translated so far was thrown away.
+  for (let i = 0; i < missing.length; i += 80) {
+    if (i) await sleep(3_000); // stay under per-minute limits
+    const chunk = Object.fromEntries(missing.slice(i, i + 80).map((k) => [k, SOURCE[k]]));
+    const got = await translateChunk(lang, chunk);
+    if (!Object.keys(got).length) continue;
+    Object.assign(result, got);
+    await q(
+      `insert into settings (key, value) values ($1, $2::jsonb)
+         on conflict (key) do update set value = settings.value || excluded.value`,
+      [`i18n:${lang}`, JSON.stringify(got)]
+    ).catch((e) => console.warn("[i18n] save:", (e as Error).message));
   }
   return result;
 }
@@ -144,6 +146,31 @@ export function i18nRouter(): Router {
       await q("delete from settings where key = $1", [`i18n:${lang}`]);
       memory.delete(lang);
       res.json({ ok: true });
+    })
+  );
+  // Admin: how complete each language is (Admin → Tərcümələr).
+  r.get(
+    "/admin/status",
+    requireUser,
+    requireAdmin,
+    ah(async (_req, res) => {
+      const rows = await q<{ key: string; value: Dict }>("select key, value from settings where key like 'i18n:%'");
+      const byLang = new Map(rows.map((r) => [r.key.slice(5), r.value]));
+      const langs = LANGUAGES.map((l) => l.code).filter((c) => c !== "az" && c !== "en");
+      const items = langs
+        .map((lang) => ({ lang, have: Object.keys({ ...validate(I18N_SEED[lang]), ...validate(byLang.get(lang)) }).length }))
+        .filter((x) => x.have > 0 || byLang.has(x.lang));
+      res.json({ total: KEYS.length, items, warming });
+    })
+  );
+  // Admin: finish every used language now (instead of waiting for the next background run).
+  r.post(
+    "/admin/warm",
+    requireUser,
+    requireAdmin,
+    ah(async (_req, res) => {
+      void warmTranslations();
+      res.json({ ok: true, warming: true });
     })
   );
   r.get(
