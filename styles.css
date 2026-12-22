@@ -2671,3 +2671,9 @@ html.sb-moving :is(.topbar .icon-btn, .topbar-pill, .round-btn, .model-btn, .mic
 .lp { overflow-x: hidden; }
 .ex-cards, .ex-tabs, .ex-tools, .ex-modes { overscroll-behavior-x: contain; }
 .ex-cards { scroll-padding-inline: 16px; }
+/* Explore speed on iPhone (owner 'donma, titrəmə olmasın'): no big blur filter on the glow (gradients are already
+   soft), no backdrop blur on the 7 tool icons (a still page doesn't need it), the glow sits on its own layer. */
+.ex-glow { filter: none; transform: translateZ(0); }
+.ex-tool-ico { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(127,127,127,0.16) !important; }
+[data-theme="light"] .ex-tool-ico { background: #fff !important; }
+.ex-card-media { transform: translateZ(0); }

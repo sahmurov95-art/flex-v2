@@ -4,7 +4,7 @@
  * tiles. The same page is the public landing top (signed out → prompt is kept and sign-up opens) and the signed-in
  * home (#/explore; swipe right → chat, swipe left in an empty chat → here).
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TKey } from "./lib-i18n";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
@@ -186,7 +186,7 @@ export function ExploreHome({
         {made.map((it) => (
           <button key={it.id} type="button" className="ex-card" onClick={() => pick(it.prompt, it.kind)}>
             <div className="ex-card-media">
-              {it.kind === "video" ? <video src={it.media_url} muted loop playsInline autoPlay preload="metadata" /> : <img src={it.media_url} alt="" loading="lazy" />}
+              {it.kind === "video" ? <LazyVideo src={it.media_url} /> : <img src={it.media_url} alt="" loading="lazy" decoding="async" />}
               <span className="ex-made">
                 <FlexMark size={12} /> {t("exMade")}
               </span>
@@ -263,4 +263,17 @@ export function ExploreHome({
       {loggedIn && <p className="ex-hint">{t("exSwipeHint")}</p>}
     </div>
   );
+}
+
+/** Card video that plays only while on screen (several autoplaying videos made phones stutter). */
+function LazyVideo({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { threshold: 0.4 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+  return <video ref={ref} src={src} muted loop playsInline preload="metadata" />;
 }
