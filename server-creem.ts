@@ -114,6 +114,12 @@ async function creemPost(path: string, body: unknown): Promise<{ ok: boolean; st
   return { ok: res.ok, status: res.status, data };
 }
 
+/** Move an existing Creem subscription to another plan product (prorated charge now). Never a second subscription. */
+export async function creemUpgrade(subId: string, productId: string): Promise<void> {
+  const r = await creemPost(`/v1/subscriptions/${encodeURIComponent(subId)}/upgrade`, { product_id: productId, update_behavior: "proration-charge-immediately" });
+  if (!r.ok) throw new Error(`Creem upgrade ${r.status}: ${String(r.data.message ?? r.data.error ?? "").slice(0, 160)}`);
+}
+
 /**
  * Change the seat count of a seat-based subscription (card-paid team). Creem prorates and charges the
  * difference with the next bill ("proration-charge"). Returns false if Creem refused.
@@ -352,6 +358,31 @@ export function creemWebhookRouter(h: {
           [cust, acct]
         );
         if (user) await refreshCreemBalance(user.id);
+      }
+      else if (ev.eventType === "refund.created" || ev.eventType === "dispute.created") {
+        // Money went back to the buyer (refund) or the bank opened a chargeback: the paid plan ends now, and the
+        // negative amount is booked so Maliyyə stays true. Packs: the Creem wallet credits are Creem's to reverse.
+        const subId = String(o.subscription?.id ?? o.subscription ?? "");
+        const orderRef = String(o.order?.id ?? o.order ?? o.transaction?.order ?? "");
+        const user =
+          (subId && (await one<{ id: string; plan: string }>("select id, plan from users where plan_sub_id = $1", [subId]))) ||
+          (orderRef && (await one<{ id: string; plan: string }>("select u.id, u.plan from gateway_orders g join users u on u.id = g.user_id where g.provider = 'creem' and g.ref = $1", [orderRef]))) ||
+          null;
+        if (user) {
+          if (subId) await q("update users set plan = 'free', plan_until = now(), plan_sub_id = null where id = $1 and plan_sub_id = $2", [user.id, subId]);
+          const amount = Number(o.refund_amount ?? o.amount ?? 0);
+          await h.recordPayment({
+            userId: user.id,
+            provider: "creem",
+            ref: `${ev.eventType}:${String(o.id ?? orderRef ?? subId)}`,
+            kind: ev.eventType === "refund.created" ? "refund" : "dispute",
+            item: user.plan,
+            amountCents: -Math.abs(amount),
+            currency: String(o.currency ?? o.refund_currency ?? "USD").toUpperCase(),
+          });
+          await refreshCreemBalance(user.id).catch(() => {});
+        }
+        console.warn(`[creem] ${ev.eventType} ${subId || orderRef} → ${user ? "plan closed" : "no matching user"}`);
       }
       // subscription.canceled / expired: nothing to do now — the plan simply runs until plan_until.
       res.json({ ok: true });

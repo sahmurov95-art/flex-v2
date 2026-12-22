@@ -19,7 +19,7 @@ import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest, UserRow } from "./server-auth.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { fulfilPurchase, localGateways, priceOf } from "./server-gateways.ts";
-import { createCreemOrder, creemCheckout, ensureCreemWallet, creemConfigured, creemTestMode, creemWebhookRouter } from "./server-creem.ts";
+import { createCreemOrder, creemCheckout, creemUpgrade, ensureCreemWallet, creemConfigured, creemTestMode, creemWebhookRouter } from "./server-creem.ts";
 
 export type PlanId = "free" | "plus" | "pro" | "max" | "ultra";
 
@@ -440,7 +440,7 @@ export async function recordPayment(p: {
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (provider, provider_ref) do nothing returning id`,
     [p.userId, p.provider, p.ref, p.kind, p.item, p.amountCents, p.currency, p.feeCents ?? null, p.taxCents ?? null, p.earningsCents ?? null]
   );
-  if (row) void notifySale(p); // 💰 phone notification for the owner
+  if (row && p.amountCents > 0) void notifySale(p); // 💰 phone notification for the owner (refunds/disputes are negative rows)
   return Boolean(row); // false = already processed (webhook retry)
 }
 
@@ -585,6 +585,26 @@ export function billingRouter(): Router {
         variant = b.packs.find((x) => x.id === item && x.enabled)?.priceId ?? "";
       }
       if (!variant) throw new HttpError(400, "Bu seçim hələ satışda deyil.");
+      // Already subscribed through Creem: change THAT subscription (prorated) instead of opening a second one —
+      // otherwise the old plan would keep charging every month next to the new one.
+      if (kind === "plan") {
+        const me = await one<{ plan: string; plan_until: string | null; plan_provider: string | null; plan_sub_id: string | null; plan_period: string | null }>(
+          "select plan, plan_until, plan_provider, plan_sub_id, plan_period from users where id = $1",
+          [req.user!.id]
+        );
+        const active = me && me.plan !== "free" && me.plan_until && new Date(me.plan_until).getTime() > Date.now();
+        if (active && me!.plan === item && (me!.plan_period ?? "month") === period) throw new HttpError(409, "Bu plan artıq aktivdir.", "SAME_PLAN");
+        if (active && me!.plan_provider === "creem" && me!.plan_sub_id) {
+          try {
+            await creemUpgrade(me!.plan_sub_id, variant);
+          } catch (e) {
+            console.warn("[creem] upgrade:", (e as Error).message);
+            throw new HttpError(502, "Planı dəyişmək alınmadı. Bir az sonra yenidən cəhd edin və ya dəstəyə yazın.", "UPGRADE_FAILED");
+          }
+          await grantPlan(req.user!.id, item as PlanId, new Date(me!.plan_until!), { provider: "creem", period, subId: me!.plan_sub_id, addCredits: false });
+          return void res.json({ upgraded: true });
+        }
+      }
       if (creemConfigured()) {
         // Creem: variant = Creem product id (prod_…). Our order id travels as request_id.
         const price = await priceOf(kind, item, period);

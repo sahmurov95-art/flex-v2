@@ -82,13 +82,14 @@ export async function financeReport(kind: "month" | "quarter" | "year", year: nu
     let tax = p.tax_cents != null ? toUsd(p.tax_cents / 100, p.currency) : 0;
     let fee: number;
     if (p.fee_cents != null) fee = toUsd(p.fee_cents / 100, p.currency);
+    else if (g < 0) fee = 0; // refund / chargeback row: the money simply goes back (fee of the original sale is not returned)
     else {
       feesEstimated = true;
       fee =
         p.provider === "epoint" || p.provider === "payriff" ? (g * s.localFeePct) / 100
         : (g * s.creemFeePct) / 100 + s.creemFeeFixedUsd; // Creem (and any older card payments)
     }
-    const net = p.earnings_cents != null ? toUsd(p.earnings_cents / 100, p.currency) : Math.max(0, g - tax - fee);
+    const net = p.earnings_cents != null ? toUsd(p.earnings_cents / 100, p.currency) : g < 0 ? g : Math.max(0, g - tax - fee);
     gross += g;
     salesTax += tax;
     fees += fee;

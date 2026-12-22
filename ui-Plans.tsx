@@ -89,11 +89,18 @@ export function PlansSection() {
   const buy = async (kind: "plan" | "pack", id: string) => {
     setBusy(id);
     try {
-      const r = await api<{ url: string }>(method === "local" ? "/billing/pay" : "/billing/checkout", {
+      const r = await api<{ url?: string; upgraded?: boolean }>(method === "local" ? "/billing/pay" : "/billing/checkout", {
         method: "POST",
         body: { kind, id, period: yearly ? "year" : "month", provider: cat?.gateways?.[0]?.id, lang },
       });
-      location.href = r.url;
+      if (r.upgraded) {
+        // Existing subscription moved to the new plan (prorated) — no second subscription, no new checkout page.
+        toast(t("planChanged"));
+        setBusy(null);
+        api<{ user: Parameters<typeof setUser>[0] }>("/auth/me").then((x) => setUser(x.user)).catch(() => {});
+        return;
+      }
+      if (r.url) location.href = r.url;
     } catch (e) {
       toast((e as Error).message);
       setBusy(null);
