@@ -382,7 +382,7 @@ export function ExploreHome({
           [
             ["/templates", IconFile, "exDocs", "exGridTemplates"],
             ["/base", IconFolder, "exBase", "exGridBase"],
-            ["/library", IconImage, "exLibrary", "exGridLibrary"],
+            ["/settings/connectors", IconChat, "exTelegram", "exGridTelegram"],
             ["/tools", IconGrid, "exTools", "exGridTools"],
           ] as Array<[string, typeof IconChat, TKey, TKey]>
         ).map(([path, I, a, b]) => (

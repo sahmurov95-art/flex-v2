@@ -6,7 +6,8 @@ import { SORTED_LANGUAGES as LANGUAGES } from "./lib-i18n";
 import { LEGAL } from "./lib-brand";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconCheck, IconCode, IconPaperclip, IconGlobe, IconImage, IconMic, IconBranch, IconPencil, IconVideo } from "./ui-Icons";
+import { IconChat, IconCheck, IconCode, IconFile, IconFolder, IconPaperclip, IconGlobe, IconImage, IconMic, IconBranch, IconVideo } from "./ui-Icons";
+import { InlineVideo } from "./ui-InlineVideo";
 import type { PublicPlan } from "./ui-Plans";
 import { ShowcaseStrip, useShowcase } from "./ui-Showcase";
 import { ExploreHome } from "./ui-Explore";
@@ -23,18 +24,18 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
   }, []);
 
   const features = [
-    { icon: IconCode, title: t("lpF1t"), text: t("lpF1d") },
-    { icon: IconImage, title: t("lpF2t"), text: t("lpF2d") },
-    { icon: IconMic, title: t("lpF3t"), text: t("lpF3d") },
+    { icon: IconFile, title: t("lpF7t"), text: t("lpF7d") },
+    { icon: IconFolder, title: t("lpF8t"), text: t("lpF8d") },
     { icon: IconPaperclip, title: t("lpF4t"), text: t("lpF4d") },
+    { icon: IconChat, title: t("lpF9t"), text: t("lpF9d") },
     { icon: IconBranch, title: t("lpF5t"), text: t("lpF5d") },
     { icon: IconGlobe, title: t("lpF6t"), text: t("lpF6d") },
   ];
-  const core = [
-    { icon: IconVideo, title: t("lpVidT"), text: t("lpVidD"), points: [t("lpVidB1"), t("lpVidB2"), t("lpVidB3")] },
-    { icon: IconImage, title: t("lpImgT"), text: t("lpImgD"), points: [t("lpImgB1"), t("lpImgB2"), t("lpImgB3")] },
-    { icon: IconCode, title: t("lpCodeT"), text: t("lpCodeD"), points: [t("lpCodeB1"), t("lpCodeB2"), t("lpCodeB3")] },
-    { icon: IconMic, title: t("lpTextT"), text: t("lpTextD"), points: [t("lpTextB1"), t("lpTextB2"), t("lpTextB3")] },
+  const core: Array<{ icon: typeof IconVideo; cover: "video" | "image" | "code" | "chat"; title: string; text: string; points: string[] }> = [
+    { cover: "video", icon: IconVideo, title: t("lpVidT"), text: t("lpVidD"), points: [t("lpVidB1"), t("lpVidB2"), t("lpVidB3")] },
+    { cover: "image", icon: IconImage, title: t("lpImgT"), text: t("lpImgD"), points: [t("lpImgB1"), t("lpImgB2"), t("lpImgB3")] },
+    { cover: "code", icon: IconCode, title: t("lpCodeT"), text: t("lpCodeD"), points: [t("lpCodeB1"), t("lpCodeB2"), t("lpCodeB3")] },
+    { cover: "chat", icon: IconMic, title: t("lpTextT"), text: t("lpTextD"), points: [t("lpTextB1"), t("lpTextB2"), t("lpTextB3")] },
   ];
   const faq = [
     [t("lpQ1"), t("lpA1")],
@@ -97,10 +98,9 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
         <h2>{t("lpCoreTitle")}</h2>
         <div className="lp-core">
           {core.map((c) => (
-            <article className="lp-core-card" key={c.title}>
-              <span className="lp-ficon">
-                <c.icon size={22} />
-              </span>
+            <article className="lp-core-card has-cover" key={c.title}>
+              {/* real example on top as the card's picture (owner 2026-12-22 'küncdə yox, yuxarıda fon kimi') */}
+              <CoreCover kind={c.cover} icon={c.icon} />
               <h3>{c.title}</h3>
               <p>{c.text}</p>
               <ul>
@@ -115,11 +115,6 @@ export function Landing({ onAuth }: { onAuth: (mode: "login" | "signup") => void
         </div>
       </section>
 
-      <section className="lp-section lp-modes">
-        <h2>{t("lpModesTitle")}</h2>
-        <p className="lp-sub">{t("lpModesText")}</p>
-        <ModesDemo />
-      </section>
 
       <section className="lp-section">
         <h2>{t("lpFeaturesTitle")}</h2>
@@ -260,33 +255,42 @@ function WhatsAppIcon() {
   );
 }
 
-/** "One window, four modes": tap a mode → an example request and what Flex gives back (true, no fake results). */
-function ModesDemo() {
+/** Top picture of a capability card: a real Flex result (video plays muted) or a small true-to-life mock. */
+function CoreCover({ kind, icon: I }: { kind: "video" | "image" | "code" | "chat"; icon: typeof IconVideo }) {
   const { t } = useApp();
-  const [mode, setMode] = useState<"text" | "image" | "video" | "code">("text");
-  const modes = [
-    { id: "text", icon: IconPencil, label: t("wsText"), ask: t("lpDemoTextAsk"), get: t("lpDemoTextGet") },
-    { id: "image", icon: IconImage, label: t("wsImage"), ask: t("lpDemoImageAsk"), get: t("lpDemoImageGet") },
-    { id: "video", icon: IconVideo, label: t("wsVideo"), ask: t("lpDemoVideoAsk"), get: t("lpDemoVideoGet") },
-    { id: "code", icon: IconCode, label: t("wsCode"), ask: t("lpDemoCodeAsk"), get: t("lpDemoCodeGet") },
-  ] as const;
-  const cur = modes.find((m) => m.id === mode)!;
+  const items = useShowcase();
+  const it = kind === "video" || kind === "image" ? items?.find((x) => x.kind === kind) : undefined;
   return (
-    <div className="lp-demo">
-      <div className="ws-tabs lp-ws" role="tablist">
-        {modes.map((m) => (
-          <button key={m.id} role="tab" aria-selected={mode === m.id} className={mode === m.id ? "on" : ""} onClick={() => setMode(m.id)}>
-            <m.icon size={15} /> {m.label}
-          </button>
-        ))}
-      </div>
-      <div className="lp-demo-card" key={mode}>
-        <div className="lp-demo-ask">{cur.ask}</div>
-        <div className="lp-demo-get">
-          <span className="lp-demo-mark"><FlexMark size={18} /></span>
-          <p>{cur.get}</p>
+    <div className={`lp-cover lp-cover-${kind}`} aria-hidden="true">
+      {it ? (
+        it.kind === "video" ? (
+          <InlineVideo src={it.media_url} poster={it.media_url.startsWith("/api/media/") ? `${it.media_url}/poster` : undefined} />
+        ) : (
+          <img src={it.media_url} alt="" loading="lazy" decoding="async" />
+        )
+      ) : kind === "code" ? (
+        <pre className="lp-mock-code">
+          <span className="k">export</span> <span className="k">function</span> <span className="f">Hero</span>() {"{"}
+          {"\n  "}<span className="k">return</span> {"<"}<span className="f">section</span>{">"}
+          {"\n    "}{"<"}<span className="f">h1</span>{">"}<span className="s">{t("lpCoverCodeH")}</span>{"</"}<span className="f">h1</span>{">"}
+          {"\n  "}{"</"}<span className="f">section</span>{">"};
+          {"\n}"}
+        </pre>
+      ) : kind === "chat" ? (
+        <div className="lp-mock-chat">
+          <span className="u">{t("lpCoverChatAsk")}</span>
+          <span className="a">
+            <FlexMark size={14} /> {t("lpCoverChatGet")}
+          </span>
         </div>
-      </div>
+      ) : (
+        <span className="lp-cover-art">
+          <I size={40} />
+        </span>
+      )}
+      <span className="lp-cover-tag">
+        <I size={14} />
+      </span>
     </div>
   );
 }

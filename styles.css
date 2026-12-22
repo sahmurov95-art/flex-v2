@@ -2804,3 +2804,23 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
 .ex-row-h { display: flex; align-items: center; gap: 7px; margin: 0 16px 10px; font-size: 15px; font-weight: 650; color: var(--text); }
 .ex-row-h svg { opacity: .7; }
 .ex-row .ex-cards { margin-top: 0; }
+
+/* Landing capability cards: a real result as the card's top picture (owner 2026-12-22) */
+.lp-core-card.has-cover { padding: 0; }
+.lp-core-card.has-cover > :not(.lp-cover) { margin-left: 20px; margin-right: 20px; }
+.lp-core-card.has-cover > ul { margin-bottom: 20px; }
+.lp-core-card.has-cover h3 { margin-top: 16px; }
+.lp-cover { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #0d0d10; border-bottom: 1px solid var(--border); }
+.lp-cover img, .lp-cover video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.lp-cover::after { content: ""; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(to top, rgba(0,0,0,.45), transparent); pointer-events: none; }
+.lp-cover-tag { position: absolute; left: 12px; bottom: 10px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: #fff; background: rgba(0,0,0,.45); }
+.lp-cover-art { position: absolute; inset: 0; display: grid; place-items: center; color: #fff;
+  background: radial-gradient(60% 80% at 30% 30%, rgba(139,92,246,.75), transparent 70%), radial-gradient(60% 80% at 75% 70%, rgba(59,130,246,.6), transparent 70%), #141418; }
+.lp-cover-video .lp-cover-art { background: radial-gradient(60% 80% at 30% 30%, rgba(236,72,153,.7), transparent 70%), radial-gradient(60% 80% at 75% 70%, rgba(139,92,246,.65), transparent 70%), #141418; }
+.lp-mock-code { position: absolute; inset: 0; margin: 0; padding: 18px 18px; font: 12.5px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; color: #d7d7de; white-space: pre; overflow: hidden;
+  background: radial-gradient(70% 90% at 100% 0%, rgba(16,185,129,.25), transparent 70%), #111114; }
+.lp-mock-code .k { color: #c084fc; } .lp-mock-code .f { color: #60a5fa; } .lp-mock-code .s { color: #34d399; }
+.lp-mock-chat { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 16px 18px;
+  background: radial-gradient(70% 90% at 0% 0%, rgba(139,92,246,.3), transparent 70%), #111114; }
+.lp-mock-chat .u { align-self: flex-end; max-width: 80%; padding: 8px 12px; border-radius: 16px 16px 4px 16px; background: #2c2c30; color: #fff; font-size: 13px; }
+.lp-mock-chat .a { display: flex; align-items: center; gap: 7px; color: #e5e5ea; font-size: 13px; }
