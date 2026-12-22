@@ -196,6 +196,29 @@ create table if not exists feed_comments (
   created_at timestamptz not null default now()
 );
 create index if not exists feed_comments_msg_idx on feed_comments (message_id, created_at desc);
+-- Lent algorithm (owner 2026-12-22): views / finished views / 'use' taps feed the ranking; video reports hide at 3.
+alter table showcase add column if not exists views integer not null default 0;
+alter table showcase add column if not exists completes integer not null default 0;
+alter table showcase add column if not exists uses integer not null default 0;
+create table if not exists feed_views (
+  message_id uuid not null,
+  viewer     text not null,
+  day        date not null default current_date,
+  watched_ms integer not null default 0,
+  completed  boolean not null default false,
+  primary key (message_id, viewer, day)
+);
+create table if not exists feed_uses (
+  message_id uuid not null,
+  viewer     text not null,
+  primary key (message_id, viewer)
+);
+create table if not exists feed_video_reports (
+  message_id uuid not null,
+  user_id    uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
 create table if not exists feed_reports (
   comment_id uuid not null references feed_comments(id) on delete cascade,
   user_id    uuid not null references users(id) on delete cascade,

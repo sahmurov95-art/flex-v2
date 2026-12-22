@@ -39,6 +39,7 @@ const OutlineSheet = lazy(() => import("./ui-ChatTools").then((m) => ({ default:
 const FindBar = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.FindBar })));
 const UsageRing = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.UsageRing })));
 const ExploreHome = lazy(() => import("./ui-Explore").then((m) => ({ default: m.ExploreHome })));
+const LentPage = lazy(() => import("./ui-Lent").then((m) => ({ default: m.LentPage })));
 const ToolsPage = lazy(() => import("./ui-Tools").then((m) => ({ default: m.ToolsPage })));
 const TemplatesPage = lazy(() => import("./ui-Templates").then((m) => ({ default: m.TemplatesPage })));
 const BasePage = lazy(() => import("./ui-Base").then((m) => ({ default: m.BasePage })));
@@ -66,6 +67,7 @@ type Route =
   | { name: "base" }
   | { name: "tools" }
   | { name: "explore" }
+  | { name: "lent" }
   | { name: "project"; id: string };
 
 function parseRoute(): Route {
@@ -78,6 +80,7 @@ function parseRoute(): Route {
   if (h === "/base") return { name: "base" };
   if (h === "/tools") return { name: "tools" };
   if (h === "/explore") return { name: "explore" };
+  if (h === "/lent") return { name: "lent" };
   const pm = h.match(/^\/p\/([0-9a-f-]{36})$/i);
   if (pm) return { name: "project", id: pm[1] };
   if (h === "/admin") return { name: "settings", section: "admin" };
@@ -390,6 +393,7 @@ export function App() {
       import("./ui-VoiceOverlay");
       // every screen the menu can open — no blank frame while a screen's code downloads (owner 'yanıb sönmə olmasın')
       import("./ui-Explore");
+      import("./ui-Lent");
       import("./ui-Tools");
       import("./ui-Templates");
       import("./ui-Base");
@@ -598,7 +602,7 @@ export function App() {
           ) : (
             <span style={{ width: 36 }} />
           )}
-          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "tools" || route.name === "explore" ? "" : title}</div>
+          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "tools" || route.name === "explore" || route.name === "lent" ? "" : title}</div>
           {route.name === "chat" && (
             <Suspense fallback={null}>
               <UsageRing tick={usageTick} />
@@ -716,8 +720,22 @@ export function App() {
           <Suspense fallback={<div className="lazy-fallback" />}>
             <Settings section={route.section} onNavigate={navigate} onLogout={logout} />
           </Suspense>
-        ) : route.name === "explore" ? (
+        ) : route.name === "explore" || route.name === "lent" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
+            {route.name === "lent" && (
+              <LentPage
+                onClose={() => navigate("/explore")}
+                onUse={(prompt) => {
+                  try {
+                    sessionStorage.setItem("flex.exPrefill", JSON.stringify({ text: prompt, mode: "video" }));
+                  } catch {
+                    /* ignore */
+                  }
+                  navigate("/explore");
+                }}
+                onMake={() => navigate("/?mode=video")}
+              />
+            )}
             <div className="scroll ex-page">
               <ExploreHome
                 loggedIn

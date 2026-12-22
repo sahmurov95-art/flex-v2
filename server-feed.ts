@@ -13,6 +13,9 @@ import { one, q } from "./server-db.ts";
 import { ah, HttpError, rateLimit, UUID_RE } from "./server-http.ts";
 import { guessCategory } from "./lib-showcase.ts";
 import { notifyAdmins } from "./server-adminnotify.ts";
+import { moderatePost } from "./server-feedmod.ts";
+import { userFromToken } from "./server-auth.ts";
+import crypto from "node:crypto";
 
 /** "Şərif Şahmurov" → "Şərif Ş." — a post shows the author's first name only. */
 export const shortName = (name: string | null | undefined) => {
@@ -30,6 +33,7 @@ export function feedRouter(): Router {
   };
   const shareLimiter = rateLimit({ windowMs: 24 * 3600_000, max: 20, key: (req) => `feedshare:${(req as AuthedRequest).user!.id}` });
   const commentLimiter = rateLimit({ windowMs: 60_000, max: 8, key: (req) => `feedcm:${(req as AuthedRequest).user!.id}` });
+  const viewLimiter = rateLimit({ windowMs: 60_000, max: 120, key: (req) => `feedview:${req.ip}` });
   const likeLimiter = rateLimit({ windowMs: 60_000, max: 60, key: (req) => `feedlike:${(req as AuthedRequest).user!.id}` });
 
   // Share one of my own videos to Explore → pending review (admin's own shares go live at once).
@@ -52,15 +56,32 @@ export function feedRouter(): Router {
         [msg.conversation_id, msg.created_at]
       );
       const prompt = (prev?.content ?? "").slice(0, 1000);
-      const status = admin(req) ? "live" : "pending";
+      // "İstifadə et" copies a Lent prompt word for word → credit the original creator ("X-dən ilham")
+      const orig = prompt.trim()
+        ? await one<{ message_id: string; owner_id: string | null; name: string | null }>(
+            `select s.message_id, s.owner_id, u.name from showcase s left join users u on u.id = s.owner_id
+             where s.status = 'live' and s.kind = 'video' and s.message_id <> $1 and (s.owner_id is null or s.owner_id <> $2)
+               and lower(btrim(s.prompt)) = lower(btrim($3)) order by s.created_at limit 1`,
+            [msg.id, uid(req), prompt]
+          )
+        : null;
+      const remix = orig ? { message_id: orig.message_id, author: orig.owner_id ? shortName(orig.name) : "Flex" } : null;
+      const status = admin(req) ? "live" : "checking";
       const row = await one<{ status: string }>(
         `insert into showcase (message_id, kind, media_url, prompt, meta, category, owner_id, status)
          values ($1, 'video', $2, $3, $4, $5, $6, $7)
-         on conflict (message_id) do update set status = case when showcase.status = 'rejected' then excluded.status else showcase.status end
+         on conflict (message_id) do update set status = case when showcase.status in ('rejected', 'checking') then excluded.status else showcase.status end
          returning status`,
-        [msg.id, msg.media_url, prompt, JSON.stringify({ aspectRatio: msg.meta?.aspectRatio ?? null }), guessCategory(prompt), admin(req) ? null : uid(req), status]
+        [msg.id, msg.media_url, prompt, JSON.stringify({ aspectRatio: msg.meta?.aspectRatio ?? null, ...(remix ? { remix_of: remix } : {}) }), guessCategory(prompt), admin(req) ? null : uid(req), status]
       );
-      if (row?.status === "pending") void notifyAdmins("Yeni paylaşım gözləyir", prompt.slice(0, 80) || "Video", "/#/explore");
+      // Automatic check (owner 2026-12-22: no manual approval at scale) — wait up to 30 s, else it finishes in the background.
+      if (row?.status === "checking") {
+        const result = await Promise.race([
+          moderatePost(msg.id),
+          new Promise<{ status: string }>((r) => setTimeout(() => r({ status: "checking" }), 30_000)),
+        ]).catch(() => ({ status: "checking" }));
+        return void res.json({ status: result.status });
+      }
       res.json({ status: row?.status ?? status });
     })
   );
@@ -174,6 +195,115 @@ export function feedRouter(): Router {
     })
   );
 
+  // ---- Lent: ranked list, views, uses, reports, profiles ----
+  const viewerOf = async (req: express.Request) => {
+    const h = String(req.headers.authorization ?? "");
+    if (h.startsWith("Bearer ")) {
+      const u = await userFromToken(h.slice(7).trim()).catch(() => null);
+      if (u) return { id: u.id as string, key: `u:${u.id}` };
+    }
+    const anon = crypto.createHash("sha256").update(`${req.ip}|${req.headers["user-agent"] ?? ""}`).digest("hex").slice(0, 24);
+    return { id: null as string | null, key: `a:${anon}` };
+  };
+  const LIST_COLS = `s.id, s.message_id, s.kind, s.media_url, s.prompt, s.meta, s.category, s.popular, s.likes, s.comments, s.views, s.uses,
+    s.owner_id, case when s.owner_id is null then null else u.name end as author, case when s.owner_id is null then null else u.avatar_url end as author_avatar`;
+  const LIVE = `s.status = 'live' and s.kind = 'video' and (s.owner_id is null or exists (select 1 from messages m where m.id = s.message_id))`;
+  const shape = (rows: Array<Record<string, unknown>>) => rows.map((x) => ({ ...x, author: x.author ? shortName(String(x.author)) : null }));
+
+  // "Sənin üçün" = engagement score that decays with age; already-seen videos sink for this viewer. "Yeni" = newest.
+  r.get(
+    "/list",
+    ah(async (req, res) => {
+      const tab = req.query.tab === "new" ? "new" : "foryou";
+      const offset = Math.max(0, Math.min(2000, Number(req.query.offset) || 0));
+      const v = await viewerOf(req);
+      const rows =
+        tab === "new"
+          ? await q(`select ${LIST_COLS} from showcase s left join users u on u.id = s.owner_id where ${LIVE} order by s.created_at desc limit 20 offset $1`, [offset])
+          : await q(
+              `select ${LIST_COLS} from showcase s left join users u on u.id = s.owner_id where ${LIVE}
+               order by (
+                 (1 + s.likes * 3 + s.comments * 4 + s.completes * 2 + s.uses * 5 + s.views * 0.3 + case when s.popular then 25 else 0 end)
+                 * (0.5 + least(1.0, (s.completes + 1)::float / (s.views + 2)))
+                 / power(extract(epoch from now() - s.created_at) / 3600 + 2, 1.3)
+                 * case when exists (select 1 from feed_views fv where fv.message_id = s.message_id and fv.viewer = $2 and fv.day > current_date - 3) then 0.25 else 1 end
+               ) desc, s.created_at desc
+               limit 20 offset $1`,
+              [offset, v.key]
+            );
+      res.json({ items: shape(rows) });
+    })
+  );
+
+  // A view counts once per viewer per day; finishing the clip once is a "complete" (the strongest signal after use).
+  r.post(
+    "/view/:messageId",
+    viewLimiter,
+    ah(async (req, res) => {
+      checkId(req.params.messageId);
+      const ms = Math.max(0, Math.min(600_000, Number(req.body?.ms) || 0));
+      const done = req.body?.done === true;
+      if (ms < 1500 && !done) return void res.json({ ok: true });
+      const v = await viewerOf(req);
+      const prev = await one<{ completed: boolean }>(`select completed from feed_views where message_id = $1 and viewer = $2 and day = current_date`, [req.params.messageId, v.key]);
+      await q(
+        `insert into feed_views (message_id, viewer, day, watched_ms, completed) values ($1, $2, current_date, $3, $4)
+         on conflict (message_id, viewer, day) do update set watched_ms = greatest(feed_views.watched_ms, excluded.watched_ms), completed = feed_views.completed or excluded.completed`,
+        [req.params.messageId, v.key, ms, done]
+      );
+      await q(
+        `update showcase set views = views + $2, completes = completes + $3 where message_id = $1`,
+        [req.params.messageId, prev ? 0 : 1, done && !prev?.completed ? 1 : 0]
+      );
+      res.json({ ok: true });
+    })
+  );
+
+  // "İstifadə et" tapped — someone wants to make this video too (strong ranking signal).
+  r.post(
+    "/use/:messageId",
+    viewLimiter,
+    ah(async (req, res) => {
+      checkId(req.params.messageId);
+      const v = await viewerOf(req);
+      const fresh = await q(`insert into feed_uses (message_id, viewer) values ($1, $2) on conflict do nothing returning 1`, [req.params.messageId, v.key]);
+      if (fresh.length) await q(`update showcase set uses = uses + 1 where message_id = $1`, [req.params.messageId]);
+      res.json({ ok: true });
+    })
+  );
+
+  // Report a video — 3 different people hide it at once; the admin hears about each report.
+  r.post(
+    "/report/:messageId",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      checkId(req.params.messageId);
+      const ok = await q(`insert into feed_video_reports (message_id, user_id) values ($1, $2) on conflict do nothing returning 1`, [req.params.messageId, uid(req)]);
+      if (ok.length) {
+        const n = (await one<{ n: number }>(`select count(*)::int as n from feed_video_reports where message_id = $1`, [req.params.messageId]))?.n ?? 0;
+        if (n >= 3) await q(`update showcase set status = 'hidden' where message_id = $1 and status = 'live' and owner_id is not null`, [req.params.messageId]);
+        void notifyAdmins(n >= 3 ? "Lent: video gizlədildi (3 şikayət)" : "Lent: video şikayəti", `${n} şikayət`, "/#/explore");
+      }
+      res.json({ ok: true });
+    })
+  );
+
+  // A creator's page: their live videos + total likes.
+  r.get(
+    "/user/:ownerId",
+    ah(async (req, res) => {
+      checkId(req.params.ownerId);
+      const u = await one<{ name: string; avatar_url: string | null }>(`select name, avatar_url from users where id = $1`, [req.params.ownerId]);
+      if (!u) throw new HttpError(404, "Paylaşım tapılmadı.");
+      const rows = await q(
+        `select ${LIST_COLS} from showcase s left join users u on u.id = s.owner_id where ${LIVE} and s.owner_id = $1 order by s.created_at desc limit 60`,
+        [req.params.ownerId]
+      );
+      const likes = rows.reduce((a, x) => a + Number((x as { likes?: number }).likes ?? 0), 0);
+      res.json({ name: shortName(u.name), avatar: u.avatar_url, likes, items: shape(rows) });
+    })
+  );
+
   // Admin review queue.
   r.get(
     "/pending",
@@ -181,8 +311,8 @@ export function feedRouter(): Router {
     requireAdmin,
     ah(async (_req, res) => {
       const items = await q(
-        `select s.id, s.message_id, s.kind, s.media_url, s.prompt, s.meta, s.category, u.name as author
-         from showcase s left join users u on u.id = s.owner_id where s.status = 'pending' order by s.created_at desc limit 100`
+        `select s.id, s.message_id, s.kind, s.media_url, s.prompt, s.meta, s.category, s.status, u.name as author
+         from showcase s left join users u on u.id = s.owner_id where s.status in ('pending', 'hidden') order by s.created_at desc limit 100`
       );
       res.json({ items });
     })

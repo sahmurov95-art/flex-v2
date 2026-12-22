@@ -4,6 +4,7 @@
  * only the current video plays, neighbours are preloaded, far ones hold just a poster. Tap = pause, double tap = like.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./lib-api";
 import { copyText, haptic } from "./lib-ux";
@@ -19,6 +20,9 @@ export interface FeedPost {
   comments?: number;
   author?: string | null;
   author_avatar?: string | null;
+  owner_id?: string | null;
+  views?: number;
+  meta?: Record<string, unknown>;
 }
 
 // ---- my likes / shares (one shared copy) ----
@@ -64,7 +68,26 @@ function Avatar({ name, src, size = 44 }: { name?: string | null; src?: string |
 const poster = (src: string) => (src.startsWith("/api/media/") ? `${src}/poster` : undefined);
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : String(n));
 
-export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; start: number; onClose: () => void; onUse: (prompt: string) => void }) {
+export function Feed({
+  posts,
+  start,
+  onClose,
+  onUse,
+  header,
+  onNearEnd,
+}: {
+  posts: FeedPost[];
+  start: number;
+  onClose: () => void;
+  onUse: (prompt: string) => void;
+  /** e.g. the Lent tabs, shown at the top centre */
+  header?: ReactNode;
+  /** called when the viewer is 3 videos from the end (load more) */
+  onNearEnd?: () => void;
+}) {
+  // the list can be swapped for a creator's videos (profile) or grow (load more)
+  const [list, setList] = useState(posts);
+  useEffect(() => setList(posts), [posts]);
   const { t, user, toast } = useApp();
   const loggedIn = Boolean(user);
   const mine = useFeedMe(loggedIn);
@@ -75,7 +98,9 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
   const [sound, setSound] = useState(true); // the tap that opened the feed lets iPhone play with sound
   const [paused, setPaused] = useState(false);
   const [burst, setBurst] = useState(0);
-  const [counts, setCounts] = useState(() => new Map(posts.map((p) => [p.message_id, { likes: p.likes ?? 0, comments: p.comments ?? 0 }])));
+  const [counts, setCounts] = useState(() => new Map<string, { likes: number; comments: number }>());
+  const countOf = (p: FeedPost) => counts.get(p.message_id) ?? { likes: p.likes ?? 0, comments: p.comments ?? 0 };
+  const [profile, setProfile] = useState<string | null>(null);
   const [cmFor, setCmFor] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null); // expanded prompt
   const tapTimer = useRef(0);
@@ -99,9 +124,11 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
   }, [start]);
 
   // back gesture / Esc closes
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    history.pushState({ feed: 1 }, "");
-    const pop = () => onClose();
+    if (!(history.state as { feed?: number } | null)?.feed) history.pushState({ feed: 1 }, ""); // one entry even if the feed remounts (Lent tabs)
+    const pop = () => closeRef.current();
     const key = (e: KeyboardEvent) => e.key === "Escape" && history.back();
     window.addEventListener("popstate", pop);
     window.addEventListener("keydown", key);
@@ -111,7 +138,7 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
       window.removeEventListener("keydown", key);
       document.documentElement.classList.remove("feed-open");
     };
-  }, [onClose]);
+  }, []);
   const close = () => history.back();
 
   // which page is on screen
@@ -120,6 +147,7 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
     if (!el) return;
     const i = Math.round(el.scrollTop / Math.max(1, el.clientHeight));
     if (i !== active) {
+      if (onNearEnd && i >= list.length - 3) onNearEnd();
       setActive(i);
       setPaused(false);
       setOpen(null);
@@ -148,15 +176,49 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
   // thin progress line (rAF on the current video only)
   useEffect(() => {
     let raf = 0;
+    // what counts for the Lent algorithm: ≥ 2 s watched = a view, ≥ 90 % = finished (once each per opening)
+    const post = list[active];
+    let ms = 0;
+    let last = performance.now();
+    let sentView = false;
+    let sentDone = false;
+    const report = (done: boolean) => {
+      if (!post) return;
+      void api(`/feed/view/${post.message_id}`, { method: "POST", body: { ms: Math.round(ms), done } }).catch(() => {});
+    };
     const tick = () => {
       const v = vids.current.get(active);
+      const now = performance.now();
+      if (v && !v.paused) ms += now - last;
+      last = now;
+      if (!sentView && ms >= 2000) {
+        sentView = true;
+        report(false);
+      }
+      if (v && v.duration && !sentDone && v.currentTime / v.duration > 0.9 && ms > v.duration * 500) {
+        sentDone = true;
+        report(true);
+      }
       if (v && bar.current && v.duration) bar.current.style.transform = `scaleX(${v.currentTime / v.duration})`;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [active]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, list]);
+  const used = (p: FeedPost) => void api(`/feed/use/${p.message_id}`, { method: "POST" }).catch(() => {});
+  const reportVideo = async (p: FeedPost) => {
+    if (!loggedIn) return toast(t("feedLoginToComment"));
+    if (!window.confirm(t("feedReportConfirm"))) return;
+    await api(`/feed/report/${p.message_id}`, { method: "POST" }).catch(() => {});
+    toast(t("feedReported"));
+  };
+  const openProfile = (ownerId: string) => setProfile(ownerId);
 
+  const base = (id: string) => {
+    const p = list.find((x) => x.message_id === id);
+    return { likes: p?.likes ?? 0, comments: p?.comments ?? 0 };
+  };
   const like = useCallback(
     async (id: string, force?: boolean) => {
       if (!loggedIn) return toast(t("feedLoginToComment"));
@@ -166,16 +228,17 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
       haptic();
       me?.liked[on ? "add" : "delete"](id);
       notifyMe();
-      setCounts((m) => new Map(m).set(id, { ...m.get(id)!, likes: Math.max(0, (m.get(id)?.likes ?? 0) + (on ? 1 : -1)) }));
+      setCounts((m) => { const b = m.get(id) ?? base(id); return new Map(m).set(id, { ...b, likes: Math.max(0, b.likes + (on ? 1 : -1)) }); });
       try {
         const r = await api<{ likes: number }>(`/feed/like/${id}`, { method: "POST", body: { on } });
-        setCounts((m) => new Map(m).set(id, { ...m.get(id)!, likes: r.likes }));
+        setCounts((m) => new Map(m).set(id, { ...(m.get(id) ?? base(id)), likes: r.likes }));
       } catch {
         me?.liked[on ? "delete" : "add"](id);
         notifyMe();
       }
     },
-    [loggedIn, t, toast]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loggedIn, t, toast, list]
   );
 
   const onTap = (p: FeedPost) => {
@@ -203,9 +266,9 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
   return createPortal(
     <div className={`feed-root${idle ? " idle" : ""}`} role="dialog" aria-modal="true" onTouchStart={wake} onMouseMove={wake}>
       <div className="feed-scroll" ref={scroller} onScroll={onScroll}>
-        {posts.map((p, i) => {
+        {list.map((p, i) => {
           const near = Math.abs(i - active) <= 1;
-          const c = counts.get(p.message_id) ?? { likes: 0, comments: 0 };
+          const c = countOf(p);
           const liked = mine?.liked.has(p.message_id) ?? false;
           return (
             <section key={p.message_id} className="feed-page" onClick={() => onTap(p)}>
@@ -242,9 +305,9 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
               {i === active && burst > 0 && <span key={burst} className="feed-burst"><IconHeart size={96} /></span>}
 
               <div className="feed-rail" onClick={(e) => e.stopPropagation()}>
-                <div className="feed-act ava">
+                <button type="button" className="feed-act ava" aria-label={p.author ?? "Flex"} onClick={() => p.owner_id && openProfile(p.owner_id)}>
                   <Avatar name={p.author ?? null} src={p.author_avatar} size={46} />
-                </div>
+                </button>
                 <button type="button" className={`feed-act${liked ? " on" : ""}`} aria-label={t("feedLike")} onClick={() => void like(p.message_id)}>
                   <IconHeart size={34} />
                   <span>{fmt(c.likes)}</span>
@@ -263,6 +326,7 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
                   className={`feed-disc${i === active && !paused ? " spin" : ""}`}
                   aria-label={t("exUse")}
                   onClick={() => {
+                    used(p);
                     onUse(p.prompt);
                     close();
                   }}
@@ -275,11 +339,12 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
 
               <div className="feed-info" onClick={(e) => e.stopPropagation()}>
                 <div className="feed-author">
-                  <strong>{p.author ?? "Flex"}</strong>
+                  <strong onClick={() => p.owner_id && openProfile(p.owner_id)}>{p.author ?? "Flex"}</strong>
                   <button
                     type="button"
                     className="feed-use-hint"
                     onClick={() => {
+                      used(p);
                       onUse(p.prompt);
                       close();
                     }}
@@ -287,6 +352,11 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
                     <IconSparkle size={12} /> {t("exUse")}
                   </button>
                 </div>
+                {typeof (p.meta?.remix_of as { author?: string } | undefined)?.author === "string" && (
+                  <p className="feed-inspired">
+                    <IconSparkle size={11} /> {t("feedInspired").replace("{n}", String((p.meta!.remix_of as { author: string }).author))}
+                  </p>
+                )}
                 {p.prompt && (
                   <p className={`feed-prompt${open === p.message_id ? " open" : ""}`} onClick={() => setOpen((o) => (o === p.message_id ? null : p.message_id))}>
                     {p.prompt}
@@ -303,18 +373,92 @@ export function Feed({ posts, start, onClose, onUse }: { posts: FeedPost[]; star
       <button type="button" className="feed-top x" aria-label={t("feedClose")} onClick={close}>
         <IconX size={22} />
       </button>
+      {header && <div className="feed-head">{header}</div>}
+      {list[active] && (
+        <button type="button" className="feed-top more" aria-label={t("feedReportVideo")} onClick={() => void reportVideo(list[active])}>
+          <IconFlag size={18} />
+        </button>
+      )}
       <button type="button" className="feed-top snd" aria-label={t("feedSoundOn")} onClick={() => setSound((s) => !s)}>
         {sound ? <IconVolume size={21} /> : <IconVolumeOff size={21} />}
       </button>
+      {profile && (
+        <Profile
+          ownerId={profile}
+          onClose={() => setProfile(null)}
+          onPick={(items, idx) => {
+            setProfile(null);
+            setList(items);
+            setActive(idx);
+            setPaused(false);
+            requestAnimationFrame(() => {
+              const el = scroller.current;
+              if (el) el.scrollTop = idx * el.clientHeight;
+            });
+          }}
+        />
+      )}
       {cmFor && (
         <Comments
           messageId={cmFor}
           onClose={() => setCmFor(null)}
-          onCount={(d) => setCounts((m) => new Map(m).set(cmFor, { ...m.get(cmFor)!, comments: Math.max(0, (m.get(cmFor)?.comments ?? 0) + d) }))}
+          onCount={(d) => setCounts((m) => { const b = m.get(cmFor) ?? base(cmFor); return new Map(m).set(cmFor, { ...b, comments: Math.max(0, b.comments + d) }); })}
         />
       )}
     </div>,
     document.body
+  );
+}
+
+/** A creator's page (tap their photo): their Lent videos + total likes, like TikTok's profile grid. */
+function Profile({ ownerId, onClose, onPick }: { ownerId: string; onClose: () => void; onPick: (items: FeedPost[], idx: number) => void }) {
+  const { t } = useApp();
+  const [data, setData] = useState<{ name: string; avatar: string | null; likes: number; items: FeedPost[] } | null>(null);
+  useEffect(() => {
+    api<{ name: string; avatar: string | null; likes: number; items: FeedPost[] }>(`/feed/user/${ownerId}`)
+      .then(setData)
+      .catch(() => onClose());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownerId]);
+  return (
+    <div className="feed-cm-back" onClick={onClose}>
+      <div className="feed-cm feed-prof" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <span />
+          <button type="button" className="icon-btn" aria-label={t("feedClose")} onClick={onClose}>
+            <IconX size={18} />
+          </button>
+        </header>
+        {!data ? (
+          <p className="faint" style={{ padding: 16 }}>…</p>
+        ) : (
+          <>
+            <div className="feed-prof-head">
+              <Avatar name={data.name} src={data.avatar} size={84} />
+              <strong>{data.name}</strong>
+              <div className="feed-prof-stats">
+                <span>
+                  <b>{fmt(data.items.length)}</b> {t("profileVideos")}
+                </span>
+                <span>
+                  <b>{fmt(data.likes)}</b> {t("profileLikes")}
+                </span>
+              </div>
+            </div>
+            <div className="feed-prof-grid">
+              {data.items.map((p, i) => (
+                <button key={p.message_id} type="button" onClick={() => onPick(data.items, i)}>
+                  {poster(p.media_url) ? <img src={poster(p.media_url)} alt="" loading="lazy" decoding="async" /> : <span />}
+                  <em>
+                    <IconPlay size={11} /> {fmt(p.views ?? 0)}
+                  </em>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -431,6 +575,11 @@ export function ShareFeedChip({ messageId }: { messageId: string }) {
     setBusy(true);
     try {
       const r = await api<{ status: string }>("/feed/share", { method: "POST", body: { messageId } });
+      if (r.status === "rejected") {
+        me?.shared.delete(messageId);
+        notifyMe();
+        return toast(t("shareFeedRejected"));
+      }
       me?.shared.set(messageId, r.status);
       notifyMe();
       toast(t(r.status === "live" ? "shareFeedDone" : "shareFeedSent"));
@@ -442,7 +591,7 @@ export function ShareFeedChip({ messageId }: { messageId: string }) {
   };
   return (
     <button type="button" className={`chip vx-btn${status ? " on" : ""}`} disabled={busy} onClick={() => void go()}>
-      <IconShare size={14} /> {status === "live" ? t("shareFeedLive") : status ? t("shareFeedPending") : t("shareFeed")}
+      <IconShare size={14} /> {status === "live" ? t("shareFeedLive") : status === "rejected" || status === "hidden" ? t("shareFeedRejectedShort") : status ? t("shareFeedPending") : t("shareFeed")}
     </button>
   );
 }

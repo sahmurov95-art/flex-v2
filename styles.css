@@ -2933,3 +2933,34 @@ html.feed-open, html.feed-open body { overflow: hidden; }
 .feed-root.idle .feed-top { opacity: 0; pointer-events: none; }
 .feed-paused { color: rgba(255,255,255,.6); }
 .feed-paused svg { fill: currentColor; stroke: none; }
+
+/* ===== Lent (owner 2026-12-22) ===== */
+.feed-head { position: absolute; top: calc(env(safe-area-inset-top) + 14px); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 3; }
+.feed-head > * { pointer-events: auto; }
+.lent-tabs { display: flex; gap: 18px; }
+.lent-tabs button { background: none; border: 0; padding: 6px 2px; color: rgba(255,255,255,.62); font-size: 16px; font-weight: 700; text-shadow: 0 1px 6px rgba(0,0,0,.5); position: relative; }
+.lent-tabs button.on { color: #fff; }
+.lent-tabs button.on::after { content: ""; position: absolute; left: 25%; right: 25%; bottom: -2px; height: 2.5px; border-radius: 2px; background: #fff; }
+.lent-wait, .lent-empty { display: grid; place-items: center; }
+.lent-wait .lent-tabs, .lent-empty .lent-tabs { position: absolute; top: calc(env(safe-area-inset-top) + 14px); }
+.lent-empty-box { display: grid; justify-items: center; gap: 12px; text-align: center; padding: 24px; max-width: 320px; color: rgba(255,255,255,.85); }
+.feed-top.more { right: 62px; }
+.feed-root.idle .feed-top.more { opacity: 0; pointer-events: none; }
+.feed-inspired { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; opacity: .9; display: flex; align-items: center; gap: 4px; }
+.feed-author strong { cursor: pointer; }
+button.feed-act.ava { background: none; border: 0; padding: 0; }
+.feed-prof { height: 78%; }
+.feed-prof-head { display: grid; justify-items: center; gap: 8px; padding: 6px 16px 14px; }
+.feed-prof-head strong { font-size: 18px; }
+.feed-prof-stats { display: flex; gap: 22px; font-size: 13px; opacity: .8; }
+.feed-prof-stats b { font-size: 16px; margin-right: 3px; }
+.feed-prof-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; overflow-y: auto; padding-bottom: 12px; }
+.feed-prof-grid button { position: relative; aspect-ratio: 9 / 16; border: 0; padding: 0; background: #111; overflow: hidden; }
+.feed-prof-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.feed-prof-grid em { position: absolute; left: 6px; bottom: 5px; font-style: normal; font-size: 12px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 3px; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+.ex-lent { width: calc(100% - 32px); margin: 4px 16px 14px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; border: 1px solid rgba(139,92,246,.35); background: linear-gradient(120deg, rgba(139,92,246,.18), rgba(236,72,153,.14)); color: var(--text); text-align: left; }
+.ex-lent-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #8b5cf6, #ec4899); flex: none; }
+.ex-lent-ico svg { fill: currentColor; }
+.ex-lent-txt { display: grid; gap: 2px; }
+.ex-lent-txt strong { font-size: 15px; }
+.ex-lent-txt span { font-size: 12.5px; opacity: .72; }

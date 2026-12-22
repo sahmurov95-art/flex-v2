@@ -11,6 +11,7 @@ import { useApp, useDismiss } from "./state";
 import { playSound } from "./lib-sound";
 import { isIosApp } from "./lib-native";
 import { FlexMark } from "./ui-Logo";
+import { IconPlay as IconPlayNav } from "./ui-Icons";
 import { IconArchive, IconBookmark, IconCheck, IconChevronDown, IconClock, IconDownload, IconFile, IconFolder, IconGlobe, IconHelp, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconServer, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconX, IconZap, IconSparkle } from "./ui-Icons";
 import { SORTED_LANGUAGES } from "./lib-i18n";
 
@@ -212,6 +213,12 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             <IconSparkle size={15} />
           </span>
           {t("navExplore")}
+        </button>
+        <button className="nav-item" onClick={() => onNavigate("/lent")}>
+          <span className="new-dot ghost">
+            <IconPlayNav size={14} />
+          </span>
+          {t("lentTitle")}
         </button>
         <button className="nav-item" onClick={() => onNavigate("/projects")}>
           <span className="new-dot ghost">

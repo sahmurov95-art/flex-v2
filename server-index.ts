@@ -32,6 +32,7 @@ import { financeRouter } from "./server-finance.ts";
 import { connectorsRouter } from "./server-connectors.ts";
 import { billingRouter, billingWebhookRouter, getBilling } from "./server-billing.ts";
 import { feedRouter } from "./server-feed.ts";
+import { startFeedModeration } from "./server-feedmod.ts";
 import { showcaseRouter } from "./server-showcase.ts";
 import { supportRouter } from "./server-support.ts";
 import { memoryRouter } from "./server-memory.ts";
@@ -79,6 +80,7 @@ async function main() {
   // running during a Railway deploy and may still finish them — only jobs older than this boot are touched).
   const bootAt = new Date();
   setTimeout(() => void recoverVideoJobs(bootAt), 3 * 60_000);
+  startFeedModeration();
   setTimeout(() => void setupTelegram(), 15_000); // Telegram bot webhook (only when TELEGRAM_BOT_TOKEN is set)
 
   const app = express();

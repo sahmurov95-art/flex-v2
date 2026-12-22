@@ -117,3 +117,18 @@ export const faststart = (clip: Buffer) =>
     await run("ffmpeg", ["-v", "error", "-i", f, "-map", "0", "-c", "copy", "-movflags", "+faststart", "-y", out], 60_000);
     return fs.readFile(out);
   });
+
+/** A few small JPEG stills spread over the clip (feed moderation looks at these, not the whole video). */
+export const stills = (clip: Buffer, fractions = [0.1, 0.5, 0.9]) =>
+  withDir(async (dir) => {
+    const f = path.join(dir, "in.mp4");
+    await fs.writeFile(f, clip);
+    const { duration } = await probeFile(f);
+    const out: Buffer[] = [];
+    for (const [i, fr] of fractions.entries()) {
+      const o = path.join(dir, `s${i}.jpg`);
+      await run("ffmpeg", ["-y", "-v", "error", "-ss", String(Math.max(0, duration * fr)), "-i", f, "-frames:v", "1", "-vf", "scale=512:-2", "-q:v", "5", o], 30_000);
+      out.push(await fs.readFile(o));
+    }
+    return out;
+  });

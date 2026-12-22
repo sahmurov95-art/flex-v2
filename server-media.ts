@@ -372,6 +372,13 @@ function loadMedia(id: string) {
   return p;
 }
 
+/** The stored bytes of a Flex media URL (feed moderation). */
+export async function mediaBytesOfUrl(url: string): Promise<Buffer | null> {
+  const id = mediaIdOf(url);
+  if (!id) return null;
+  return (await loadMedia(id))?.data ?? null;
+}
+
 /** Gallery videos: fix + cache + poster in the background, once per process (first visitor doesn't wait). */
 const warmed = new Set<string>();
 export function warmMedia(url: string) {

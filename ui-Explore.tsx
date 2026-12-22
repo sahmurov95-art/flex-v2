@@ -15,7 +15,7 @@ import { InlineVideo } from "./ui-InlineVideo";
 import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { Viewer, type LibraryItem } from "./ui-Library";
 import { Feed } from "./ui-Feed";
-import { IconChat as IconCm, IconHeart } from "./ui-Icons";
+import { IconChat as IconCm, IconHeart, IconPlay } from "./ui-Icons";
 
 export type ExploreMode = "chat" | "image" | "video" | "code";
 
@@ -140,6 +140,19 @@ export function ExploreHome({
       ta.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   };
+  // "İstifadə et" in the Lent → the prompt lands here in video mode
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("flex.exPrefill");
+      if (!raw) return;
+      sessionStorage.removeItem("flex.exPrefill");
+      const v = JSON.parse(raw) as { text?: string; mode?: ExploreMode };
+      if (v.text) pick(v.text, v.mode ?? "video");
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const submit = () => {
     const v = text.trim();
     if (!v) return ta.current?.focus();
@@ -147,6 +160,7 @@ export function ExploreHome({
   };
 
   const tools: Array<[string, typeof IconChat, TKey, string]> = [
+    ["lent", IconPlay, "lentTitle", "/lent"],
     ["video", IconVideo, "exModeVideo", ""],
     ["image", IconImage, "exModeImage", ""],
     ["code", IconCode, "exModeCode", ""],
@@ -316,6 +330,17 @@ export function ExploreHome({
         </div>
       )}
 
+      {loggedIn && (
+        <button type="button" className="ex-lent" onClick={() => onNavigate("/lent")}>
+          <span className="ex-lent-ico">
+            <IconPlay size={20} />
+          </span>
+          <span className="ex-lent-txt">
+            <strong>{t("lentTitle")}</strong>
+            <span>{t("lentSub")}</span>
+          </span>
+        </button>
+      )}
       <div className="ex-tabs" role="tablist">
         {tabs.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`ex-tab${tab === id ? " on" : ""}`} onClick={() => setTab(id)}>
@@ -414,6 +439,7 @@ export function ExploreHome({
                     {it.kind === "video" && (
                       <span className="ex-card-stats">
                         {it.author && <em>{it.author}</em>}
+                        <IconPlay size={11} /> {(it as { views?: number }).views ?? 0}
                         <IconHeart size={12} /> {it.likes ?? 0}
                         <IconCm size={12} /> {it.comments ?? 0}
                       </span>
