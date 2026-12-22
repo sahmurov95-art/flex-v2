@@ -19,6 +19,7 @@ import crypto from "node:crypto";
 import { ai, CHAT_MODELS, isRetryable, LANGUAGE_NAMES, modelAttempts } from "./server-ai.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { warmMedia } from "./server-media.ts";
+import { saveMedia } from "./server-store.ts";
 
 /** "Şərif Şahmurov" → "Şərif Ş." — a post shows the author's first name only. */
 export const shortName = (name: string | null | undefined) => {
@@ -26,6 +27,33 @@ export const shortName = (name: string | null | undefined) => {
   if (!p.length) return "Flex";
   return p.length > 1 ? `${p[0]} ${p[1][0]}.` : p[0];
 };
+
+/** Voice comment → transcript (Flash, cheap; counted as the user's usage). Empty on failure — the audio still posts. */
+async function transcribeVoice(data: string, mimeType: string, userId: string): Promise<string> {
+  for (const model of modelAttempts(CHAT_MODELS["flex-flash"].id)) {
+    try {
+      const r = await ai().models.generateContent({
+        model,
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { inlineData: { data, mimeType } },
+              { text: "Transcribe this short voice comment exactly as spoken, in its own language, with normal punctuation. Output ONLY the transcript. If there is no speech, output nothing." },
+            ],
+          },
+        ],
+        config: { temperature: 0 },
+      });
+      const m = r.usageMetadata;
+      recordAiUsage({ kind: "chat", model, input: m?.promptTokenCount ?? 0, output: m?.candidatesTokenCount ?? 0, userId });
+      return (r.text ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
+    } catch (err) {
+      if (!isRetryable(err)) break;
+    }
+  }
+  return "";
+}
 
 export function feedRouter(): Router {
   const r = express.Router();
@@ -165,14 +193,14 @@ export function feedRouter(): Router {
     ah(async (req, res) => {
       checkId(req.params.messageId);
       const lang = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(String(req.query.lang ?? "")) ? String(req.query.lang) : "";
-      const rows = await q<{ id: string; text: string; created_at: string; name: string; user_id: string | null; avatar_url: string | null; edited_at: string | null; tr: string | null }>(
-        `select c.id, c.text, c.created_at, c.edited_at, u.name, u.avatar_url, c.user_id,
+      const rows = await q<{ id: string; text: string; created_at: string; name: string; user_id: string | null; avatar_url: string | null; edited_at: string | null; tr: string | null; audio_url: string | null; audio_secs: number | null }>(
+        `select c.id, c.text, c.created_at, c.edited_at, u.name, u.avatar_url, c.user_id, c.audio_url, c.audio_secs,
                 (select t.text from feed_comment_tr t where t.comment_id = c.id and t.lang = $2) as tr
          from feed_comments c left join users u on u.id = c.user_id
          where c.message_id = $1 and not c.hidden order by c.created_at desc limit 200`,
         [req.params.messageId, lang]
       );
-      res.json({ items: rows.map((x) => ({ id: x.id, text: x.text, at: x.created_at, edited: Boolean(x.edited_at), tr: x.tr, name: shortName(x.name), avatar: x.avatar_url, userId: x.user_id })) });
+      res.json({ items: rows.map((x) => ({ id: x.id, text: x.text, at: x.created_at, edited: Boolean(x.edited_at), tr: x.tr, name: shortName(x.name), avatar: x.avatar_url, userId: x.user_id, audio: x.audio_url, secs: x.audio_secs })) });
     })
   );
 
@@ -182,17 +210,32 @@ export function feedRouter(): Router {
     commentLimiter,
     ah(async (req: AuthedRequest, res) => {
       checkId(req.params.messageId);
-      const text = String(req.body?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
-      if (!text) throw new HttpError(400, "Rəy boşdur.");
+      let text = String(req.body?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
+      // voice comment: ≤ 60 s audio → stored as media; Flash writes the transcript into text (so it is searchable
+      // and translates into every viewer's language like a typed comment)
+      const audio = typeof req.body?.audio === "string" ? req.body.audio : "";
+      let audioUrl: string | null = null;
+      let secs: number | null = null;
+      if (audio) {
+        const raw = String(req.body?.mime ?? "audio/mp4").split(";")[0].toLowerCase();
+        if (audio.length > 2_000_000 || !/^audio\/(mp4|m4a|aac|webm|ogg|mpeg|x-m4a)$/.test(raw)) throw new HttpError(400, "Səs yazısı qəbul olunmadı.");
+        const mime = raw === "audio/x-m4a" || raw === "audio/m4a" ? "audio/mp4" : raw;
+        secs = Math.max(1, Math.min(60, Math.round(Number(req.body?.secs) || 1)));
+        const post0 = await one<{ id: string }>(`select id from showcase where message_id = $1 and status = 'live'`, [req.params.messageId]);
+        if (!post0) throw new HttpError(404, "Paylaşım tapılmadı.");
+        audioUrl = await saveMedia(uid(req), mime, audio);
+        if (!text) text = await transcribeVoice(audio, mime, uid(req));
+      }
+      if (!text && !audioUrl) throw new HttpError(400, "Rəy boşdur.");
       const post = await one<{ id: string }>(`select id from showcase where message_id = $1 and status = 'live'`, [req.params.messageId]);
       if (!post) throw new HttpError(404, "Paylaşım tapılmadı.");
       const row = await one<{ id: string; created_at: string }>(
-        `insert into feed_comments (message_id, user_id, text) values ($1, $2, $3) returning id, created_at`,
-        [req.params.messageId, uid(req), text]
+        `insert into feed_comments (message_id, user_id, text, audio_url, audio_secs) values ($1, $2, $3, $4, $5) returning id, created_at`,
+        [req.params.messageId, uid(req), text, audioUrl, secs]
       );
       await q(`update showcase set comments = comments + 1 where message_id = $1`, [req.params.messageId]);
       const u = await one<{ name: string; avatar_url: string | null }>(`select name, avatar_url from users where id = $1`, [uid(req)]);
-      res.json({ item: { id: row!.id, text, at: row!.created_at, name: shortName(u?.name), avatar: u?.avatar_url ?? null, userId: uid(req) } });
+      res.json({ item: { id: row!.id, text, at: row!.created_at, name: shortName(u?.name), avatar: u?.avatar_url ?? null, userId: uid(req), audio: audioUrl, secs } });
     })
   );
 

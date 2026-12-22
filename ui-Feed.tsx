@@ -11,7 +11,7 @@ import { copyText, haptic } from "./lib-ux";
 import { mediaAudio } from "./lib-sound";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconArrowUp, IconBookmark, IconChat, IconFlag, IconHeart, IconPencil, IconPlay, IconShare, IconSparkle, IconTrash, IconVolume, IconVolumeOff, IconX } from "./ui-Icons";
+import { IconArrowUp, IconBookmark, IconChat, IconMic, IconFlag, IconHeart, IconPencil, IconPlay, IconShare, IconSparkle, IconTrash, IconVolume, IconVolumeOff, IconX } from "./ui-Icons";
 
 // landscape or tall — known BEFORE the clip shows (meta.aspectRatio or the poster's size), so poster and video
 // get the same fit and nothing shrinks/grows when the video starts (owner 'kiçilir böyüyür, titrəyir')
@@ -194,8 +194,24 @@ export function Feed({
   const [active, setActive] = useState(start);
   const activeRef = useRef(active);
   activeRef.current = active;
+  const pausedRef = useRef(false);
+  const soundRef = useRef(true);
+  const quiet = useRef(false); // recording / listening to a voice comment
+  const closing = useRef(false);
   const [sound, setSound] = useState(true); // the tap that opened the feed lets iPhone play with sound
   const [paused, setPaused] = useState(false);
+  pausedRef.current = paused;
+  soundRef.current = sound;
+  // recording / playing a voice comment → the clip keeps running but goes silent; back to normal after
+  useEffect(() => {
+    const h = (e: Event) => {
+      quiet.current = Boolean((e as CustomEvent).detail);
+      const v = vids.current.get(activeRef.current);
+      if (v) v.muted = quiet.current ? true : !soundRef.current;
+    };
+    window.addEventListener("flex:feed-rec", h);
+    return () => window.removeEventListener("flex:feed-rec", h);
+  }, []);
   const [burst, setBurst] = useState(0);
   type Counts = { likes: number; comments: number; saves: number; shares: number };
   const [counts, setCounts] = useState(() => new Map<string, Counts>());
@@ -366,6 +382,7 @@ export function Feed({
   // closing the feed: stop and detach, keep the files (opening again is instant)
   useEffect(
     () => () => {
+      closing.current = true;
       for (const v of POOL) {
         v.pause();
         v.playbackRate = 1;
@@ -419,8 +436,20 @@ export function Feed({
     }
     const v = vids.current.get(active);
     if (!v) return;
-    v.muted = !sound;
+    v.muted = quiet.current || !sound;
     if (paused) return void v.pause();
+    // KEEP PLAYING (owner 2026-12-22 'hansı butona basanda video dayanmasın'): if anything else pauses the clip —
+    // the share sheet, the keyboard, an iPhone audio interruption — it starts again by itself; only the user's tap
+    // on the video (paused state) or closing the feed really stops it
+    const keep = () => {
+      window.setTimeout(() => {
+        if (v.paused && !pausedRef.current && !closing.current && activeRef.current === active && document.visibilityState === "visible" && v.isConnected)
+          void v.play().catch(() => {});
+      }, 80);
+    };
+    v.addEventListener("pause", keep);
+    const onVis = () => document.visibilityState === "visible" && keep();
+    document.addEventListener("visibilitychange", onVis);
     v.play().catch(() => {
       // iPhone refused sound without a fresh tap → play silently, the speaker button turns sound on
       v.muted = true;
@@ -463,8 +492,13 @@ export function Feed({
         .catch(() => {});
     };
     const warm = window.setTimeout(() => warmNext(0), 350);
+    const offKeep = () => {
+      v.removeEventListener("pause", keep);
+      document.removeEventListener("visibilitychange", onVis);
+    };
     return () => {
       stop = true;
+      offKeep();
       window.clearTimeout(warm);
       window.clearTimeout(timer);
     };
@@ -809,7 +843,58 @@ function Profile({ ownerId, onClose, onPick }: { ownerId: string; onClose: () =>
   );
 }
 
-type Cm = { id: string; text: string; at: string; name: string; avatar?: string | null; userId: string | null; edited?: boolean; tr?: string | null };
+type Cm = { id: string; text: string; at: string; name: string; avatar?: string | null; userId: string | null; edited?: boolean; tr?: string | null; audio?: string | null; secs?: number | null };
+
+// ---- voice comments: one shared player, one recorder ----
+let cmPlayer: HTMLAudioElement | null = null;
+let cmPlaying: string | null = null;
+const playListeners = new Set<() => void>();
+function toggleVoice(id: string, url: string) {
+  if (!cmPlayer) {
+    cmPlayer = new Audio();
+    cmPlayer.addEventListener("ended", () => {
+      cmPlaying = null;
+      playListeners.forEach((l) => l());
+      window.dispatchEvent(new CustomEvent("flex:feed-rec", { detail: false }));
+    });
+  }
+  if (cmPlaying === id) {
+    cmPlayer.pause();
+    cmPlaying = null;
+  } else {
+    cmPlayer.src = url;
+    void cmPlayer.play().catch(() => {});
+    cmPlaying = id;
+  }
+  // the video keeps playing but goes quiet while you listen to a voice comment
+  window.dispatchEvent(new CustomEvent("flex:feed-rec", { detail: cmPlaying !== null }));
+  playListeners.forEach((l) => l());
+}
+function VoiceChip({ id, url, secs }: { id: string; url: string; secs: number }) {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const l = () => bump((n) => n + 1);
+    playListeners.add(l);
+    return () => {
+      playListeners.delete(l);
+    };
+  }, []);
+  const on = cmPlaying === id;
+  return (
+    <button type="button" className={`feed-cm-voice${on ? " on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => toggleVoice(id, url)}>
+      {on ? <span className="feed-cm-pause" /> : <IconPlay size={14} />}
+      <span className="feed-cm-wave" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ height: `${30 + ((i * 37) % 60)}%` }} />)}</span>
+      <span>{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`}</span>
+    </button>
+  );
+}
+const blobToB64 = (b: Blob) =>
+  new Promise<string>((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result).split(",")[1] ?? "");
+    fr.onerror = () => rej(fr.error);
+    fr.readAsDataURL(b);
+  });
 
 function Comments({ messageId, onClose, onCount }: { messageId: string; onClose: () => void; onCount: (delta: number) => void }) {
   const { t, user, toast, lang } = useApp();
@@ -879,6 +964,69 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
       setBusy(false);
     }
   };
+  // ---- voice comment (owner 2026-12-22 'səsli rəy atmaq olsun'): tap mic → record (≤ 60 s) → ↑ sends, ✕ cancels
+  const [rec, setRec] = useState<{ start: number } | null>(null);
+  const [recSecs, setRecSecs] = useState(0);
+  const recRef = useRef<{ mr: MediaRecorder; stream: MediaStream; chunks: Blob[]; send: boolean; timer: number } | null>(null);
+  const stopTracks = () => recRef.current?.stream.getTracks().forEach((tr) => tr.stop());
+  const startRec = async () => {
+    if (rec || busy) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((x) => MediaRecorder.isTypeSupported?.(x)) ?? "";
+      const mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 48000 } : undefined);
+      const st = { mr, stream, chunks: [] as Blob[], send: false, timer: 0 };
+      const sess = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      if (sess) sess.type = "play-and-record";
+      recRef.current = st;
+      window.dispatchEvent(new CustomEvent("flex:feed-rec", { detail: true })); // the video goes quiet while you speak
+      mr.ondataavailable = (e) => e.data.size && st.chunks.push(e.data);
+      mr.onstop = async () => {
+        window.clearInterval(st.timer);
+        stopTracks();
+        window.dispatchEvent(new CustomEvent("flex:feed-rec", { detail: false }));
+        const sess2 = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+        if (sess2) sess2.type = "playback";
+        const started = rec?.start ?? Date.now();
+        const secs = Math.max(1, Math.min(60, Math.round((Date.now() - (startedAt.current || started)) / 1000)));
+        setRec(null);
+        recRef.current = null;
+        if (!st.send || !st.chunks.length) return;
+        const blob = new Blob(st.chunks, { type: mr.mimeType || type || "audio/mp4" });
+        setBusy(true);
+        try {
+          const audio = await blobToB64(blob);
+          const r = await api<{ item: Cm }>(`/feed/comments/${messageId}`, { method: "POST", body: { text: "", audio, mime: blob.type, secs } });
+          setItems((x) => [r.item, ...(x ?? [])]);
+          onCount(1);
+        } catch (e) {
+          toast((e as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      };
+      startedAt.current = Date.now();
+      mr.start(250);
+      setRec({ start: startedAt.current });
+      setRecSecs(0);
+      st.timer = window.setInterval(() => {
+        const s0 = Math.floor((Date.now() - startedAt.current) / 1000);
+        setRecSecs(s0);
+        if (s0 >= 60) finishRec(true); // 1 minute max
+      }, 250);
+    } catch {
+      toast(t("feedMicDenied"));
+    }
+  };
+  const startedAt = useRef(0);
+  const finishRec = (send: boolean) => {
+    const st = recRef.current;
+    if (!st) return;
+    st.send = send;
+    if (st.mr.state !== "inactive") st.mr.stop();
+  };
+  useEffect(() => () => finishRec(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const saveEdit = async () => {
     if (!editing) return;
     const v = editing.text.trim();
@@ -925,7 +1073,8 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
                   <Avatar name={c.name} src={c.avatar} size={32} />
                   <div>
                     <b>{c.name}</b>
-                    <p className={editing?.id === c.id ? "feed-cm-editing" : undefined}>{translated && !showOrig ? c.tr : c.text}</p>
+                    {c.audio && <VoiceChip id={c.id} url={c.audio} secs={c.secs ?? 1} />}
+                    {(c.text || !c.audio) && <p className={`${editing?.id === c.id ? "feed-cm-editing" : ""}${c.audio ? " feed-cm-transcript" : ""}`}>{translated && !showOrig ? c.tr : c.text}</p>}
                     <span className="feed-cm-meta">
                       {c.edited && <em>{t("feedEdited")}</em>}
                       {translated && (
@@ -994,32 +1143,55 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
                 </button>
               </div>
             )}
-            <input
-              ref={boxRef}
-              value={editing ? editing.text : text}
-              maxLength={500}
-              placeholder={t("feedCommentPh")}
-              onChange={(e) => (editing ? setEditing({ ...editing, text: e.target.value }) : setText(e.target.value))}
-              enterKeyHint={editing ? "done" : "send"}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-                e.preventDefault(); // send without submitting the form → the keyboard stays open
-                void (editing ? saveEdit() : send());
-              }}
-            />
-            <button
-              type="button"
-              className="send-btn"
-              onMouseDown={(e) => e.preventDefault()}
-              onTouchEnd={(e) => {
-                // tap the arrow: keep focus in the box (keyboard stays) and send
-                e.preventDefault();
-                boxRef.current?.focus({ preventScroll: true });
-                void (editing ? saveEdit() : send());
-              }}
-              onClick={() => void (editing ? saveEdit() : send())} disabled={!(editing ? editing.text : text).trim() || busy} aria-label={t("feedCommentPh")}>
-              <IconArrowUp size={18} />
-            </button>
+            {rec ? (
+              // recording bar: red dot + timer; ✕ = throw away, ↑ = send
+              <div className="feed-cm-rec">
+                <button type="button" className="feed-cm-rec-x" aria-label={t("cancel")} onClick={() => finishRec(false)}>
+                  <IconX size={16} />
+                </button>
+                <span className="feed-cm-rec-dot" />
+                <span className="feed-cm-rec-time">{`0:${String(recSecs).padStart(2, "0")}`}</span>
+                <span className="feed-cm-rec-hint">{t("feedRecording")}</span>
+              </div>
+            ) : (
+              <input
+                ref={boxRef}
+                value={editing ? editing.text : text}
+                maxLength={500}
+                placeholder={t("feedCommentPh")}
+                onChange={(e) => (editing ? setEditing({ ...editing, text: e.target.value }) : setText(e.target.value))}
+                enterKeyHint={editing ? "done" : "send"}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                  e.preventDefault(); // send without submitting the form → the keyboard stays open
+                  void (editing ? saveEdit() : send());
+                }}
+              />
+            )}
+            {!rec && !editing && !text.trim() ? (
+              // empty box → mic (voice comment), like WhatsApp
+              <button type="button" className="send-btn mic" aria-label={t("feedVoice")} disabled={busy} onClick={() => void startRec()}>
+                <IconMic size={18} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="send-btn"
+                onMouseDown={(e) => e.preventDefault()}
+                onTouchEnd={(e) => {
+                  // tap the arrow: keep focus in the box (keyboard stays) and send
+                  e.preventDefault();
+                  if (rec) return finishRec(true);
+                  boxRef.current?.focus({ preventScroll: true });
+                  void (editing ? saveEdit() : send());
+                }}
+                onClick={() => (rec ? finishRec(true) : void (editing ? saveEdit() : send()))}
+                disabled={!rec && (!(editing ? editing.text : text).trim() || busy)}
+                aria-label={t("feedCommentPh")}
+              >
+                <IconArrowUp size={18} />
+              </button>
+            )}
           </form>
         ) : (
           <p className="faint feed-cm-login">{t("feedLoginToComment")}</p>

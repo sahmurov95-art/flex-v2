@@ -197,6 +197,9 @@ create table if not exists feed_comments (
 );
 create index if not exists feed_comments_msg_idx on feed_comments (message_id, created_at desc);
 alter table feed_comments add column if not exists edited_at timestamptz;
+-- Voice comments (owner 2026-12-22 'səsli rəy atmaq olsun'): audio in media, transcript in text (so it translates)
+alter table feed_comments add column if not exists audio_url text;
+alter table feed_comments add column if not exists audio_secs integer;
 create table if not exists feed_comment_tr (
   comment_id uuid not null references feed_comments(id) on delete cascade,
   lang       text not null,
