@@ -172,6 +172,7 @@ create table if not exists showcase (
 );
 
 alter table showcase add column if not exists category text;
+alter table showcase add column if not exists popular boolean not null default false;
 
 -- Video jobs survive a server restart (owner 2026-12-22): a job running when the server stopped is marked failed
 -- on boot and its credits go back (local credits automatically; a Creem wallet spend is reported to Admin → Xətalar).

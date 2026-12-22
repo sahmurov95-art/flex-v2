@@ -31,7 +31,7 @@ export function showcaseRouter(): Router {
     ah(async (req, res) => {
       const kind = req.query.kind === "image" || req.query.kind === "video" ? String(req.query.kind) : null;
       const items = await q<ShowcaseItem>(
-        `select id, message_id, kind, media_url, prompt, meta, category from showcase
+        `select id, message_id, kind, media_url, prompt, meta, category, popular from showcase
          where ($1::text is null or kind = $1) order by sort desc, created_at desc limit 60`,
         [kind]
       );
@@ -92,8 +92,14 @@ export function showcaseRouter(): Router {
     requireUser,
     requireAdmin,
     ah(async (req, res) => {
+      if (!UUID_RE.test(req.params.messageId)) throw new HttpError(400, "Yanlış sorğu.");
+      // Admin picks what shows on the Popular tab (owner 2026-12-22 'populyarda özüm seçim')
+      if (typeof req.body?.popular === "boolean") {
+        await q("update showcase set popular = $2 where message_id = $1", [req.params.messageId, req.body.popular]);
+        return void res.json({ ok: true });
+      }
       const cat = String(req.body?.category ?? "");
-      if (!UUID_RE.test(req.params.messageId) || !(SHOWCASE_CATS as readonly string[]).includes(cat)) throw new HttpError(400, "Yanlış sorğu.");
+      if (!(SHOWCASE_CATS as readonly string[]).includes(cat)) throw new HttpError(400, "Yanlış sorğu.");
       await q("update showcase set category = $2 where message_id = $1", [req.params.messageId, cat]);
       res.json({ ok: true });
     })

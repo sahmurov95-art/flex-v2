@@ -2824,3 +2824,9 @@ html:not([data-theme="light"]) .btn-primary, html:not([data-theme="light"]) .sen
   background: radial-gradient(70% 90% at 0% 0%, rgba(139,92,246,.3), transparent 70%), #111114; }
 .lp-mock-chat .u { align-self: flex-end; max-width: 80%; padding: 8px 12px; border-radius: 16px 16px 4px 16px; background: #2c2c30; color: #fff; font-size: 13px; }
 .lp-mock-chat .a { display: flex; align-items: center; gap: 7px; color: #e5e5ea; font-size: 13px; }
+
+/* Admin: small 'show on Popular' star on Explore cards */
+.ex-pop { position: absolute; top: 8px; right: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; color: #fff; background: rgba(0,0,0,.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer; }
+.ex-pop.on { background: linear-gradient(135deg, #8b5cf6, #ec4899); }
+.ex-pop.on svg { fill: currentColor; }

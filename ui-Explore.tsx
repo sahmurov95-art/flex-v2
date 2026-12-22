@@ -9,8 +9,8 @@ import type { TKey } from "./lib-i18n";
 import { useApp } from "./state";
 import { api } from "./lib-api";
 import { FlexMark } from "./ui-Logo";
-import { IconArrowUp, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
-import { FeatureToggle, useShowcase } from "./ui-Showcase";
+import { IconArrowUp, IconStar, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
+import { FeatureToggle, reloadShowcase, useShowcase } from "./ui-Showcase";
 import { InlineVideo } from "./ui-InlineVideo";
 import { cachedLibrary, loadLibrary } from "./lib-chatcache";
 import { Viewer, type LibraryItem } from "./ui-Library";
@@ -139,7 +139,18 @@ export function ExploreHome({
   const ideas = tab === "mine" ? [] : IDEAS[tab] ?? [];
   const tabs: Array<[string, TKey]> = loggedIn && mine && mine.length ? [["mine", "exTabMine"], ...TABS] : TABS;
   // Real results: every featured one on Popular, the rest in their own tab (category set when featured).
-  const made = tab === "mine" ? [] : (showcase ?? []).filter((i) => tab === "popular" || i.category === tab).slice(0, tab === "popular" ? 8 : 12);
+  // Popular = the ones the admin starred; while none are starred, every featured result.
+  const anyPopular = (showcase ?? []).some((i) => i.popular);
+  const made =
+    tab === "mine" ? [] : (showcase ?? []).filter((i) => (tab === "popular" ? !anyPopular || i.popular : i.category === tab)).slice(0, 24);
+  const togglePopular = async (it: { message_id: string; popular?: boolean }) => {
+    try {
+      await api(`/showcase/by-message/${it.message_id}`, { method: "PATCH", body: { popular: !it.popular } });
+      await reloadShowcase();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
 
   return (
     <div className="ex">
@@ -325,6 +336,20 @@ export function ExploreHome({
                     <span className="ex-made">
                       <FlexMark size={12} /> {t("exMade")}
                     </span>
+                    {user?.isAdmin && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        className={`ex-pop${it.popular ? " on" : ""}`}
+                        title="Populyarda göstər"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void togglePopular(it);
+                        }}
+                      >
+                        <IconStar size={12} /> {it.popular ? "Populyar" : "Populyara"}
+                      </span>
+                    )}
                   </div>
                   <div className="ex-card-foot">
                     <span className="ex-card-title">{it.prompt}</span>

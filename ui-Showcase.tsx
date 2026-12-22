@@ -12,12 +12,17 @@ export interface ShowcaseItem {
   prompt: string;
   meta: Record<string, unknown>;
   category?: string;
+  popular?: boolean;
 }
 
 // One shared, cached copy of the gallery (+ which messages are featured, for the admin toggle).
 let cache: ShowcaseItem[] | null = null;
 let loading: Promise<ShowcaseItem[]> | null = null;
 const listeners = new Set<(items: ShowcaseItem[]) => void>();
+
+export function reloadShowcase() {
+  return load(true);
+}
 
 function load(force = false): Promise<ShowcaseItem[]> {
   if (cache && !force) return Promise.resolve(cache);
