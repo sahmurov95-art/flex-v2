@@ -2663,3 +2663,11 @@ html.sb-moving :is(.topbar .icon-btn, .topbar-pill, .round-btn, .model-btn, .mic
 @media (pointer: fine) { .ex-hint { display: none; } }
 .lp-cta-under { justify-content: center; margin: 22px 0 6px; }
 .lp .ex { padding-bottom: 8px; }
+/* Explore never scrolls sideways (owner 2026-12-22 'ekran sağa sola qaçır'): the glow and edge-to-edge rows stay inside. */
+.ex-page { overflow-x: hidden; overscroll-behavior-x: none; }
+.ex { overflow-x: clip; max-width: min(980px, 100vw); }
+.ex-hero { overflow: hidden; margin: 0 -16px; padding-left: 20px; padding-right: 20px; }
+.ex-glow { inset: -40px 0 0; }
+.lp { overflow-x: hidden; }
+.ex-cards, .ex-tabs, .ex-tools, .ex-modes { overscroll-behavior-x: contain; }
+.ex-cards { scroll-padding-inline: 16px; }
