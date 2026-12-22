@@ -6,7 +6,7 @@
    - /assets/*: hashed, never change → phone first, network once. Old builds' files stay, so an app that is still
      open after a deploy can load its screens. Trimmed to the newest 400 files.
    - /api, /s/<id>, media, other sites: untouched (always network). */
-const SHELL = "flex-shell-v1";
+const SHELL = "flex-shell-v2";
 const ASSETS = "flex-assets-v1";
 
 self.addEventListener("install", (e) => {
@@ -36,8 +36,32 @@ const fromNetwork = async (req) => {
   return r;
 };
 
+// The kept page is only used when every code file it names is kept too — otherwise (a newer page was saved in the
+// background but its files were never downloaded, and the server may already run an even newer build) it would
+// open to a black screen. Then: network first (≤ 6 s), the kept page only as a last resort.
+async function shellReady(cached) {
+  try {
+    const html = await cached.clone().text();
+    const files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+    if (!files.length) return false;
+    const c = await caches.open(ASSETS);
+    for (const f of files) if (!(await c.match(f))) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+
 async function shell(event, url) {
-  const cached = await caches.match("/", { cacheName: SHELL });
+  let cached = await caches.match("/", { cacheName: SHELL });
+  if (cached && !(await shellReady(cached))) {
+    try {
+      return await withTimeout(fromNetwork(event.request), 6000);
+    } catch {
+      return cached;
+    }
+  }
   if (url.searchParams.has("fresh") || !cached) {
     try {
       return await fromNetwork(event.request);

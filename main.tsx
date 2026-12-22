@@ -103,6 +103,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 // Wait only a moment for web fonts (Apple devices use the system font, so there is nothing to wait for).
 const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
 const fontsReady = apple ? Promise.resolve() : Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 200))]);
+(window as unknown as { __flexBooted?: boolean }).__flexBooted = true; // the code loaded — index.html's boot guard stands down
 fontsReady.then(() =>
   createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>

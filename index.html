@@ -80,6 +80,27 @@
         for (var j = 0; j < sp.length; j++) sp[j].href = sp[j].getAttribute("href").replace(/-(dark|light|black)\.png$/, "-" + t + ".png");
         try { document.cookie = "flex_theme=" + t + "; path=/; max-age=31536000; SameSite=Lax; Secure"; } catch (e2) {}
       } catch (e) {}
+      // NEVER A BLACK SCREEN (owner 2026-12-22 'proqram açılmır, qaranlıq qalır'): if the app's code file can't load
+      // (the phone kept a page from an older build whose files are gone after a deploy) or nothing has drawn after
+      // 9 s, load the newest page from the network once (guard: once per 20 s).
+      (function () {
+        function fix() {
+          try {
+            var last = +sessionStorage.getItem("flex.bootFix") || 0;
+            if (Date.now() - last < 20000) return;
+            sessionStorage.setItem("flex.bootFix", String(Date.now()));
+          } catch (e3) {}
+          location.replace("/?fresh=" + Date.now() + location.hash);
+        }
+        window.addEventListener("error", function (ev) {
+          var el = ev.target;
+          if (el && (el.tagName === "SCRIPT" || el.tagName === "LINK") && /\/assets\//.test(el.src || el.href || "")) fix();
+        }, true);
+        setTimeout(function () {
+          var r = document.getElementById("root");
+          if (!window.__flexBooted && r && !r.firstChild) fix();
+        }, 9000);
+      })();
     </script>
   </head>
   <body>
