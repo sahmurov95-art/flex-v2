@@ -3254,3 +3254,12 @@ html.sb-moving .topbar-pill .icon-btn { background: transparent !important; }
 .cast-new .cast-input { flex: 1; min-width: 0; margin: 0; }
 .cast-new .icon-btn { flex: none; }
 .cast-form .btn-primary { border-radius: 14px; min-height: 48px; border: 0; font-weight: 600; }
+
+/* My people: photos always fill the round frame (2026-12-23 — a tall photo overflowed the circle) + an × to delete */
+.cast-face { overflow: visible; flex: none; }
+.cast-face img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; object-fit: cover; border-radius: 50%; display: block; }
+.cast-item { position: relative; flex: none; }
+.cast-x { position: absolute; top: -5px; right: 0; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 2px solid var(--bg-elev); background: rgba(60,60,64,.96); color: #fff; z-index: 2; cursor: pointer; }
+html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
+.cast-x:active { opacity: .55; }
+.cast-scroll { padding-top: 6px; }

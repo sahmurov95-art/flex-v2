@@ -86,6 +86,19 @@ function useCast() {
   return { people: people ?? [], ready: people !== null, selected, max };
 }
 
+/** Delete a saved person (photo too) — from the row's × or the sheet's trash button. */
+async function removePerson(p: CastPerson, confirmText: string) {
+  if (!window.confirm(confirmText.replace("{name}", p.name))) return;
+  justAdded.delete(p.id);
+  people = (people ?? []).filter((x) => x.id !== p.id);
+  selected.delete(p.id);
+  selected = new Set(selected);
+  saveSel();
+  emit();
+  await api(`/cast/${p.id}`, { method: "DELETE" }).catch(() => {});
+  void loadCast(true);
+}
+
 const toggle = (id: string) => {
   if (selected.has(id)) selected.delete(id);
   else {
@@ -129,23 +142,27 @@ export function CastRow({ big = false }: { big?: boolean }) {
       <span className="cast-label">{t("castTitle")}</span>
       <div className="cast-scroll">
         {list.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={`cast-chip${sel.has(p.id) ? " on" : ""}`}
-            onClick={() => !toggle(p.id) && toast(t("castMax5"))}
-            aria-pressed={sel.has(p.id)}
-          >
-            <span className="cast-face">
-              <img src={p.url} alt="" />
-              {sel.has(p.id) && (
-                <span className="cast-check">
-                  <IconCheck size={11} />
-                </span>
-              )}
-            </span>
-            <span className="cast-name">{p.name}</span>
-          </button>
+          <div key={p.id} className="cast-item">
+            <button
+              type="button"
+              className={`cast-chip${sel.has(p.id) ? " on" : ""}`}
+              onClick={() => !toggle(p.id) && toast(t("castMax5"))}
+              aria-pressed={sel.has(p.id)}
+            >
+              <span className="cast-face">
+                <img src={p.url} alt="" />
+                {sel.has(p.id) && (
+                  <span className="cast-check">
+                    <IconCheck size={11} />
+                  </span>
+                )}
+              </span>
+              <span className="cast-name">{p.name}</span>
+            </button>
+            <button type="button" className="cast-x" aria-label={t("delete")} onClick={() => void removePerson(p, t("castDeleteConfirm"))}>
+              <IconX size={10} />
+            </button>
+          </div>
         ))}
         <button type="button" className="cast-chip add" onClick={() => setOpen(true)} aria-label={t("castAdd")}>
           <span className="cast-face">
@@ -217,12 +234,7 @@ function CastSheet({ onClose }: { onClose: () => void }) {
     void loadCast(true);
     if (done) toast(done > 1 ? t("castSavedN", { n: done }) : t("castSaved"));
   };
-  const remove = async (p: CastPerson) => {
-    if (!window.confirm(t("castDeleteConfirm").replace("{name}", p.name))) return;
-    justAdded.delete(p.id);
-    await api(`/cast/${p.id}`, { method: "DELETE" }).catch(() => {});
-    await loadCast(true);
-  };
+  const remove = (p: CastPerson) => removePerson(p, t("castDeleteConfirm"));
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
