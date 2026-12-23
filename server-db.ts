@@ -243,6 +243,7 @@ create unique index if not exists users_ref_code_idx on users (ref_code) where r
 alter table users add column if not exists referred_by uuid references users(id) on delete set null;
 alter table showcase add column if not exists completes integer not null default 0;
 alter table showcase add column if not exists uses integer not null default 0;
+alter table showcase add column if not exists lite_url text; -- light streaming copy for the Lent (null = not made yet)
 create table if not exists feed_views (
   message_id uuid not null,
   viewer     text not null,

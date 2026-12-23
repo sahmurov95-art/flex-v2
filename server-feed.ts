@@ -6,7 +6,7 @@
  */
 import { aiBudgetOk } from "./server-billing.ts";
 import { recordError } from "./server-system.ts";
-import { cleanVoice } from "./server-videotools.ts";
+import { cleanVoice, liteClip } from "./server-videotools.ts";
 import express from "express";
 import type { Router } from "express";
 import { requireAdmin, requireUser } from "./server-auth.ts";
@@ -75,6 +75,47 @@ async function backfillTranscript(id: string, url: string, userId: string): Prom
     if (text) await q(`update feed_comments set text = $2 where id = $1 and text = ''`, [id, text]);
   } catch (err) {
     recordError("səsli-rəy-mətn", err);
+  }
+}
+
+/**
+ * Light streaming copies for the Lent, made in the background one at a time (ffmpeg is CPU-heavy) — each clip once.
+ * Until a copy exists the original plays; when the copy is not smaller the original is marked as its own copy.
+ */
+const liteQueue: Array<{ id: string; url: string; messageId: string }> = [];
+const liteSeen = new Set<string>();
+let liteBusy = false;
+export function ensureLite(id: string, url: string, messageId: string) {
+  if (liteSeen.has(id)) return;
+  liteSeen.add(id);
+  liteQueue.push({ id, url, messageId });
+  void runLite();
+}
+async function runLite(): Promise<void> {
+  if (liteBusy) return;
+  liteBusy = true;
+  try {
+    for (let job = liteQueue.shift(); job; job = liteQueue.shift()) {
+      try {
+        const raw = await mediaBytesOfUrl(job.url);
+        if (!raw) continue;
+        const lite = await liteClip(raw);
+        let liteUrl = job.url;
+        if (lite) {
+          const owner = await one<{ user_id: string | null }>(
+            `select c.user_id from messages m join conversations c on c.id = m.conversation_id where m.id = $1`,
+            [job.messageId]
+          );
+          liteUrl = await saveMedia(owner?.user_id ?? (null as unknown as string), "video/mp4", lite.toString("base64"));
+          warmMedia(liteUrl);
+        }
+        await q(`update showcase set lite_url = $2 where id = $1`, [job.id, liteUrl]);
+      } catch (err) {
+        recordError("lent-yüngül", err); // the original keeps playing
+      }
+    }
+  } finally {
+    liteBusy = false;
   }
 }
 
@@ -392,10 +433,15 @@ export function feedRouter(): Router {
     const anon = crypto.createHash("sha256").update(`${req.ip}|${req.headers["user-agent"] ?? ""}`).digest("hex").slice(0, 24);
     return { id: null as string | null, key: `a:${anon}` };
   };
-  const LIST_COLS = `s.id, s.message_id, s.kind, s.media_url, s.prompt, s.meta, s.category, s.popular, s.likes, s.comments, s.views, s.uses, s.saves, s.shares,
+  const LIST_COLS = `s.id, s.message_id, s.kind, coalesce(s.lite_url, s.media_url) as media_url, s.media_url as orig_url, s.lite_url is null as needs_lite, s.prompt, s.meta, s.category, s.popular, s.likes, s.comments, s.views, s.uses, s.saves, s.shares,
     s.owner_id, case when s.owner_id is null then null else u.name end as author, case when s.owner_id is null then null else u.avatar_url end as author_avatar`;
   const LIVE = `s.status = 'live' and s.kind = 'video' and (s.owner_id is null or exists (select 1 from messages m where m.id = s.message_id))`;
-  const shape = (rows: Array<Record<string, unknown>>) => rows.map((x) => ({ ...x, author: x.author ? shortName(String(x.author)) : null }));
+  const shape = (rows: Array<Record<string, unknown>>) =>
+    rows.map((x) => {
+      if (x.needs_lite && x.orig_url) ensureLite(String(x.id), String(x.orig_url), String(x.message_id));
+      const { needs_lite: _n, ...rest } = x;
+      return { ...rest, author: x.author ? shortName(String(x.author)) : null };
+    });
 
   // My saved / liked videos (Explore → Mənimkilər rows), newest first
   r.get(

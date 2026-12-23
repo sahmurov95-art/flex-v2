@@ -157,3 +157,34 @@ export const cleanVoice = (audio: Buffer, inExt = "m4a") =>
     const dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], 15_000).catch(() => "0")).trim()) || 0;
     return dur < 0.4 ? null : { buf, secs: dur };
   });
+
+/**
+ * Light feed copy (owner 2026-12-23 'Reels axıcı getsin, donmasın'): generated clips come out at a high bitrate that
+ * is far more than a phone needs to stream. The Lent plays a copy capped at ~2 Mbit/s (720p, H.264 high, keyframe every
+ * 1 s so a swipe can start at once, AAC 96k, faststart) — typically 3–5× smaller, so the next clips are ready sooner.
+ * Returns null when the original is already light (≤ 2.6 Mbit/s and ≤ 720p) — then the original is used as is.
+ */
+export const liteClip = (clip: Buffer) =>
+  withDir(async (dir) => {
+    const f = path.join(dir, "in.mp4");
+    const out = path.join(dir, "lite.mp4");
+    await fs.writeFile(f, clip);
+    const j = JSON.parse(
+      await run("ffprobe", ["-v", "error", "-show_entries", "format=bit_rate,duration:stream=codec_type,width,height", "-of", "json", f], 20_000)
+    ) as { format?: { bit_rate?: string }; streams?: Array<{ codec_type?: string; width?: number; height?: number }> };
+    const v = j.streams?.find((s) => s.codec_type === "video");
+    const rate = Number(j.format?.bit_rate) || 0;
+    const short = Math.min(v?.width ?? 0, v?.height ?? 0);
+    if (rate > 0 && rate <= 2_600_000 && short <= 720 && !needsFaststart(clip)) return null;
+    const hasAudio = Boolean(j.streams?.some((s) => s.codec_type === "audio"));
+    const scale = short > 720 ? ["-vf", (v?.width ?? 0) < (v?.height ?? 0) ? "scale=720:-2" : "scale=-2:720"] : [];
+    await run(
+      "ffmpeg",
+      ["-v", "error", "-i", f, ...scale, "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-pix_fmt", "yuv420p",
+        "-crf", "26", "-maxrate", "2000k", "-bufsize", "4000k", "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",
+        ...(hasAudio ? ["-c:a", "aac", "-b:a", "96k"] : ["-an"]), "-movflags", "+faststart", "-y", out],
+      180_000
+    );
+    const buf = await fs.readFile(out);
+    return buf.length < clip.length * 0.9 ? buf : null; // not worth it → keep the original
+  });
