@@ -4,7 +4,7 @@ import { FileViewer } from "./ui-FileViewer";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, useBadge, watchBadge } from "./lib-badge";
 import { useSwipeNavigation } from "./lib-swipe";
-import { cachedChat, loadChat, loadLibrary } from "./lib-chatcache";
+import { cachedChat, loadChat, loadLibrary, recentChats } from "./lib-chatcache";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
 import { useApp } from "./state";
@@ -375,6 +375,20 @@ export function App() {
     const id = window.setTimeout(() => de.classList.remove("sb-moving"), 420);
     return () => window.clearTimeout(id);
   }, [sidebarOpen]);
+
+  // Speed: while the menu is open the user is about to tap a chat — pre-render the last messages of recent chats
+  // (Markdown + code highlighting) in idle slices, so opening one doesn't freeze the screen change.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const id = window.setTimeout(async () => {
+      // The top three chats of the list are fetched too (once — they stay cached), so even a first tap is light.
+      const top = conversations.slice(0, 3).map((c) => c.id).filter((cid) => !cachedChat(cid));
+      await Promise.all(top.map((cid) => loadChat(cid).catch(() => null)));
+      const texts = recentChats(8).flatMap((e) => e.messages.slice(-6).filter((m) => m.role === "assistant" && m.content).map((m) => m.content));
+      if (texts.length) void import("./lib-markdown").then((m) => m.warmMarkdown(texts)).catch(() => {});
+    }, 450);
+    return () => window.clearTimeout(id);
+  }, [sidebarOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Created mid-stream: update the URL without remounting the chat.
   const onCreated = useCallback((id: string) => {

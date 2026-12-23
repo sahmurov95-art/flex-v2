@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import type { MouseEvent } from "react";
 import type * as React from "react";
 import type { Message } from "./lib-api";
-import { enhanceRendered, renderMarkdown } from "./lib-markdown";
+import { enhanceRendered, renderMarkdown, splitBlocks } from "./lib-markdown";
 import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
@@ -201,42 +201,45 @@ function onMarkdownClick(e: MouseEvent<HTMLDivElement>) {
   });
 }
 
-/** Splits Markdown into top-level blocks (blank line outside code fences; lists and indented lines stay together).
- *  Finished blocks keep their DOM, so a streaming answer only re-renders its last paragraph — no flicker, no lost
- *  selection, much less work per frame on phones (owner 2026-12-21 'yazışmada axıcı gəlmir'). */
-function splitBlocks(src: string): string[] {
-  const out: string[] = [];
-  let cur: string[] = [];
-  let fence = ""; // open ``` / ~~~ / $$ block
-  let blank = false;
-  let lastText = "";
-  const LIST = /^\s*([-*+]|\d+[.)])\s/;
-  for (const line of src.split("\n")) {
-    const mark = line.trim() === "$$" ? "$$" : (/^\s{0,3}(```|~~~)/.exec(line)?.[1] ?? "");
-    if (!fence && blank && cur.length && line.trim()) {
-      const continues = /^\s/.test(line) || (LIST.test(line) && LIST.test(lastText));
-      if (!continues) {
-        out.push(cur.join("\n").replace(/\n+$/, ""));
-        cur = [];
-      }
-    }
-    cur.push(line);
-    if (mark && (!fence || fence === mark)) fence = fence ? "" : mark;
-    blank = !line.trim();
-    if (!blank && !/^\s/.test(line)) lastText = line;
-  }
-  if (cur.length) out.push(cur.join("\n"));
-  return out.filter((b, i, a) => b.trim() || i === a.length - 1);
-}
 
 const MdBlock = memo(function MdBlock({ text }: { text: string }) {
   const html = useMemo(() => renderMarkdown(text), [text]);
   const ref = useRef<HTMLDivElement>(null);
   // Math (KaTeX) and diagrams (Mermaid) load lazily; wait until streaming pauses before drawing.
+  // Speed (owner 'daimi sürət'): drawing ran 250 ms after mount — in the middle of the screen change when a chat opened
+  // (mermaid ≈ 150–200 ms long tasks at 4× CPU). Now: after the transition, in an idle slot, and diagrams only once they
+  // are near the screen.
   useEffect(() => {
     if (!/class="(math|mermaid-block)/.test(html)) return;
-    const tm = setTimeout(() => ref.current && enhanceRendered(ref.current), 250);
-    return () => clearTimeout(tm);
+    const el = ref.current;
+    if (!el) return;
+    let gone = false;
+    let io: IntersectionObserver | null = null;
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const draw = () => {
+      if (gone) return;
+      if (ric) ric(() => !gone && void enhanceRendered(el), { timeout: 1200 });
+      else void enhanceRendered(el);
+    };
+    const tm = setTimeout(() => {
+      if (gone) return;
+      if (!/mermaid-block/.test(html) || typeof IntersectionObserver === "undefined") return draw();
+      io = new IntersectionObserver(
+        (es) => {
+          if (es.some((e) => e.isIntersecting)) {
+            io?.disconnect();
+            draw();
+          }
+        },
+        { rootMargin: "400px 0px" }
+      );
+      io.observe(el);
+    }, 450);
+    return () => {
+      gone = true;
+      clearTimeout(tm);
+      io?.disconnect();
+    };
   }, [html]);
   return <div ref={ref} className="md-b" dangerouslySetInnerHTML={{ __html: html }} />;
 });

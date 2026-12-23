@@ -145,8 +145,70 @@ const marked = new Marked({
   },
 });
 
+/** Splits Markdown into top-level blocks (blank line outside code fences; lists and indented lines stay together).
+ *  Finished blocks keep their DOM, so a streaming answer only re-renders its last paragraph — no flicker, no lost
+ *  selection, much less work per frame on phones (owner 2026-12-21 'yazışmada axıcı gəlmir'). */
+export function splitBlocks(src: string): string[] {
+  const out: string[] = [];
+  let cur: string[] = [];
+  let fence = ""; // open ``` / ~~~ / $$ block
+  let blank = false;
+  let lastText = "";
+  const LIST = /^\s*([-*+]|\d+[.)])\s/;
+  for (const line of src.split("\n")) {
+    const mark = line.trim() === "$$" ? "$$" : (/^\s{0,3}(```|~~~)/.exec(line)?.[1] ?? "");
+    if (!fence && blank && cur.length && line.trim()) {
+      const continues = /^\s/.test(line) || (LIST.test(line) && LIST.test(lastText));
+      if (!continues) {
+        out.push(cur.join("\n").replace(/\n+$/, ""));
+        cur = [];
+      }
+    }
+    cur.push(line);
+    if (mark && (!fence || fence === mark)) fence = fence ? "" : mark;
+    blank = !line.trim();
+    if (!blank && !/^\s/.test(line)) lastText = line;
+  }
+  if (cur.length) out.push(cur.join("\n"));
+  return out.filter((b, i, a) => b.trim() || i === a.length - 1);
+}
+
+// Speed (owner 'daimi sürət'): rendering Markdown + syntax highlighting was the biggest freeze when a chat opened
+// (~200 ms at 4× CPU). Finished blocks are cached, and `warmMarkdown` pre-renders recent chats while the menu is open.
+const mdCache = new Map<string, string>();
+const MD_MAX = 800;
+
 /** Markdown -> sanitized HTML. Safe to call on every streamed delta. */
 export function renderMarkdown(src: string): string {
+  const hit = mdCache.get(src);
+  if (hit !== undefined) {
+    mdCache.delete(src);
+    mdCache.set(src, hit);
+    return hit;
+  }
+  const out = renderMarkdownRaw(src);
+  mdCache.set(src, out);
+  if (mdCache.size > MD_MAX) mdCache.delete(mdCache.keys().next().value as string);
+  return out;
+}
+
+/** Renders the given texts' blocks into the cache in idle slices (never more than ~8 ms of work per slice). */
+export function warmMarkdown(texts: string[]) {
+  const queue = texts.flatMap((t) => splitBlocks(t)).filter((b) => b.trim() && !mdCache.has(b));
+  if (!queue.length) return;
+  const ric = (window as unknown as { requestIdleCallback?: (cb: (d: { timeRemaining: () => number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const step = (d?: { timeRemaining: () => number }) => {
+    const until = performance.now() + Math.min(8, d ? d.timeRemaining() : 8);
+    while (queue.length && performance.now() < until) {
+      const b = queue.shift()!;
+      if (!mdCache.has(b)) renderMarkdown(b);
+    }
+    if (queue.length) ric ? ric(step, { timeout: 2000 }) : setTimeout(step, 30);
+  };
+  ric ? ric(step, { timeout: 2000 }) : setTimeout(step, 60);
+}
+
+function renderMarkdownRaw(src: string): string {
   // Close an unterminated code fence while streaming so layout doesn't jump.
   const fences = (src.match(/^```/gm) || []).length;
   const text = fences % 2 ? `${src}\n\`\`\`` : src;
@@ -187,7 +249,9 @@ export async function enhanceRendered(root: HTMLElement): Promise<void> {
       fontFamily: "inherit",
     });
     for (const el of diagrams) {
+      if (el.dataset.done) continue;
       el.dataset.done = "1";
+      await new Promise((r) => setTimeout(r, 0)); // one diagram per task — never one long freeze
       try {
         const { svg } = await mermaid.render(`mmd-${++mermaidN}`, decodeURIComponent(el.dataset.src || ""));
         el.innerHTML = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, ADD_TAGS: ["foreignObject"] });

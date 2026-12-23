@@ -39,6 +39,11 @@ export function cachedChat(id: string): Entry | undefined {
   return cache.get(id);
 }
 
+/** Most recently opened chats (newest first) — used to pre-render their Markdown while the menu is open. */
+export function recentChats(n: number): Entry[] {
+  return [...cache.values()].slice(-n).reverse();
+}
+
 export function rememberChat(id: string, entry: Entry) {
   cache.delete(id);
   cache.set(id, entry);
