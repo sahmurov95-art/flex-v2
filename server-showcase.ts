@@ -33,7 +33,7 @@ export function showcaseRouter(): Router {
     ah(async (req, res) => {
       const kind = req.query.kind === "image" || req.query.kind === "video" ? String(req.query.kind) : null;
       const items = await q<ShowcaseItem>(
-        `select s.id, s.message_id, s.kind, coalesce(s.lite_url, s.media_url) as media_url, s.media_url as orig_url, s.lite_url is null as needs_lite,
+        `select s.id, s.message_id, s.kind, coalesce(s.lite_url, s.media_url) as media_url, s.media_url as orig_url, (s.lite_url is null or (s.kind = 'video' and s.smooth = 0)) as needs_lite, s.lite_url is not null as has_lite,
                 s.prompt, s.meta, s.category, s.popular, s.likes, s.comments, s.views, s.owner_id,
                 case when s.owner_id is null then null else u.name end as author,
                 case when s.owner_id is null then null else u.avatar_url end as author_avatar
@@ -44,9 +44,10 @@ export function showcaseRouter(): Router {
         [kind]
       );
       for (const it of items) {
-        const x = it as ShowcaseItem & { orig_url?: string; needs_lite?: boolean };
-        if (x.kind === "video" && x.needs_lite && x.orig_url) ensureLite(x.id, x.orig_url, x.message_id); // light copy for phones
+        const x = it as ShowcaseItem & { orig_url?: string; needs_lite?: boolean; has_lite?: boolean };
+        if (x.kind === "video" && x.needs_lite && x.orig_url) ensureLite(x.id, x.orig_url, x.message_id, Boolean(x.has_lite)); // light 60 fps copy for phones
         delete x.needs_lite;
+        delete x.has_lite;
         if (!it.category) it.category = guessCategory(it.prompt);
         // fix items filed under "cars" by the old word match ("carpet" → car)
         else if (it.category === "cars" && guessCategory(it.prompt) !== "cars") {

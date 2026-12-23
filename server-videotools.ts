@@ -29,13 +29,17 @@ export interface ClipInfo {
   width: number;
   height: number;
   audio: boolean;
+  fps: number;
 }
 
 async function probeFile(file: string): Promise<ClipInfo> {
-  const out = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height", "-of", "json", file], 20_000);
-  const j = JSON.parse(out) as { format?: { duration?: string }; streams?: Array<{ codec_type?: string; width?: number; height?: number }> };
+  const out = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,r_frame_rate", "-of", "json", file], 20_000);
+  const j = JSON.parse(out) as { format?: { duration?: string }; streams?: Array<{ codec_type?: string; width?: number; height?: number; r_frame_rate?: string }> };
   const v = j.streams?.find((s) => s.codec_type === "video");
+  const [fn, fd] = String(v?.r_frame_rate ?? "24/1").split("/").map(Number);
+  const fps = fn > 0 && fd > 0 ? Math.min(60, Math.max(12, Math.round((fn / fd) * 100) / 100)) : 24;
   return {
+    fps,
     duration: Number(j.format?.duration) || 0,
     width: v?.width ?? 1280,
     height: v?.height ?? 720,
@@ -79,8 +83,9 @@ export const concatClips = (a: Buffer, b: Buffer) =>
     };
     const aIdx = ia.audio ? "0:a" : `${silent(ia)}:a`;
     const bIdx = ib.audio ? "1:a" : `${silent(ib)}:a`;
+    // keep the clip's own frame rate (Muse = 24 fps) — forcing 30 repeated every 4th frame = a visible stutter
     const fit = (i: number) =>
-      `[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v${i}]`;
+      `[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${ia.fps},format=yuv420p[v${i}]`;
     const au = (src: string, n: number) => `[${src}]aresample=48000,aformat=channel_layouts=stereo[a${n}]`;
     const filter = [fit(0), fit(1), au(aIdx, 0), au(bIdx, 1), "[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]"].join(";");
     args.push("-filter_complex", filter, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-y", out);
@@ -164,7 +169,7 @@ export const cleanVoice = (audio: Buffer, inExt = "m4a") =>
  * 1 s so a swipe can start at once, AAC 96k, faststart) — typically 3–5× smaller, so the next clips are ready sooner.
  * Returns null when the original is already light (≤ 2.6 Mbit/s and ≤ 720p) — then the original is used as is.
  */
-export const liteClip = (clip: Buffer) =>
+export const liteClip = (clip: Buffer, smooth?: Buffer | null) =>
   withDir(async (dir) => {
     const f = path.join(dir, "in.mp4");
     const out = path.join(dir, "lite.mp4");
@@ -175,9 +180,27 @@ export const liteClip = (clip: Buffer) =>
     const v = j.streams?.find((s) => s.codec_type === "video");
     const rate = Number(j.format?.bit_rate) || 0;
     const short = Math.min(v?.width ?? 0, v?.height ?? 0);
-    if (rate > 0 && rate <= 2_600_000 && short <= 720 && !needsFaststart(clip)) return null;
     const hasAudio = Boolean(j.streams?.some((s) => s.codec_type === "audio"));
-    const scale = short > 720 ? ["-vf", (v?.width ?? 0) < (v?.height ?? 0) ? "scale=720:-2" : "scale=-2:720"] : [];
+    const scaleF = short > 720 ? ((v?.width ?? 0) < (v?.height ?? 0) ? "scale=720:-2" : "scale=-2:720") : "";
+    if (smooth) {
+      // SMOOTH (owner 2026-12-23 'videonu pik həddə axıcı et'): the AI-interpolated 120 fps picture → exactly every 2nd
+      // frame = 60 fps (even on 60 Hz and 120 Hz iPhone screens; 24 fps shows each frame 2–3 refreshes = judder),
+      // the ORIGINAL sound (interpolation drops it), same size, keyframe every 1 s.
+      const fs2 = path.join(dir, "smooth.mp4");
+      await fs.writeFile(fs2, smooth);
+      const vf = ["fps=60", ...(scaleF ? [scaleF] : []), "format=yuv420p"].join(",");
+      await run(
+        "ffmpeg",
+        ["-v", "error", "-i", fs2, "-i", f, "-map", "0:v:0", ...(hasAudio ? ["-map", "1:a:0"] : []), "-vf", vf,
+          "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-crf", "25", "-maxrate", "3000k", "-bufsize", "6000k",
+          "-g", "60", "-keyint_min", "60", "-sc_threshold", "0", ...(hasAudio ? ["-c:a", "aac", "-b:a", "96k"] : ["-an"]),
+          "-shortest", "-movflags", "+faststart", "-y", out],
+        240_000
+      );
+      return fs.readFile(out);
+    }
+    if (rate > 0 && rate <= 2_600_000 && short <= 720 && !needsFaststart(clip)) return null;
+    const scale = scaleF ? ["-vf", scaleF] : [];
     await run(
       "ffmpeg",
       ["-v", "error", "-i", f, ...scale, "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-pix_fmt", "yuv420p",

@@ -11,7 +11,7 @@ import express from "express";
 import type { Router } from "express";
 import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
-import { isAdminEmail } from "./server-config.ts";
+import { config, isAdminEmail } from "./server-config.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, rateLimit, UUID_RE } from "./server-http.ts";
 import { guessCategory } from "./lib-showcase.ts";
@@ -82,24 +82,72 @@ async function backfillTranscript(id: string, url: string, userId: string): Prom
  * Light streaming copies for the Lent, made in the background one at a time (ffmpeg is CPU-heavy) — each clip once.
  * Until a copy exists the original plays; when the copy is not smaller the original is marked as its own copy.
  */
-const liteQueue: Array<{ id: string; url: string; messageId: string }> = [];
+const liteQueue: Array<{ id: string; url: string; messageId: string; hasLite: boolean }> = [];
 const liteSeen = new Set<string>();
 let liteBusy = false;
-export function ensureLite(id: string, url: string, messageId: string) {
+export function ensureLite(id: string, url: string, messageId: string, hasLite = false) {
   if (liteSeen.has(id)) return;
   liteSeen.add(id);
-  liteQueue.push({ id, url, messageId });
+  liteQueue.push({ id, url, messageId, hasLite });
   void runLite();
 }
+
+/**
+ * 60 fps for the Lent (owner 2026-12-23 'videonu pik həddə axıcı et'): Muse makes 24 fps — on an iPhone screen each
+ * frame stays 2–3 refreshes, which reads as judder in pans and fast motion. fal RIFE (fal-ai/rife/video, $0.0013 per
+ * compute second ≈ a few cents per clip) adds 4 frames between every pair → 120 fps, liteClip keeps every 2nd = 60 fps
+ * with the original sound. Only for Lent/Explore posts (made once each, ≤ 60 a day); any failure → the normal light copy.
+ * FLEX_SMOOTH=off switches it off, FLEX_FAL_SMOOTH overrides the endpoint.
+ */
+let smoothDay = "";
+let smoothCount = 0;
+const smoothOn = () => Boolean(config.falKey && config.appUrl) && process.env.FLEX_SMOOTH?.trim() !== "off";
+async function smoothVideo(url: string): Promise<Buffer | null> {
+  const day = new Date().toISOString().slice(0, 10);
+  if (day !== smoothDay) (smoothDay = day), (smoothCount = 0);
+  if (smoothCount >= 60) return null;
+  smoothCount++;
+  const endpoint = process.env.FLEX_FAL_SMOOTH?.trim() || "fal-ai/rife/video";
+  const res = await fetch(`https://fal.run/${endpoint}`, {
+    method: "POST",
+    headers: { Authorization: `Key ${config.falKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ video_url: `${config.appUrl}${url}`, num_frames: 4, use_scene_detection: true, use_calculated_fps: true }),
+    signal: AbortSignal.timeout(300_000),
+  });
+  if (!res.ok) throw new Error(`fal smooth ${res.status}: ${(await res.text().catch(() => "")).slice(0, 240)}`);
+  const data = (await res.json()) as { video?: { url?: string } };
+  if (!data.video?.url) throw new Error("fal smooth: no video");
+  const vid = await fetch(data.video.url, { signal: AbortSignal.timeout(120_000) });
+  if (!vid.ok) throw new Error(`fal smooth result ${vid.status}`);
+  recordAiUsage({ kind: "image_studio", model: "rife-smooth", units: 1, userId: null }); // ≈ a few cents, logged as one studio unit
+  return Buffer.from(await vid.arrayBuffer());
+}
+
 async function runLite(): Promise<void> {
   if (liteBusy) return;
   liteBusy = true;
   try {
     for (let job = liteQueue.shift(); job; job = liteQueue.shift()) {
       try {
+        const canSmooth = smoothOn();
+        if (job.hasLite && !canSmooth) {
+          await q(`update showcase set smooth = 2 where id = $1`, [job.id]); // keep the existing light copy
+          continue;
+        }
         const raw = await mediaBytesOfUrl(job.url);
         if (!raw) continue;
-        const lite = await liteClip(raw);
+        let smooth: Buffer | null = null;
+        if (canSmooth) {
+          smooth = await smoothVideo(job.url).catch((err) => {
+            recordError("lent-axıcı", err); // falls back to the plain light copy
+            return null;
+          });
+          if (!smooth && job.hasLite) {
+            if (smoothCount < 60) await q(`update showcase set smooth = 2 where id = $1`, [job.id]);
+            continue; // daily cap reached → try again another day
+          }
+        }
+        const lite = await liteClip(raw, smooth);
         let liteUrl = job.url;
         if (lite) {
           const owner = await one<{ user_id: string | null }>(
@@ -109,7 +157,7 @@ async function runLite(): Promise<void> {
           liteUrl = await saveMedia(owner?.user_id ?? (null as unknown as string), "video/mp4", lite.toString("base64"));
           warmMedia(liteUrl);
         }
-        await q(`update showcase set lite_url = $2 where id = $1`, [job.id, liteUrl]);
+        await q(`update showcase set lite_url = $2, smooth = $3 where id = $1`, [job.id, liteUrl, smooth ? 1 : 2]);
       } catch (err) {
         recordError("lent-yüngül", err); // the original keeps playing
       }
@@ -433,13 +481,13 @@ export function feedRouter(): Router {
     const anon = crypto.createHash("sha256").update(`${req.ip}|${req.headers["user-agent"] ?? ""}`).digest("hex").slice(0, 24);
     return { id: null as string | null, key: `a:${anon}` };
   };
-  const LIST_COLS = `s.id, s.message_id, s.kind, coalesce(s.lite_url, s.media_url) as media_url, s.media_url as orig_url, s.lite_url is null as needs_lite, s.prompt, s.meta, s.category, s.popular, s.likes, s.comments, s.views, s.uses, s.saves, s.shares,
+  const LIST_COLS = `s.id, s.message_id, s.kind, coalesce(s.lite_url, s.media_url) as media_url, s.media_url as orig_url, (s.lite_url is null or (s.kind = 'video' and s.smooth = 0)) as needs_lite, s.lite_url is not null as has_lite, s.prompt, s.meta, s.category, s.popular, s.likes, s.comments, s.views, s.uses, s.saves, s.shares,
     s.owner_id, case when s.owner_id is null then null else u.name end as author, case when s.owner_id is null then null else u.avatar_url end as author_avatar`;
   const LIVE = `s.status = 'live' and s.kind = 'video' and (s.owner_id is null or exists (select 1 from messages m where m.id = s.message_id))`;
   const shape = (rows: Array<Record<string, unknown>>) =>
     rows.map((x) => {
-      if (x.needs_lite && x.orig_url) ensureLite(String(x.id), String(x.orig_url), String(x.message_id));
-      const { needs_lite: _n, ...rest } = x;
+      if (x.needs_lite && x.orig_url && x.kind === "video") ensureLite(String(x.id), String(x.orig_url), String(x.message_id), Boolean(x.has_lite));
+      const { needs_lite: _n, has_lite: _h, ...rest } = x;
       return { ...rest, author: x.author ? shortName(String(x.author)) : null };
     });
 
