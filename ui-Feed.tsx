@@ -392,9 +392,14 @@ export function Feed({
     []
   );
   // inside a real tap: unlock sound on every pooled element once, and bring sound back if iPhone muted it
-  const unlockSound = () => {
+  // CALM BUTTONS (owner 2026-12-24 'ikonlara toxunanda videoya mane olmasın'): unlocking plays the OTHER pooled elements
+  // with sound for an instant, and iPhone lets only one sound-playing video run — so the clip on screen stopped for a
+  // moment (then the keep-playing watchdog restarted it). Buttons, panels and the prompt no longer unlock; only a tap
+  // on the video itself does (that tap pauses/likes the clip anyway).
+  const unlockSound = (e?: { target: EventTarget | null }) => {
     const cur = vids.current.get(active);
-    for (const v of POOL) {
+    const onControl = !!(e?.target as HTMLElement | null)?.closest?.(".feed-rail, .feed-info, .feed-cm-back, .feed-cm, button, a, input, textarea");
+    if (!onControl) for (const v of POOL) {
       if (unlockedEls.has(v) || v === cur || !v.paused) continue;
       unlockedEls.add(v);
       const m = v.muted;
@@ -633,7 +638,7 @@ export function Feed({
         const s0 = swipe.current;
         swipe.current = null;
         const tch = e.changedTouches[0];
-        if (autoMuted.current) unlockSound();
+        if (autoMuted.current) unlockSound(e);
         if (!s0 || !tch) return;
         const dx = tch.clientX - s0.x;
         const dy = tch.clientY - s0.y;
