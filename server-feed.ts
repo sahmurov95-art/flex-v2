@@ -157,7 +157,12 @@ async function runLite(): Promise<void> {
           liteUrl = await saveMedia(owner?.user_id ?? (null as unknown as string), "video/mp4", lite.toString("base64"));
           warmMedia(liteUrl);
         }
+        const prev = await one<{ lite_url: string | null }>(`select lite_url from showcase where id = $1`, [job.id]);
         await q(`update showcase set lite_url = $2, smooth = $3 where id = $1`, [job.id, liteUrl, smooth ? 1 : 2]);
+        // the replaced light copy is no longer used anywhere — free its space (the database volume is small; owner
+        // 2026-12-23 'No space left on device' after every Lent clip got a second, 60 fps copy)
+        const oldId = prev?.lite_url && prev.lite_url !== liteUrl && prev.lite_url !== job.url ? /\/api\/media\/([0-9a-f-]{36})/.exec(prev.lite_url)?.[1] : null;
+        if (oldId) await q(`delete from media where id = $1 and not exists (select 1 from showcase where media_url = $2 or lite_url = $2)`, [oldId, prev!.lite_url]).catch(() => {});
       } catch (err) {
         recordError("lent-yüngül", err); // the original keeps playing
       }
