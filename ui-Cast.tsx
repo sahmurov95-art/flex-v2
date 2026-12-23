@@ -139,7 +139,6 @@ export function CastRow({ big = false }: { big?: boolean }) {
   const [open, setOpen] = useState(false);
   const row = (
     <div className="cast-row" aria-label={t("castTitle")}>
-      <span className="cast-label">{t("castTitle")}</span>
       <div className="cast-scroll">
         {list.map((p) => (
           <div key={p.id} className="cast-item">
