@@ -10,6 +10,9 @@ import { api } from "./lib-api";
 import { useApp, useDismiss } from "./state";
 import { IconCheck, IconPlus, IconTrash, IconX } from "./ui-Icons";
 
+/** Most people in one picture/video — Gemini image keeps up to 5 faces consistent (server MAX_REFS). */
+export const CAST_PICK_MAX = 5;
+
 export interface CastPerson {
   id: string;
   name: string;
@@ -76,7 +79,7 @@ function useCast() {
 const toggle = (id: string) => {
   if (selected.has(id)) selected.delete(id);
   else {
-    if (selected.size >= 4) return false;
+    if (selected.size >= CAST_PICK_MAX) return false;
     selected.add(id);
   }
   selected = new Set(selected);
@@ -107,11 +110,11 @@ async function toJpeg(file: File): Promise<string> {
 }
 
 /** The row above the composer (image / video mode only). */
-export function CastRow() {
+export function CastRow({ big = false }: { big?: boolean }) {
   const { t, toast } = useApp();
   const { people: list, selected: sel } = useCast();
   const [open, setOpen] = useState(false);
-  return (
+  const row = (
     <div className="cast-row" aria-label={t("castTitle")}>
       <span className="cast-label">{t("castTitle")}</span>
       <div className="cast-scroll">
@@ -120,7 +123,7 @@ export function CastRow() {
             key={p.id}
             type="button"
             className={`cast-chip${sel.has(p.id) ? " on" : ""}`}
-            onClick={() => !toggle(p.id) && toast(t("castMax4"))}
+            onClick={() => !toggle(p.id) && toast(t("castMax5"))}
             aria-pressed={sel.has(p.id)}
           >
             <span className="cast-face">
@@ -142,6 +145,17 @@ export function CastRow() {
         </button>
       </div>
       {open && createPortal(<CastSheet onClose={() => setOpen(false)} />, document.body)}
+    </div>
+  );
+  if (!big) return row;
+  // Explore: its own block with a title and how many people can be in one video (owner 2026-12-23).
+  return (
+    <div className="cast-block">
+      <div className="cast-block-head">
+        <strong>{t("castTitle")}</strong>
+        <span className="faint">{t("castPickHint", { n: sel.size, max: CAST_PICK_MAX })}</span>
+      </div>
+      {row}
     </div>
   );
 }

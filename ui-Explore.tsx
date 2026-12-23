@@ -268,7 +268,7 @@ export function ExploreHome({
                 </>
               )}
               {/* My people right here too (owner 2026-12-23 'şəkil əlavə etmək görmədim') — the pick is saved and used by the chat. */}
-              {loggedIn && <CastRow />}
+              {loggedIn && <CastRow big />}
               {/* Clear way into the chat that makes it (owner 2026-12-22 'knopka qoy, basanda ora düşsün'):
                   with text → sends it there; empty → opens that chat in image/video mode to write there. */}
               <button

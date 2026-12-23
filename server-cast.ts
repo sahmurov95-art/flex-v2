@@ -22,7 +22,7 @@ import { mediaBytesOfUrl } from "./server-media.ts";
 
 export const MAX_CAST = 8;
 /** At most this many people go into one picture (the image model keeps faces reliably up to ~4). */
-export const MAX_REFS = 4;
+export const MAX_REFS = 5; // Gemini image keeps up to 5 people consistent (owner 2026-12-23 "nə qədər mümkündürsə")
 
 export interface CastRef {
   name: string;
