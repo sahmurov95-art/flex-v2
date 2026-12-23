@@ -10,6 +10,7 @@
  *   - Manual: admin grants a plan for N months (bank transfer, gifts, tests).
  *  (Paddle rejected Flex and crypto was dropped — both removed on 2026-12-10.)
  */
+import { enabledPartnerModels } from "./server-providers.ts";
 import { notifySale } from "./server-adminnotify.ts";
 import express from "express";
 import type { Request, Response, Router } from "express";
@@ -570,12 +571,19 @@ export function billingRouter(): Router {
       const b = await getBilling();
       const plans = b.plans.filter((p) => p.enabled);
       const packs = b.packs.filter((p) => p.enabled);
+      const claudeOn = enabledPartnerModels().some((m) => m.provider === "anthropic");
       res.setHeader("Cache-Control", "private, no-store");
       res.json({
         providers: { card: creemConfigured(), local: localGateways().length > 0 },
         gateways: localGateways(),
         plans: plans.map(({ priceIdMonth, priceIdYear, ...p }) => ({
           ...p,
+          // never promise a model that is not switched on (owner 2026-12-23: Fable listed while no Claude key was set)
+          features: claudeOn
+            ? p.features
+            : (p.features ?? [])
+                .map((f) => (/^Flex Pro\b/.test(f) ? "Flex Pro" : f)) // "Flex Pro və Claude (…)" → "Flex Pro"
+                .filter((f) => !/claude|fable|opus|sonnet/i.test(f)),
           purchasable: Boolean(priceIdMonth || priceIdYear),
           year: Boolean(priceIdYear),
         })),

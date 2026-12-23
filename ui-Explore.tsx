@@ -541,7 +541,7 @@ export function ExploreHome({
           </span>
           <div>
             <strong>{t("exPlansTitle")}</strong>
-            <p>{t("exPlansText")}</p>
+            <p>{t("exPlansText2")}</p>
           </div>
           <button type="button" className="btn btn-secondary" onClick={() => onNavigate("/settings/credits")}>
             {t("exPlansBtn")}
