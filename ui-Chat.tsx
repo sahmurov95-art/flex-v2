@@ -139,6 +139,11 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const createdHere = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Opening a chat draws only the last few messages in the first frame (owner 2026-12-23 'keçiddə ilişmə'):
+  // formulas, diagrams and code in a long thread took ~0.35 s on a phone and froze the screen change. Older
+  // messages are added above in small idle-time batches; the view is kept exactly where it is while they arrive.
+  const [renderFrom, setRenderFrom] = useState<number>(Infinity);
+  const anchor = useRef<{ el: Element; top: number } | null>(null);
   const stickRef = useRef(true);
   const [showDown, setShowDown] = useState(false);
 
@@ -168,6 +173,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       return;
     }
     let cancelled = false;
+    setRenderFrom(Infinity);
     // Opened before (or prefetched on touch): show it instantly, refresh quietly in the background.
     const hit = cachedChat(conversationId);
     stickRef.current = true;
@@ -251,7 +257,12 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     const id = jumpRef.current;
     if (!id || !messages.length) return;
     const el = scrollRef.current?.querySelector<HTMLElement>(`[data-mid="${id}"]`);
-    if (!el) return;
+    if (!el) {
+      // an older message that is not drawn yet (chats open with the last few) → draw from it, then jump
+      const idx = messages.findIndex((m) => m.id === id);
+      if (idx >= 0) setRenderFrom(0); // draw everything at once (no batches moving the page during the jump)
+      return;
+    }
     jumpRef.current = null;
     stickRef.current = false;
     requestAnimationFrame(() => {
@@ -259,7 +270,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       el.classList.add("jump-hl");
       setTimeout(() => el.classList.remove("jump-hl"), 2400);
     });
-  }, [messages]);
+  }, [messages, renderFrom]);
 
   // Keep the cache in step with what is on screen (new messages, finished answers).
   useEffect(() => {
@@ -906,6 +917,30 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     </>
   );
 
+  const FIRST_BATCH = 6;
+  const firstShown = renderFrom === Infinity ? Math.max(0, messages.length - FIRST_BATCH) : Math.min(renderFrom, messages.length);
+  // keep the reader's view still while older messages are inserted above
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const a = anchor.current;
+    anchor.current = null;
+    if (!el || !a || !a.el.isConnected) return;
+    // the message that was first on screen must stay at the same height (works with or without the browser's own anchoring)
+    const shift = a.el.getBoundingClientRect().top - a.top;
+    if (Math.abs(shift) > 0.5) el.scrollTop += shift;
+  }, [firstShown]);
+  useEffect(() => {
+    if (firstShown <= 0) return;
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const go = () => {
+      const first = scrollRef.current?.querySelector(".thread-inner > .msg, .thread-inner > [data-mid]");
+      anchor.current = first ? { el: first, top: first.getBoundingClientRect().top } : null;
+      setRenderFrom(Math.max(0, firstShown - 8));
+    };
+    // wait until the screen change has finished (≈ 350 ms), then small batches whenever the phone is idle
+    const t = window.setTimeout(() => (idle ? idle(go, { timeout: 600 }) : go()), renderFrom === Infinity ? 380 : 30);
+    return () => window.clearTimeout(t);
+  }, [firstShown, renderFrom]);
   if (empty) {
     // Free plan = conversation only: no image chip, and "explain this code" stays a normal chat (no paid code mode).
     const free = !!user && !user.isAdmin && user.plan === "free";
@@ -957,6 +992,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     );
   }
 
+
   return (
     <>
       <div
@@ -983,7 +1019,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
               <div className="sk sk-line w70" />
             </div>
           )}
-          {messages.map((m, i) => (
+          {messages.slice(firstShown).map((m, j) => {
+            const i = j + firstShown;
+            return (
             <MessageView
               key={m.id}
               m={m}
@@ -993,7 +1031,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
               onEdit={m.role === "user" && !m.meta?.mode && isSaved(m) && !busy ? onEdit : undefined}
               onFeedback={m.role === "assistant" && isSaved(m) ? onFeedback : undefined}
             />
-          ))}
+            );
+          })}
           <div ref={spacerRef} className="thread-spacer" aria-hidden="true" />
         </div>
       </div>

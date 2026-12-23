@@ -3171,3 +3171,79 @@ html.standalone.kb-open #root { top: 0; transform: translate3d(0, var(--vv-top, 
 .feed-cm-item > div > b { display: block; }
 .feed-cm-item .feed-cm-voice { margin-top: 5px; }
 .feed-cm-transcript { opacity: .92 !important; font-size: 14px !important; margin-top: 6px !important; }
+
+/* ══ iOS-native buttons — FINAL (owner 2026-12-23 'bütün butonlar orijinal iPhone kimi, süni durmasın, axıcı') ══
+   Apple's rule: real GLASS only on controls that float over content (top bar, scroll-to-bottom, usage ring).
+   Controls that sit inside a card or sheet (composer +, mic, model, chips, suggestions, segmented, secondary
+   buttons, sheet ✕) are flat system-grey fills — no blur. That is how iOS looks, and it removes most of the
+   per-frame blur work (smoother scrolling). One hairline, one soft shadow, no rings, no rotating/lifting icons. */
+:root, [data-theme="dark"] {
+  --lg-fill: linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.08) 100%);
+  --lg-shadow: inset 0 0.5px 0 rgba(255,255,255,0.32), inset 0 0 0 0.5px rgba(255,255,255,0.10), 0 4px 14px rgba(0,0,0,0.32);
+  --lg-blur: blur(16px) saturate(180%);
+  --ios-fill: rgba(120,120,128,0.24);
+  --ios-fill-2: rgba(120,120,128,0.16);
+}
+html[data-oled] { --lg-fill: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.06) 100%); --ios-fill: rgba(120,120,128,0.22); }
+[data-theme="light"] {
+  --lg-fill: linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.80) 100%);
+  --lg-shadow: inset 0 0.5px 0 #fff, 0 0 0 0.5px rgba(0,0,0,0.07), 0 3px 12px rgba(0,0,0,0.09);
+  --lg-blur: blur(16px) saturate(180%);
+  --ios-fill: rgba(120,120,128,0.12);
+  --ios-fill-2: rgba(120,120,128,0.08);
+}
+/* floating = glass */
+:is(.topbar .icon-btn, .topbar-pill, .scroll-down, .usage-ring) {
+  background: var(--lg-fill) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important; backdrop-filter: var(--lg-blur) !important;
+  box-shadow: var(--lg-shadow) !important;
+  border-color: transparent !important;
+}
+.topbar-pill .icon-btn { background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* inside a card/sheet = flat system fill */
+:is(.round-btn, .mic-btn:not(.on), .model-btn, .chip, .suggestion, .btn-secondary, .segmented, .sheet-x) {
+  background: var(--ios-fill) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+.btn-secondary::before, .btn-secondary::after { display: none !important; }
+.segmented { background: var(--ios-fill-2) !important; }
+.segmented > .on, .segmented > [aria-pressed="true"], .segmented > .active {
+  background: var(--bg-elev, #3a3a3c) !important; box-shadow: 0 1px 3px rgba(0,0,0,0.18), 0 0 0 0.5px rgba(0,0,0,0.04) !important;
+}
+[data-theme="light"] .segmented > .on, [data-theme="light"] .segmented > [aria-pressed="true"], [data-theme="light"] .segmented > .active { background: #fff !important; }
+/* primary + send: solid, one gentle shade, no radial 'bubble' */
+html:not([data-theme="light"]) :is(.btn-primary, .send-btn:not(:disabled)) {
+  background: linear-gradient(180deg, #ffffff 0%, #f0f0f3 100%) !important; color: #000 !important;
+  box-shadow: inset 0 -0.5px 0 rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.35) !important;
+}
+[data-theme="light"] :is(.btn-primary, .send-btn:not(:disabled)) {
+  background: linear-gradient(180deg, #2c2c2e 0%, #000 100%) !important; color: #fff !important;
+  box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.16), 0 2px 8px rgba(0,0,0,0.22) !important;
+}
+/* disabled send: a visible grey circle in both themes (was white on white in light) */
+.send-btn:disabled { background: var(--ios-fill) !important; background-image: none !important; box-shadow: none !important; opacity: 1 !important; color: var(--text-3, rgba(128,128,128,.6)) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* iOS controls never rotate or lift their icon */
+:is(.round-btn, .send-btn, .mic-btn, .topbar .icon-btn, .sheet-x, .chip, .suggestion, .btn) > svg,
+:is(.round-btn, .send-btn, .mic-btn, .topbar .icon-btn, .sheet-x, .chip, .suggestion, .btn):is(:hover, :active) > svg { transform: none !important; transition: none !important; }
+/* selected Explore choice keeps Flex violet in light too (the light rule was overriding it) */
+[data-theme="light"] .ex-seg-b.on, .ex-seg-b.on { background: linear-gradient(135deg, #8b5cf6, #6366f1) !important; color: #fff !important; border-color: transparent !important; box-shadow: 0 3px 10px rgba(139,92,246,0.30) !important; }
+.ex-seg-b:not(.on) { background: var(--ios-fill) !important; border-color: transparent !important; }
+/* the menu-slide exception still applies to the few glass buttons left */
+html.sb-moving :is(.topbar .icon-btn, .topbar-pill, .scroll-down, .usage-ring) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-transparency: reduce) {
+  :is(.topbar .icon-btn, .topbar-pill, .scroll-down, .usage-ring) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--bg-elev) !important; }
+}
+/* flat controls have no blur to switch off → they keep the exact same fill while a screen moves (no flicker) */
+html.sb-moving :is(.round-btn, .mic-btn:not(.on), .model-btn, .chip, .suggestion, .btn-secondary, .sheet-x) { background: var(--ios-fill) !important; }
+html.sb-moving .segmented { background: var(--ios-fill-2) !important; }
+/* opaque stand-in for the glass while moving = the same colours the frosted glass shows over the page (measured) */
+html.sb-moving :is(.topbar .icon-btn, .topbar-pill, .scroll-down, .usage-ring) { background: linear-gradient(180deg, #3b3b3e 0%, #2d2d30 100%) !important; }
+html[data-oled].sb-moving :is(.topbar .icon-btn, .topbar-pill, .scroll-down, .usage-ring) { background: linear-gradient(180deg, #1f1f20 0%, #101011 100%) !important; }
+html[data-theme="light"].sb-moving :is(.topbar .icon-btn, .topbar-pill, .scroll-down, .usage-ring) { background: #ffffff !important; }
+html.sb-moving .topbar-pill .icon-btn { background: transparent !important; }
+/* badges over playing videos must not blur (re-blurred on every video frame) — solid translucent chips instead */
+.ex-made, .ex-pop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(0,0,0,0.55) !important; }
+.send-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
