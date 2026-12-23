@@ -4,7 +4,7 @@
  * Tap a face to put that person in the next picture/video (or just write their name in the prompt); "+" adds a person
  * (photo + name + consent). The server (`server-cast.ts`) sends the faces to the image model as reference photos.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./lib-api";
 import { reportError } from "./lib-errors";
@@ -150,9 +150,56 @@ export async function toJpeg(file: File): Promise<string> {
 
 /** The row above the composer (image / video mode only). */
 export function CastRow({ big = false }: { big?: boolean }) {
-  const { t, toast } = useApp();
-  const { people: list, selected: sel } = useCast();
-  const [open, setOpen] = useState(false);
+  const { t, toast, user } = useApp();
+  const { people: list, selected: sel, max: limit } = useCast();
+  // DIRECT ADD (owner 2026-12-24 'bu bölmə artıqdı — şəkli seçəndə birbaşa yazı bölməsinə düşsün, Claude-dakı kimi'):
+  // '+' opens the phone's photo picker at once (several photos allowed); each photo is saved with a ready name and
+  // picked for the next picture/video right away. Consent is asked once per device (system confirm). Tap a name to
+  // rename. The old sheet is no longer opened from here.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(0);
+  const add = async (files: FileList | null) => {
+    if (!files?.length) return;
+    if (!consentGiven()) {
+      if (!window.confirm(t("castConsent"))) return;
+      try {
+        localStorage.setItem(CONSENT_KEY, "1");
+      } catch {
+        /* private mode — asked again next time */
+      }
+    }
+    const room = Math.max(0, limit - list.length);
+    const take = [...files].slice(0, room);
+    if (files.length > room) toast(t("castFull"));
+    if (!take.length) return;
+    const first = String(user?.name ?? "").trim().split(/\s+/)[0];
+    setAdding(take.length);
+    let n = list.length;
+    for (const f of take) {
+      try {
+        const data = await toJpeg(f);
+        const name = n === 0 && first ? first.slice(0, 32) : t("castDefaultName", { n: n + 1 });
+        const r = await api<{ item: CastPerson }>("/cast", { body: { name, image: data, mime: "image/jpeg", consent: true } });
+        if (!r?.item) throw new Error(t("error"));
+        addLocal(r.item);
+        if (!selected.has(r.item.id) && selected.size < CAST_PICK_MAX) toggle(r.item.id);
+        n++;
+      } catch (e) {
+        const msg = (e as Error).message || t("castBadPhoto");
+        toast(msg);
+        reportError(`cast-save: ${msg}`);
+      }
+      setAdding((x) => Math.max(0, x - 1));
+    }
+    setAdding(0);
+    void loadCast(true);
+  };
+  const rename = async (p: CastPerson) => {
+    const name = window.prompt(t("castRenameHint"), p.name)?.trim().slice(0, 32);
+    if (!name || name === p.name) return;
+    renameLocal(p.id, name);
+    await api(`/cast/${p.id}`, { method: "PATCH", body: { name } }).catch(() => toast(t("error")));
+  };
   const row = (
     <div className="cast-row" aria-label={t("castTitle")}>
       <div className="cast-scroll">
@@ -172,21 +219,26 @@ export function CastRow({ big = false }: { big?: boolean }) {
                   </span>
                 )}
               </span>
-              <span className="cast-name">{p.name}</span>
             </button>
+            <button type="button" className="cast-name cast-name-btn" onClick={() => void rename(p)}>{p.name}</button>
             <button type="button" className="cast-x" aria-label={t("delete")} onClick={() => void removePerson(p, t("castDeleteConfirm"))}>
               <IconX size={10} />
             </button>
           </div>
         ))}
-        <button type="button" className="cast-chip add" onClick={() => setOpen(true)} aria-label={t("castAdd")}>
+        {Array.from({ length: adding }, (_, i) => (
+          <div key={`a${i}`} className="cast-item">
+            <span className="cast-chip"><span className="cast-face cast-loading" /></span>
+          </div>
+        ))}
+        <button type="button" className="cast-chip add" onClick={() => fileRef.current?.click()} aria-label={t("castAdd")}>
           <span className="cast-face">
             <IconPlus size={18} />
           </span>
           <span className="cast-name">{t("castAddPhoto")}</span>
         </button>
       </div>
-      {open && createPortal(<CastSheet onClose={() => setOpen(false)} />, document.body)}
+      <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { const f = e.target.files; void add(f).finally(() => { if (fileRef.current) fileRef.current.value = ""; }); }} />
     </div>
   );
   if (!big) return row;

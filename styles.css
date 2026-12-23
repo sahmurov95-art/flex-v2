@@ -3335,3 +3335,18 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .plus-sheet.ps-open .ps-tiles { display: none; }
 .ps-menu { margin-top: 8px; display: grid; gap: 2px; }
 .ps-menu .menu-item { width: 100%; }
+
+/* MY PEOPLE TILES like Claude's attachments (owner 2026-12-24 'yumru yox, Claude-dakı kimi'): rounded squares, white × on the corner */
+.cast-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.cast-chip { width: 64px; }
+.cast-face, .cast-chip .cast-face { width: 64px; height: 64px; border-radius: 16px; border: 0; background: var(--ios-fill, rgba(120,120,128,.24)); }
+.cast-face img { border-radius: 16px !important; }
+.cast-chip.on .cast-face { box-shadow: 0 0 0 2.5px #8b5cf6; }
+.cast-chip.add .cast-face { border: 1.5px dashed var(--border); }
+.cast-check { right: 4px; bottom: 4px; border: 0; }
+.cast-x { top: -6px; right: -6px; width: 22px; height: 22px; }
+.cast-name-btn { background: none; border: 0; padding: 0; color: var(--text-2); font: inherit; font-size: 11px; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cast-chip.add { min-width: 64px; }
+.cast-loading { background: linear-gradient(90deg, rgba(120,120,128,.16), rgba(139,92,246,.28), rgba(120,120,128,.16)); background-size: 200% 100%; animation: cast-load 1.1s linear infinite; }
+@keyframes cast-load { to { background-position: -200% 0; } }
+.cast-scroll { gap: 12px; padding-top: 8px; padding-right: 8px; }
