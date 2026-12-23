@@ -132,3 +132,28 @@ export const stills = (clip: Buffer, fractions = [0.1, 0.5, 0.9]) =>
     }
     return out;
   });
+
+/**
+ * Voice comment clean-up (owner 2026-12-23 'boşluqları kəs, ancaq səs qalsın'): cut the silence before and after the
+ * speech, shorten long pauses in the middle to ~0.3 s, even out the loudness, and turn the recording into MP3 —
+ * every phone plays it and Gemini reads it (it does not accept iPhone's audio/mp4 for transcription).
+ * Returns null when nothing but silence is left.
+ */
+export const cleanVoice = (audio: Buffer, inExt = "m4a") =>
+  withDir(async (dir) => {
+    const f = path.join(dir, `in.${inExt}`);
+    const out = path.join(dir, "out.mp3");
+    await fs.writeFile(f, audio);
+    const af =
+      "highpass=f=80," +
+      // leading silence + every pause longer than 0.25 s → ~0.45 s
+      "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.12:stop_periods=-1:stop_duration=0.25:stop_threshold=-40dB:stop_silence=0.2," +
+      // trailing silence (reverse, trim the start, reverse back)
+      "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.15,areverse," +
+      "dynaudnorm=f=150:g=15";
+    await run("ffmpeg", ["-v", "error", "-i", f, "-af", af, "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "64k", "-y", out], 60_000);
+    const buf = await fs.readFile(out);
+    if (buf.length < 2000) return null; // nothing but silence
+    const dur = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], 15_000).catch(() => "0")).trim()) || 0;
+    return dur < 0.4 ? null : { buf, secs: dur };
+  });

@@ -3166,3 +3166,8 @@ html.standalone.kb-open #root { top: 0; transform: translate3d(0, var(--vv-top, 
 .cast-block-head .faint { font-size: 12.5px; line-height: 1.35; }
 .cast-block .cast-row { padding: 6px 0 0; }
 .cast-block .cast-label { display: none; }
+
+/* Voice comments TikTok-style (owner 2026-12-23): name, then the voice chip on its own line, the transcript under it */
+.feed-cm-item > div > b { display: block; }
+.feed-cm-item .feed-cm-voice { margin-top: 5px; }
+.feed-cm-transcript { opacity: .92 !important; font-size: 14px !important; margin-top: 6px !important; }

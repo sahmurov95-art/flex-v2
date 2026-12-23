@@ -5,6 +5,8 @@
  * it (rule: never show one user's content to others without review). Likes and comments are per post.
  */
 import { aiBudgetOk } from "./server-billing.ts";
+import { recordError } from "./server-system.ts";
+import { cleanVoice } from "./server-videotools.ts";
 import express from "express";
 import type { Router } from "express";
 import { requireAdmin, requireUser } from "./server-auth.ts";
@@ -19,7 +21,7 @@ import { userFromToken } from "./server-auth.ts";
 import crypto from "node:crypto";
 import { ai, CHAT_MODELS, isRetryable, LANGUAGE_NAMES, modelAttempts } from "./server-ai.ts";
 import { recordAiUsage } from "./server-costs.ts";
-import { warmMedia } from "./server-media.ts";
+import { mediaBytesOfUrl, warmMedia } from "./server-media.ts";
 import { saveMedia } from "./server-store.ts";
 
 /** "Şərif Şahmurov" → "Şərif Ş." — a post shows the author's first name only. */
@@ -50,10 +52,30 @@ async function transcribeVoice(data: string, mimeType: string, userId: string): 
       recordAiUsage({ kind: "chat", model, input: m?.promptTokenCount ?? 0, output: m?.candidatesTokenCount ?? 0, userId });
       return (r.text ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
     } catch (err) {
-      if (!isRetryable(err)) break;
+      if (!isRetryable(err)) {
+        recordError("səsli-rəy-mətn", err);
+        break;
+      }
     }
   }
   return "";
+}
+
+/** One try per comment per process: clean the old recording (iPhone audio/mp4 → MP3) and write its transcript. */
+const backfilled = new Set<string>();
+async function backfillTranscript(id: string, url: string, userId: string): Promise<void> {
+  if (backfilled.has(id)) return;
+  backfilled.add(id);
+  try {
+    if (!(await aiBudgetOk(userId))) return;
+    const raw = await mediaBytesOfUrl(url);
+    if (!raw) return;
+    const clean = await cleanVoice(raw, "m4a").catch(() => null);
+    const text = clean ? await transcribeVoice(clean.buf.toString("base64"), "audio/mp3", userId) : "";
+    if (text) await q(`update feed_comments set text = $2 where id = $1 and text = ''`, [id, text]);
+  } catch (err) {
+    recordError("səsli-rəy-mətn", err);
+  }
 }
 
 export function feedRouter(): Router {
@@ -202,6 +224,8 @@ export function feedRouter(): Router {
         [req.params.messageId, lang]
       );
       res.json({ items: rows.map((x) => ({ id: x.id, text: x.text, at: x.created_at, edited: Boolean(x.edited_at), tr: x.tr, name: shortName(x.name), avatar: x.avatar_url, userId: x.user_id, audio: x.audio_url, secs: x.audio_secs })) });
+      // voice comments that have no transcript yet (older ones, or the first try failed) get one in the background
+      for (const x of rows.filter((x) => x.audio_url && !x.text && x.user_id).slice(0, 3)) void backfillTranscript(x.id, x.audio_url!, x.user_id!);
     })
   );
 
@@ -224,8 +248,22 @@ export function feedRouter(): Router {
         secs = Math.max(1, Math.min(60, Math.round(Number(req.body?.secs) || 1)));
         const post0 = await one<{ id: string }>(`select id from showcase where message_id = $1 and status = 'live'`, [req.params.messageId]);
         if (!post0) throw new HttpError(404, "Paylaşım tapılmadı.");
-        audioUrl = await saveMedia(uid(req), mime, audio);
-        if (!text && (await aiBudgetOk(uid(req)))) text = await transcribeVoice(audio, mime, uid(req));
+        // only the voice stays: silence cut, pauses shortened, MP3 (plays everywhere, Gemini can transcribe it)
+        let stored = audio;
+        let storedMime = mime;
+        try {
+          const ext = mime === "audio/webm" ? "webm" : mime === "audio/ogg" ? "ogg" : mime === "audio/mpeg" ? "mp3" : "m4a";
+          const clean = await cleanVoice(Buffer.from(audio, "base64"), ext);
+          if (!clean) throw new HttpError(400, "Səs eşidilmədi — yenidən yazın.");
+          stored = clean.buf.toString("base64");
+          storedMime = "audio/mpeg";
+          secs = Math.max(1, Math.min(60, Math.round(clean.secs)));
+        } catch (err) {
+          if (err instanceof HttpError) throw err;
+          recordError("səsli-rəy", err); // keep the raw recording rather than lose the comment
+        }
+        audioUrl = await saveMedia(uid(req), storedMime, stored);
+        if (!text && (await aiBudgetOk(uid(req)))) text = await transcribeVoice(stored, storedMime === "audio/mpeg" ? "audio/mp3" : storedMime, uid(req));
       }
       if (!text && !audioUrl) throw new HttpError(400, "Rəy boşdur.");
       const post = await one<{ id: string }>(`select id from showcase where message_id = $1 and status = 'live'`, [req.params.messageId]);
