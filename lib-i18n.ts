@@ -2770,6 +2770,9 @@ const normNum = (s: string) => s.trim().replace(/\d+/g, "{n}");
 export function localizeServer(msg: string | undefined | null, lang: string = currentLang()): string {
   if (!msg) return msg ?? "";
   if (lang === "az") return msg;
+  // an admin's raw reason rides along in [brackets]: translate the sentence, keep the reason as it is
+  const br = /^(.*?)(\s\[[\s\S]*\])$/.exec(msg);
+  if (br) return localizeServer(br[1], lang) + br[2];
   if (!azIndex) {
     azIndex = new Map();
     for (const [k, v] of Object.entries(az)) if (k.startsWith("srv")) azIndex.set(normNum(v), k as TKey);

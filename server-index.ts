@@ -1,3 +1,4 @@
+import { isAdminEmail } from "./server-config.ts";
 import { createRequire } from "node:module";
 import http from "http";
 import path from "path";
@@ -189,14 +190,17 @@ async function main() {
   app.use("/api", chatRouter());
   app.use("/api", (_req, res) => res.status(404).json({ error: "Tapılmadı." }));
 
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof HttpError) {
       res.status(err.status).json({ error: err.message, code: err.code });
       return;
     }
     console.error("[server]", err);
     recordError("server", err);
-    if (!res.headersSent) res.status(500).json({ error: "Server xətası. Yenidən cəhd edin." });
+    // Admins see the real reason in [brackets] (rendered small under the error card); everyone else the plain text.
+    const email = (req as Request & { user?: { email?: string } }).user?.email;
+    const detail = email && isAdminEmail(email) ? ` [${(err instanceof Error ? err.message : String(err)).slice(0, 300)}]` : "";
+    if (!res.headersSent) res.status(500).json({ error: `Server xətası. Yenidən cəhd edin.${detail}` });
   });
 
   // Embeddable voice client for partner sites (viviinn → Vi talks with Flex's voice).

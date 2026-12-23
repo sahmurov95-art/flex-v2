@@ -522,7 +522,7 @@ export function mediaRouter(): Router {
         res.json({ conversationId: conv.id, title: conv.title, message: msg, credits });
       } catch (err) {
         recordError("şəkil", err);
-        await spend.refund();
+        await spend.refund().catch((e) => recordError("şəkil-kredit", e));
         const e = toUserError(err);
         throw new HttpError(e.status, err instanceof Error && !e.code ? err.message : e.message, e.code);
       }
