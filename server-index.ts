@@ -10,7 +10,7 @@ import { assertConfig, config } from "./server-config.ts";
 import { migrate, q } from "./server-db.ts";
 import { enabledPartnerModels } from "./server-providers.ts";
 import { emailConfigured } from "./server-email.ts";
-import { appleConfigured, githubLoginConfigured, requireUser } from "./server-auth.ts";
+import { appleConfigured, githubLoginConfigured, requireUser, userFromToken } from "./server-auth.ts";
 import { creemPortalRouter } from "./server-creem.ts";
 import { getSettings, loadSettings } from "./server-settings.ts";
 import { authRouter } from "./server-auth.ts";
@@ -204,9 +204,17 @@ async function main() {
     console.error("[server]", err);
     recordError("server", err);
     // Admins see the real reason in [brackets] (rendered small under the error card); everyone else the plain text.
-    const email = (req as Request & { user?: { email?: string } }).user?.email;
-    const detail = email && isAdminEmail(email) ? ` [${(err instanceof Error ? err.message : String(err)).slice(0, 300)}]` : "";
-    if (!res.headersSent) res.status(500).json({ error: `Server xətası. Yenidən cəhd edin.${detail}` });
+    // (the error can happen before requireUser set req.user — e.g. a database hiccup while reading the session — so the
+    // token is looked up here once more; if that fails too, nobody gets the detail)
+    void (async () => {
+      let email = (req as Request & { user?: { email?: string } }).user?.email;
+      if (!email) {
+        const h = req.headers.authorization || "";
+        if (h.startsWith("Bearer ")) email = (await userFromToken(h.slice(7).trim()).catch(() => null))?.email;
+      }
+      const detail = email && isAdminEmail(email) ? ` [${(err instanceof Error ? err.message : String(err)).slice(0, 300)}]` : "";
+      if (!res.headersSent) res.status(500).json({ error: `Server xətası. Yenidən cəhd edin.${detail}` });
+    })();
   });
 
   // Embeddable voice client for partner sites (viviinn → Vi talks with Flex's voice).
