@@ -20,7 +20,8 @@ import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest, UserRow } from "./server-auth.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { fulfilPurchase, localGateways, priceOf } from "./server-gateways.ts";
-import { createCreemOrder, creemCheckout, creemUpgrade, ensureCreemWallet, creemConfigured, creemTestMode, creemWebhookRouter } from "./server-creem.ts";
+import { createCreemOrder, creemCheckout, creemUpgrade, ensureCreemWallet, creemConfigured, creemTestMode, creemWebhookRouter, creemChargeSaved, onWalletSpend, refreshCreemBalance } from "./server-creem.ts";
+import { notify } from "./server-push.ts";
 
 export type PlanId = "free" | "plus" | "pro" | "max" | "ultra";
 
@@ -70,6 +71,8 @@ export interface BillingSettings {
   plans: Plan[];
   packs: Pack[];
   team: TeamOffer;
+  /** Customers may switch on automatic credit top-ups (needs Creem card-on-file charges enabled by support@creem.io). */
+  autoTopup: boolean;
 }
 
 /*
@@ -184,6 +187,7 @@ const DEFAULTS: BillingSettings = {
     { id: "c1500", credits: 1500, priceUsd: 49.99, priceAzn: 85, priceId: "", enabled: true },
   ],
   team: { enabled: false, plusProduct: "", proProduct: "" },
+  autoTopup: false,
 };
 
 let cache: BillingSettings | null = null;
@@ -226,7 +230,7 @@ export async function getBilling(): Promise<BillingSettings> {
   });
   const packs = (row?.value?.packs ?? DEFAULTS.packs).map((p) => ({ ...DEFAULTS.packs[0], ...p }));
   const team = { enabled: false, plusProduct: "", proProduct: "", ...(row?.value?.team ?? {}) };
-  cache = { plans, packs, team };
+  cache = { plans, packs, team, autoTopup: Boolean(row?.value?.autoTopup) };
   return cache;
 }
 
@@ -274,7 +278,7 @@ export async function saveBilling(input: Partial<BillingSettings>): Promise<Bill
   const team = input.team
     ? { enabled: Boolean(input.team.enabled), plusProduct: productRef(input.team.plusProduct), proProduct: productRef(input.team.proProduct) }
     : cur.team;
-  cache = { plans, packs, team };
+  cache = { plans, packs, team, autoTopup: input.autoTopup === undefined ? cur.autoTopup : Boolean(input.autoTopup) };
   await q(`insert into settings (key, value) values ('billing', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify(cache)]);
   return cache;
 }
@@ -461,6 +465,81 @@ export async function recordPayment(p: {
   return Boolean(row); // false = already processed (webhook retry)
 }
 
+// ---------------------------------------------------------------------------
+// Customer's own automatic top-up (owner 2026-12-23 'fal kimi'): when the Creem wallet drops below the customer's
+// threshold, the saved card is charged for the chosen pack — never above the customer's monthly cap.
+// ---------------------------------------------------------------------------
+
+export interface AutoTopup {
+  on: boolean;
+  threshold: number; // credits
+  pack: string; // pack id
+  monthCap: number; // USD per month
+}
+const topupBusy = new Set<string>();
+
+export function cleanAutoTopup(v: unknown, packs: Pack[]): AutoTopup {
+  const o = (v && typeof v === "object" ? v : {}) as Partial<AutoTopup>;
+  const pack = packs.find((p) => p.id === o.pack && p.enabled && p.priceId) ?? packs.find((p) => p.enabled && p.priceId);
+  return {
+    on: Boolean(o.on),
+    threshold: Math.max(0, Math.min(5000, Math.round(Number(o.threshold) || 20))),
+    pack: pack?.id ?? "",
+    monthCap: Math.max(5, Math.min(1000, Math.round(Number(o.monthCap) || 50))),
+  };
+}
+
+/** USD charged by auto top-up this calendar month (payments booked with an 'auto:' ref). */
+async function autoTopupMonthUsd(userId: string): Promise<number> {
+  const [r] = await q<{ c: string }>(
+    "select coalesce(sum(amount_cents), 0)::text as c from payments where user_id = $1 and provider_ref like 'auto:%' and created_at >= date_trunc('month', now())",
+    [userId]
+  );
+  return Number(r?.c ?? 0) / 100;
+}
+
+export async function maybeAutoTopup(userId: string): Promise<void> {
+  if (topupBusy.has(userId)) return;
+  const b = await getBilling();
+  if (!b.autoTopup || !creemConfigured()) return;
+  const u = await one<{ creem_customer_id: string | null; creem_wallet_id: string | null; creem_credits: number; auto_topup: AutoTopup | null }>(
+    "select creem_customer_id, creem_wallet_id, creem_credits, auto_topup from users where id = $1",
+    [userId]
+  );
+  const cfg = u?.auto_topup ? cleanAutoTopup(u.auto_topup, b.packs) : null;
+  if (!u?.creem_customer_id || !u.creem_wallet_id || !cfg?.on || u.creem_credits >= cfg.threshold) return;
+  const pack = b.packs.find((p) => p.id === cfg.pack && p.enabled && p.priceId);
+  if (!pack) return;
+  const cents = Math.round(pack.priceUsd * 100);
+  topupBusy.add(userId);
+  try {
+    if ((await autoTopupMonthUsd(userId)) * 100 + cents > cfg.monthCap * 100) {
+      await q("update users set auto_topup_err = 'cap' where id = $1", [userId]);
+      return;
+    }
+    // One charge per 10-minute slot even if several generations cross the threshold at once.
+    const key = `auto:${userId}:${Math.floor(Date.now() / 600_000)}`;
+    const r = await creemChargeSaved({ customerId: u.creem_customer_id, productId: pack.priceId, amountCents: cents, credits: pack.credits, walletId: u.creem_wallet_id, key });
+    if (r.status === 201 || r.status === 202) {
+      await recordPayment({ userId, provider: "creem", ref: key, kind: "pack", item: pack.id, amountCents: cents, currency: "USD" });
+      await q("update users set auto_topup_err = null where id = $1", [userId]);
+      if (r.status === 201) await refreshCreemBalance(userId);
+      void notify(userId, `+${pack.credits} kredit`, `Avtomatik artırma: $${pack.priceUsd} kartınızdan çıxıldı.`, "/#/settings/credits").catch(() => {});
+    } else {
+      // Declined / not allowed: switch it off so the card is not tried again and again; the page shows why.
+      const err = r.code || `status ${r.status}`;
+      await q("update users set auto_topup = jsonb_set(coalesce(auto_topup, '{}'::jsonb), '{on}', 'false'), auto_topup_err = $2 where id = $1", [userId, err]);
+      void notify(userId, "Avtomatik artırma dayandı", "Kartdan ödəniş alınmadı. Ayarlar → Kreditlər bölməsinə baxın.", "/#/settings/credits").catch(() => {});
+      console.warn(`[billing] auto top-up ${userId} → ${err}`);
+    }
+  } catch (e) {
+    console.warn("[billing] auto top-up:", (e as Error).message);
+  } finally {
+    setTimeout(() => topupBusy.delete(userId), 60_000);
+  }
+}
+onWalletSpend((userId) => void maybeAutoTopup(userId));
+
 export async function revenueThisMonth(): Promise<number> {
   const [r] = await q<{ usd: string }>(
     `select coalesce(sum(amount_cents), 0)::text as usd from payments
@@ -561,6 +640,93 @@ export function billingRouter(): Router {
         credits: { left: adminPreview ? plan.monthlyCredits : u.credits + Number((u as { creem_credits?: number }).creem_credits ?? 0), monthly: plan.monthlyCredits, refillAt: new Date(refilled + 30 * 86_400_000).toISOString() },
         voice: { used: Math.round(Number(v?.m ?? 0) * 10) / 10, limit: plan.voiceMinutes, resetAt: monthReset.toISOString() },
       });
+    })
+  );
+
+  // Billing page like fal's (owner 2026-12-23): balance, plan + next payment, auto top-up, payment history, credit activity.
+  r.get(
+    "/account",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const b = await getBilling();
+      const u = await one<{
+        email: string; plan: string | null; plan_until: string | null; plan_period: string | null; plan_provider: string | null; plan_sub_id: string | null;
+        plan_canceled: boolean; credits: number; creem_credits: number; creem_customer_id: string | null; auto_topup: AutoTopup | null; auto_topup_err: string | null;
+      }>(
+        `select email, plan, plan_until, plan_period, plan_provider, plan_sub_id, plan_canceled, credits, creem_credits, creem_customer_id, auto_topup, auto_topup_err
+           from users where id = $1`,
+        [req.user!.id]
+      );
+      if (!u) throw new HttpError(404, "Tapılmadı.");
+      const plan = await planOf(u);
+      const active = plan.id !== "free" && u.plan_until && new Date(u.plan_until).getTime() > Date.now();
+      const yearly = (u.plan_period ?? "month") === "year";
+      const renews = Boolean(active && u.plan_provider === "creem" && u.plan_sub_id && !u.plan_canceled);
+      const [month] = await q<{ spent: number; images: number; videos: number }>(
+        `select coalesce(sum(credits), 0)::int as spent,
+                count(*) filter (where kind = 'image')::int as images,
+                count(*) filter (where kind in ('video', 'extend'))::int as videos
+           from usage_events where user_id = $1 and created_at >= date_trunc('month', now())
+            and kind in ('image', 'video', 'extend', 'image_refund', 'video_refund', 'extend_refund')`,
+        [req.user!.id]
+      );
+      const payments = await q<{ at: string; kind: string; item: string; cents: number; currency: string; auto: boolean }>(
+        `select created_at as at, kind, item, amount_cents as cents, currency, provider_ref like 'auto:%' as auto
+           from payments where user_id = $1 order by created_at desc limit 50`,
+        [req.user!.id]
+      );
+      const activity = await q<{ at: string; kind: string; credits: number }>(
+        `(select created_at as at, kind, -credits as credits from usage_events
+            where user_id = $1 and credits <> 0 and kind in ('image', 'video', 'extend', 'image_refund', 'video_refund', 'extend_refund'))
+         union all
+         (select created_at as at, 'reward_' || kind as kind, credits from reward_events where user_id = $1)
+         order by at desc limit 40`,
+        [req.user!.id]
+      );
+      const [cardBuy] = await q<{ n: number }>(
+        "select count(*)::int as n from payments where user_id = $1 and provider = 'creem' and kind = 'pack' and amount_cents > 0",
+        [req.user!.id]
+      );
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({
+        plan: {
+          id: plan.id,
+          name: plan.name,
+          period: yearly ? "year" : "month",
+          until: active ? u.plan_until : null,
+          renews,
+          canceled: Boolean(active && u.plan_canceled),
+          priceUsd: yearly ? plan.priceYearUsd : plan.priceMonthUsd,
+          monthlyCredits: plan.monthlyCredits,
+          manage: Boolean(u.creem_customer_id),
+        },
+        credits: { total: u.credits + u.creem_credits, local: u.credits, wallet: u.creem_credits },
+        month: { spent: Math.max(0, month?.spent ?? 0), images: month?.images ?? 0, videos: month?.videos ?? 0 },
+        payments,
+        activity,
+        autoTopup: {
+          available: b.autoTopup && creemConfigured(),
+          ...cleanAutoTopup(u.auto_topup, b.packs),
+          error: u.auto_topup_err,
+          spentMonthUsd: await autoTopupMonthUsd(req.user!.id),
+          cardSaved: (cardBuy?.n ?? 0) > 0,
+        },
+        packs: b.packs.filter((p) => p.enabled && p.priceId).map((p) => ({ id: p.id, credits: p.credits, priceUsd: p.priceUsd })),
+      });
+    })
+  );
+
+  r.put(
+    "/autotopup",
+    requireUser,
+    ah(async (req: AuthedRequest, res) => {
+      const b = await getBilling();
+      if (!b.autoTopup) throw new HttpError(403, "Avtomatik artırma hələ aktiv deyil.");
+      const cfg = cleanAutoTopup(req.body ?? {}, b.packs);
+      if (cfg.on && !cfg.pack) throw new HttpError(400, "Bu seçim hələ satışda deyil.");
+      await q("update users set auto_topup = $2, auto_topup_err = null where id = $1", [req.user!.id, JSON.stringify(cfg)]);
+      if (cfg.on) void maybeAutoTopup(req.user!.id);
+      res.json({ autoTopup: cfg });
     })
   );
 

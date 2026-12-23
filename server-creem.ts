@@ -114,6 +114,33 @@ async function creemPost(path: string, body: unknown): Promise<{ ok: boolean; st
   return { ok: res.ok, status: res.status, data };
 }
 
+/**
+ * Charges the customer's saved card (Creem card-on-file, needs support@creem.io to switch it on) for a credit pack and
+ * puts the credits into the wallet. 201 = paid + granted, 202 = still processing, 402/422 = declined / not allowed.
+ */
+export async function creemChargeSaved(p: { customerId: string; productId: string; amountCents: number; credits: number; walletId: string; key: string }): Promise<{ status: number; code: string; ref: string }> {
+  try {
+    const res = await fetch(`${apiBase()}/v1/customers/${encodeURIComponent(p.customerId)}/charge`, {
+      method: "POST",
+      headers: { "x-api-key": env("CREEM_API_KEY"), "Content-Type": "application/json", "Idempotency-Key": p.key },
+      body: JSON.stringify({ product_id: p.productId, currency: "USD", amount: p.amountCents, credits: { amount: String(p.credits), account_id: p.walletId } }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const code = String(data.code ?? data.error ?? data.message ?? "").slice(0, 80);
+    const ref = String(data.id ?? data.transaction_id ?? data.order_id ?? "");
+    return { status: res.status, code, ref };
+  } catch (e) {
+    return { status: 0, code: (e as Error).message.slice(0, 80), ref: "" };
+  }
+}
+
+/** Called after every successful wallet debit (server-billing hooks its auto top-up here — avoids an import cycle). */
+let walletSpendHook: ((userId: string) => void) | null = null;
+export function onWalletSpend(fn: (userId: string) => void) {
+  walletSpendHook = fn;
+}
+
 /** Move an existing Creem subscription to another plan product (prorated charge now). Never a second subscription. */
 export async function creemUpgrade(subId: string, productId: string): Promise<void> {
   const r = await creemPost(`/v1/subscriptions/${encodeURIComponent(subId)}/upgrade`, { product_id: productId, update_behavior: "proration-charge-immediately" });
@@ -220,6 +247,11 @@ export async function spendGeneration(
         [cost, userId]
       );
       await q("insert into usage_events (user_id, kind, credits, moderation_id) values ($1, $2, $3, $4)", [userId, kind, cost, modId]);
+      try {
+        walletSpendHook?.(userId);
+      } catch {
+        /* auto top-up must never break a generation */
+      }
       return {
         via: "creem" as const,
         credits: (left?.credits ?? 0) + (left?.creem_credits ?? 0),
@@ -311,6 +343,7 @@ export function creemWebhookRouter(h: {
             const portal = subId ? "/api/billing/creem/portal" : undefined;
             void customerId;
             await h.fulfil(order, "creem", { subId, portal });
+            if (subId) await q("update users set plan_canceled = false where id = $1", [order.user_id]);
           }
           // Creem puts the credits into the wallet; make sure we know the wallet and its balance.
           await ensureCreemWallet(order.user_id);
@@ -336,6 +369,7 @@ export function creemWebhookRouter(h: {
             });
           }
         }
+        if (user) await q("update users set plan_canceled = false where id = $1", [user.id]); // a renewal was paid → it renews
         if (user && end && !Number.isNaN(end.getTime())) {
           const extended = await h.extendTo(user.id, end, subId);
           if (extended && o.last_transaction?.amount_paid) {
@@ -384,7 +418,12 @@ export function creemWebhookRouter(h: {
         }
         console.warn(`[creem] ${ev.eventType} ${subId || orderRef} → ${user ? "plan closed" : "no matching user"}`);
       }
-      // subscription.canceled / expired: nothing to do now — the plan simply runs until plan_until.
+      else if (ev.eventType === "subscription.canceled" || ev.eventType === "subscription.scheduled_cancel") {
+        // The plan still runs until plan_until; the billing page now says 'cancelled, ends on …' instead of 'next payment'.
+        const subId = String(o.id ?? "");
+        if (subId) await q("update users set plan_canceled = true where plan_sub_id = $1", [subId]);
+      }
+      // subscription.expired: nothing to do now — the plan simply runs until plan_until.
       res.json({ ok: true });
     } catch (e) {
       console.warn("[creem] webhook:", (e as Error).message);

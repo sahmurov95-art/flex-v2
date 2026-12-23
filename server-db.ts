@@ -120,6 +120,10 @@ alter table usage_events add column if not exists moderation_id text;
 alter table users add column if not exists creem_customer_id text;
 alter table users add column if not exists creem_wallet_id text;
 alter table users add column if not exists creem_credits integer not null default 0;
+-- Billing page (owner 2026-12-23 'fal kimi'): cancelled-but-running subscription + customer's own auto top-up settings.
+alter table users add column if not exists plan_canceled boolean not null default false;
+alter table users add column if not exists auto_topup jsonb;
+alter table users add column if not exists auto_topup_err text;
 -- Knowledge base: opt-in training set (no user ids) + admin/learned knowledge (learned = pending until approved).
 alter table users add column if not exists improve_opt_in boolean not null default false;
 create table if not exists training_examples (

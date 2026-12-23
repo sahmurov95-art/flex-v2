@@ -3263,3 +3263,27 @@ html.sb-moving .topbar-pill .icon-btn { background: transparent !important; }
 html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .cast-x:active { opacity: .55; }
 .cast-scroll { padding-top: 6px; }
+
+/* Billing page like fal's (owner 2026-12-23) — ui-Billing.tsx */
+.billing { display: grid; gap: 10px; margin-bottom: 22px; }
+.billing .settings-label { margin-top: 12px; }
+.bl-small { font-size: 13px; line-height: 1.45; }
+.bl-balance .credit-amount { margin: 4px 0 10px; }
+.bl-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.bl-chip { font-size: 12.5px; padding: 5px 10px; border-radius: 999px; background: rgba(139, 92, 246, 0.16); color: #b9a2ff; }
+[data-theme="light"] .bl-chip { color: #6d3fe0; }
+.bl-line { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13.5px; flex-wrap: wrap; }
+.bl-plan-name { font-weight: 650; font-size: 17px; margin-bottom: 4px; }
+.bl-auto { display: grid; gap: 10px; }
+.bl-field { display: grid; gap: 5px; font-size: 13px; color: var(--text-2); }
+.bl-note { font-size: 13px; padding: 9px 11px; border-radius: 12px; background: var(--ios-fill, rgba(120, 120, 128, 0.18)); }
+.bl-err { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+.bl-list { display: grid; gap: 0; padding-top: 6px; padding-bottom: 6px; }
+.bl-item { display: grid; grid-template-columns: 62px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.bl-item:last-of-type { border-bottom: 0; }
+.bl-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-amt { font-variant-numeric: tabular-nums; font-weight: 600; }
+.bl-amt.neg { color: var(--text-2); }
+.bl-amt.pos { color: #34c759; }
+.bl-more { margin-top: 8px; justify-self: start; }
+.bl-link { justify-self: start; background: none; border: 0; padding: 6px 0; color: var(--text-2); text-decoration: underline; font-size: 13px; cursor: pointer; }

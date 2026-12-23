@@ -5,6 +5,7 @@ import { useApp } from "./state";
 import { IconCheck, IconZap } from "./ui-Icons";
 import { ShowcaseStrip } from "./ui-Showcase";
 import { isIosApp } from "./lib-native";
+import { BillingPanel } from "./ui-Billing";
 
 export interface PublicPlan {
   id: "free" | "plus" | "pro" | "max" | "ultra";
@@ -107,43 +108,15 @@ export function PlansSection() {
     }
   };
 
-  const current = cat?.plans.find((p) => p.id === (user?.plan ?? "free"));
   const p = config?.pricing;
-  const until = user?.planUntil && user.plan !== "free" ? new Date(user.planUntil).toLocaleDateString() : null;
 
   return (
     <div className="plans">
-      <div className="credit-hero">
-        <div className="faint" style={{ fontSize: 13 }}>{t("stBalance")}</div>
-        <div className="credit-amount">
-          <IconZap size={26} /> {user?.credits ?? 0}
-        </div>
-        <div className="faint" style={{ fontSize: 13 }}>
-          Plan: <strong style={{ color: "var(--text)" }}>{current?.name ?? "Pulsuz"}</strong>
-          {until ? ` · ${t("planUntil", { d: until })}` : ""}
-          {current && current.monthlyCredits > 0 ? ` · ${t("planMonthlyCredits", { n: current.monthlyCredits })}` : ""}
-        </div>
-        {user?.planPortal && (
-          <a
-            className="btn btn-secondary"
-            href={user.planPortal}
-            target="_blank"
-            rel="noreferrer"
-            style={{ marginTop: 10 }}
-            onClick={(e) => {
-              // Creem: the portal link is short-lived, so ask the server for a fresh one.
-              if (!user.planPortal?.startsWith("/api/")) return;
-              e.preventDefault();
-              const win = window.open("", "_blank");
-              api<{ url: string }>(user.planPortal.replace(/^\/api/, ""))
-                .then((r) => (win ? (win.location.href = r.url) : (window.location.href = r.url)))
-                .catch(() => win?.close());
-            }}
-          >
-            {t("manageSub")}
-          </a>
-        )}
-      </div>
+      <BillingPanel
+        planNames={Object.fromEntries((cat?.plans ?? []).map((pl) => [pl.id, pl.name]))}
+        onBuyCredits={() => document.getElementById("packs")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        onChangePlan={() => document.getElementById("plans-grid")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      />
 
       {isIosApp() ? (
         // App Store 3.1.1: no outside purchase buttons or links inside the iPhone app.
@@ -165,7 +138,7 @@ export function PlansSection() {
             </button>
           </div>
 
-          <div className="plan-grid">
+          <div className="plan-grid" id="plans-grid">
             {cat.plans.filter((pl) => !yearly || pl.id === "free" || pl.priceYearUsd > 0 || pl.priceYearAzn > 0).map((pl) => {
               const isCurrent = pl.id === (user?.plan ?? "free");
               const usd = yearly ? pl.priceYearUsd : pl.priceMonthUsd;
@@ -205,7 +178,7 @@ export function PlansSection() {
 
           {cat.packs.length > 0 && (
             <>
-              <div className="settings-label" style={{ marginTop: 26 }}>{t("extraPacks")}</div>
+              <div className="settings-label" id="packs" style={{ marginTop: 26 }}>{t("extraPacks")}</div>
               <div className="pack-grid">
                 {cat.packs.map((pk) => (
                   <button

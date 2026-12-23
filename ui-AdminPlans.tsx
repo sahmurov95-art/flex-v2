@@ -35,7 +35,7 @@ interface TeamOffer {
   proProduct: string;
 }
 interface State {
-  settings: { plans: Plan[]; packs: Pack[]; team?: TeamOffer };
+  settings: { plans: Plan[]; packs: Pack[]; team?: TeamOffer; autoTopup?: boolean };
   creem?: boolean;
   creemTest?: boolean;
   subscribers: { plus: number; pro: number; max?: number; ultra?: number };
@@ -60,6 +60,7 @@ export function AdminPlans() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [team, setTeam] = useState<TeamOffer>({ enabled: false, plusProduct: "", proProduct: "" });
+  const [autoTopup, setAutoTopup] = useState(false);
   const [grant, setGrant] = useState({ email: "", plan: "plus", months: 1 });
 
   const load = () =>
@@ -69,6 +70,7 @@ export function AdminPlans() {
         setPlans(r.settings.plans);
         setPacks(r.settings.packs);
         if (r.settings.team) setTeam(r.settings.team);
+        setAutoTopup(Boolean(r.settings.autoTopup));
       })
       .catch((e) => toast((e as Error).message));
   useEffect(() => {
@@ -77,7 +79,7 @@ export function AdminPlans() {
 
   const save = async () => {
     try {
-      await api("/billing/admin", { method: "PUT", body: { plans, packs, team } });
+      await api("/billing/admin", { method: "PUT", body: { plans, packs, team, autoTopup } });
       toast("Yadda saxlanıldı");
       load();
     } catch (e) {
@@ -211,6 +213,15 @@ export function AdminPlans() {
         <input className="input" value={team.proProduct} onChange={(e) => setTeam((x) => ({ ...x, proProduct: e.target.value }))} placeholder="Komanda Pro — Product ID (prod_…)" />
         <label className="faint" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
           <input type="checkbox" checked={team.enabled} onChange={(e) => setTeam((x) => ({ ...x, enabled: e.target.checked }))} /> satışda (Ayarlar → Komanda-da görünür)
+        </label>
+      </div>
+      <h3>Müştərinin avtomatik kredit artırması</h3>
+      <div className="settings-card" style={{ display: "grid", gap: 8 }}>
+        <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+          Müştəri Ayarlar → Kreditlər-də özü açır: kreditlər seçdiyi həddən aşağı düşəndə seçdiyi paket kartından avtomatik alınır (aylıq maksimumu özü qoyur). Əvvəlcə <b>support@creem.io</b>-ya yazıb “card-on-file charges” açdırın və paket məhsullarında <b>Auto top-ups</b>-ı yandırın (həddi boş saxlayın — həddi Flex özü yoxlayır). Creem icazə verməmiş bunu açmayın.
+        </p>
+        <label className="faint" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
+          <input type="checkbox" checked={autoTopup} onChange={(e) => setAutoTopup(e.target.checked)} /> müştərilərə göstər
         </label>
       </div>
       <button className="btn btn-primary" style={{ marginTop: 14 }} onClick={save}>
