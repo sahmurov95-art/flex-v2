@@ -134,10 +134,18 @@ if (standalone) {
   });
   vv?.addEventListener("scroll", syncSoon);
   // iOS sometimes reports the keyboard a moment after focus without a resize event.
-  document.addEventListener("focusin", () => {
+  // The keyboard slides up over ~0.5 s and iOS sometimes reports its final size late or without a resize event —
+  // the box then stayed hidden behind the keyboard on some taps (owner 2026-12-24 'iki cürə açılır'). So after a
+  // focus we re-check every frame for 1.6 s (sync writes nothing when nothing changed, so this is cheap).
+  let watchUntil = 0;
+  let watching = 0;
+  const watch = () => {
     sync();
-    setTimeout(sync, 80);
-    setTimeout(sync, 350);
+    watching = performance.now() < watchUntil ? requestAnimationFrame(watch) : 0;
+  };
+  document.addEventListener("focusin", () => {
+    watchUntil = performance.now() + 1600;
+    if (!watching) watching = requestAnimationFrame(watch);
   });
   window.addEventListener("resize", sync);
   document.addEventListener("focusout", () => setTimeout(heal, 140));
