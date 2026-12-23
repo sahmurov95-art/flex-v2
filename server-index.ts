@@ -281,18 +281,19 @@ async function main() {
     const lang = req.query.lang === "en" ? "en" : "az";
     const b = await getBilling().catch(() => null);
     const en = lang === "en";
+    const pr = getSettings().pricing;
     const usd = (n: number) => (n > 0 ? `$${n}` : en ? "Free" : "Pulsuz");
     const rows = (b?.plans ?? [])
       .filter((p) => p.enabled)
       .map(
         (p) =>
-          `| **${p.name}** | ${usd(p.priceMonthUsd)}${p.priceMonthUsd ? (en ? " / month" : " / ay") : ""} | ${p.priceYearUsd ? `$${p.priceYearUsd}${en ? " / year" : " / il"}` : "—"} | ${p.dailyMessages} | ${p.monthlyCredits} |`
+          `| **${p.name}** | ${usd(p.priceMonthUsd)}${p.priceMonthUsd ? (en ? " / month" : " / ay") : ""} | ${p.priceYearUsd ? `$${p.priceYearUsd}${en ? " / year" : " / il"}` : "—"} | ${p.monthlyCredits} |`
       )
       .join("\n");
     const packs = (b?.packs ?? []).filter((p) => p.enabled).map((p) => `| ${p.credits} ${en ? "credits" : "kredit"} | $${p.priceUsd} |`).join("\n");
     const body = en
-      ? `Flex is an AI assistant: chat, images, short videos, code and document analysis. Start free; upgrade any time.\n\n## Plans\n\n| Plan | Monthly | Yearly | Messages / day | Credits / month |\n|---|---|---|---|---|\n${rows}\n\nCredits are used for images (3 credits each) and videos. Paid plans renew automatically and can be cancelled at any time in Settings.\n\n## Credit packs (one-time)\n\n| Pack | Price |\n|---|---|\n${packs}\n\nPrices are in USD; local taxes (VAT) may be added at checkout. Payments are processed by Creem (creem.io), our Merchant of Record. See the [Refund policy](/refund-policy?lang=en) and [Terms](/terms?lang=en).\n\n[Start free →](/)`
-      : `Flex süni intellekt köməkçisidir: söhbət, şəkil, qısa video, kod və sənəd təhlili. Pulsuz başlayın, istədiyiniz vaxt keçin.\n\n## Planlar\n\n| Plan | Aylıq | İllik | Mesaj / gün | Kredit / ay |\n|---|---|---|---|---|\n${rows}\n\nKreditlər şəkil (hər biri 3 kredit) və video üçün istifadə olunur. Pullu planlar avtomatik yenilənir və istənilən vaxt Ayarlardan ləğv edilə bilər.\n\n## Kredit paketləri (birdəfəlik)\n\n| Paket | Qiymət |\n|---|---|\n${packs}\n\nQiymətlər ABŞ dolları ilədir; ödəniş zamanı yerli vergi (ƏDV) əlavə oluna bilər. Ödənişləri satıcı (Merchant of Record) kimi Creem (creem.io) emal edir. [Geri qaytarma siyasəti](/refund-policy) və [Şərtlər](/terms).\n\n[Pulsuz başla →](/)`;
+      ? `Flex is an AI assistant: chat, images, short videos, code and document analysis. Start free; upgrade any time.\n\n## Plans\n\n| Plan | Monthly | Yearly | Credits / month |\n|---|---|---|---|\n${rows}\n\nCredits are used for images (${pr.imageCreditCost} credits each) and videos (${pr.videoCreditCost} credits per 5 seconds). Chat has rolling 5-hour and weekly usage limits that grow with the plan. Paid plans renew automatically and can be cancelled at any time in Settings.\n\n## Credit packs (one-time)\n\n| Pack | Price |\n|---|---|\n${packs}\n\nPrices are in USD; local taxes (VAT) may be added at checkout. Payments are processed by Creem (creem.io), our Merchant of Record. See the [Refund policy](/refund-policy?lang=en) and [Terms](/terms?lang=en).\n\n[Start free →](/)`
+      : `Flex süni intellekt köməkçisidir: söhbət, şəkil, qısa video, kod və sənəd təhlili. Pulsuz başlayın, istədiyiniz vaxt keçin.\n\n## Planlar\n\n| Plan | Aylıq | İllik | Kredit / ay |\n|---|---|---|---|\n${rows}\n\nKreditlər şəkil (hər biri ${pr.imageCreditCost} kredit) və video (hər 5 saniyəsi ${pr.videoCreditCost} kredit) üçün istifadə olunur. Söhbətin 5 saatlıq və həftəlik istifadə limitləri plana görə artır. Pullu planlar avtomatik yenilənir və istənilən vaxt Ayarlardan ləğv edilə bilər.\n\n## Kredit paketləri (birdəfəlik)\n\n| Paket | Qiymət |\n|---|---|\n${packs}\n\nQiymətlər ABŞ dolları ilədir; ödəniş zamanı yerli vergi (ƏDV) əlavə oluna bilər. Ödənişləri satıcı (Merchant of Record) kimi Creem (creem.io) emal edir. [Geri qaytarma siyasəti](/refund-policy) və [Şərtlər](/terms).\n\n[Pulsuz başla →](/)`;
     const title = en ? "Pricing" : "Qiymətlər";
     const other = en ? `<a href="/pricing">Azərbaycanca</a>` : `<a href="/pricing?lang=en">English</a>`;
     res.setHeader("Cache-Control", "public, max-age=600");

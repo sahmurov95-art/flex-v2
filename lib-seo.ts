@@ -91,14 +91,14 @@ export function llmsTxt(): string {
 ${SEO.mission}
 
 ## Capabilities
-- AI video: cinematic clips from text or a photo, up to 1080p, 5 or 10 seconds, 16:9 or 9:16 (Veo, Runway engines).
-- AI images & design: text-to-image in 5 aspect ratios; edit an uploaded photo by describing the change; Studio (Flux) engine.
+- AI video: clips with fitting sound from text or a photo, 5 or 10 seconds and extendable up to 30 seconds, 16:9 or 9:16, up to 1080p (Meta Muse Video 2, Google and Runway engines); put your own saved people (with consent) into videos and pictures.
+- AI images & design: text-to-image in 5 aspect ratios; edit an uploaded photo by describing the change (Meta Muse Image 2, Google and FLUX engines).
 - Code & app builder: write and debug code; live preview of HTML/JS web pages; Python analysis with charts; GitHub changes.
 - Text, research & voice: web research with sources, document analysis, PDF/Word/Excel/PowerPoint output, translation, live voice mode with 8 voices, text-to-speech.
 - One workspace with Text / Image / Video / Code modes; projects, memory, scheduled tasks, share links.
 
 ## Plans
-- Free plan; paid plans billed monthly or yearly. Details: ${SEO.url}/pricing
+- Free plan (chat); paid plans billed monthly or yearly add images, video and code mode, with rolling 5-hour and weekly chat limits. Details: ${SEO.url}/pricing
 
 ## Company
 - Founder: ${SEO.founder} (sole proprietor), Baku, Azerbaijan. Founded ${SEO.foundingYear}.

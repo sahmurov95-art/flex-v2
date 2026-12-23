@@ -391,7 +391,12 @@ export function creemWebhookRouter(h: {
           "select id from users where (creem_customer_id = $1 and $1 <> '') or (creem_wallet_id = $2 and $2 <> '') limit 1",
           [cust, acct]
         );
-        if (user) await refreshCreemBalance(user.id);
+        if (user) {
+          // Creem may deliver product credits into its own "AI generation" account: if the grant names a different
+          // account for this customer, follow it so the balance and debits use the account that really holds the credits.
+          if (acct.startsWith("cca_")) await q("update users set creem_wallet_id = $1 where id = $2 and coalesce(creem_wallet_id, '') <> $1", [acct, user.id]);
+          await refreshCreemBalance(user.id);
+        }
       }
       else if (ev.eventType === "refund.created" || ev.eventType === "dispute.created") {
         // Money went back to the buyer (refund) or the bank opened a chargeback: the paid plan ends now, and the
