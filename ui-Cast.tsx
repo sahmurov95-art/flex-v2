@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./lib-api";
+import { reportError } from "./lib-errors";
 import { useApp, useDismiss } from "./state";
 import { IconCheck, IconPlus, IconTrash, IconX } from "./ui-Icons";
 
@@ -211,6 +212,7 @@ function CastSheet({ onClose }: { onClose: () => void }) {
   const [photos, setPhotos] = useState<Array<{ key: string; data: string; preview: string; name: string }>>([]);
   const [agree, setAgree] = useState(consentGiven);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const room = Math.max(0, limit - list.length - photos.length);
 
   const defaultName = (i: number) => {
@@ -222,19 +224,30 @@ function CastSheet({ onClose }: { onClose: () => void }) {
   const upload = async (items: typeof photos) => {
     if (!items.length) return;
     setBusy(true);
+    setErr("");
     let done = 0;
     const left: typeof photos = [];
     for (const p of items) {
+      if (!p.name.trim()) {
+        left.push(p);
+        setErr(t("castNameMissing"));
+        continue;
+      }
       try {
         const r = await api<{ item: CastPerson }>("/cast", { body: { name: p.name.trim(), image: p.data, mime: "image/jpeg", consent: true } });
         if (r?.item) addLocal(r.item); // visible at once, even if the reload below is slow or answered from a cache
+        else throw new Error(t("error"));
         done++;
       } catch (e) {
+        // a failed photo stays in the list with the reason under it and a Save button to try again
         left.push(p);
-        toast((e as Error).message);
+        const msg = (e as Error).message || t("error");
+        setErr(msg);
+        reportError(`cast-save: ${msg}`);
       }
     }
-    setPhotos(left);
+    // keep the rows that are still waiting (merge: photos added while saving stay too)
+    setPhotos((cur) => [...left, ...cur.filter((c) => !items.some((i) => i.key === c.key))]);
     setBusy(false);
     void loadCast(true);
     if (done) toast(done > 1 ? t("castSavedN", { n: done }) : t("castSaved"));
@@ -340,6 +353,12 @@ function CastSheet({ onClose }: { onClose: () => void }) {
               </label>
             )}
             {busy && <p className="faint cast-saving">{t("castSaving")}</p>}
+            {!busy && err && <p className="cast-err">{err}</p>}
+            {!busy && agree && photos.length > 0 && (
+              <button type="button" className="btn-primary" onClick={() => void upload(photos)}>
+                {photos.length > 1 ? t("castSaveN", { n: photos.length }) : t("castSave")}
+              </button>
+            )}
           </div>
         ) : (
           <p className="faint">{t("castFull")}</p>

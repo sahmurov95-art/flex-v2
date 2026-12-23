@@ -3301,3 +3301,4 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .cast-card .cast-name-edit:focus { outline: none; background: var(--ios-fill, rgba(120,120,128,.24)); }
 .cast-rename-hint { margin: 0 0 6px; font-size: 12px; }
 .cast-saving { margin: 4px 0 0; font-size: 13px; }
+.cast-err { margin: 6px 0 0; font-size: 13px; color: #ff6b6b; }
