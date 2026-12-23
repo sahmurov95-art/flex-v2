@@ -66,23 +66,23 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
     if (!v || !cover) return;
     let id = 0;
     let gone = false;
+    // Once a real picture has shown, the cover stays away (until the file is detached): bringing it back for every
+    // dark scene or loop start made the card flash between cover and video = the 'trembling' (owner 2026-12-23).
     const check = () => {
+      if (movingRef.current) return;
       const t = v.currentTime;
-      if (t > 3.2) {
-        if (!movingRef.current) setMoving(true);
-        return;
-      }
+      if (t > 3.2) return setMoving(true);
       if (t < 0.12) return;
       const y = frameLuma(v);
-      const lit = y === null || y >= 22;
-      if (lit !== movingRef.current) setMoving(lit);
+      if (y === null || y >= 22) setMoving(true);
     };
     const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
     if (rvfc) {
       const tick = () => {
         if (gone) return;
         check();
-        id = rvfc.call(v, tick);
+        if (!movingRef.current) id = rvfc.call(v, tick); // stop watching frames once the picture is up
+
       };
       id = rvfc.call(v, tick);
       return () => {
