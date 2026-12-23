@@ -3302,3 +3302,16 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .cast-rename-hint { margin: 0 0 6px; font-size: 12px; }
 .cast-saving { margin: 4px 0 0; font-size: 13px; }
 .cast-err { margin: 6px 0 0; font-size: 13px; color: #ff6b6b; }
+/* Attachments like Claude's app (owner 2026-12-23 'Claude-da şəkil əlavəsi — eyni o dizayn'): big rounded photo tiles
+   in a row inside the text box, a white round × on the tile's top-right corner. */
+.composer-attachments { gap: 10px; padding: 12px 12px 2px; overflow-x: auto; scrollbar-width: none; }
+.composer-attachments::-webkit-scrollbar { display: none; }
+.composer-attachments .attachment:not(.file) { width: 96px; height: 96px; flex: none; border-radius: 18px; border: 0; background: var(--bg-elev); }
+.composer-attachments .attachment > button { top: 7px; right: 7px; width: 28px; height: 28px; background: #fff !important; color: #000 !important; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.composer-attachments .attachment.file > button { top: -8px; right: -8px; }
+.composer-attachments .attachment > button svg { width: 14px; height: 14px; stroke-width: 2.6; }
+/* My people: a picked photo waiting to be saved = the same tile, its × sits on the photo */
+.cast-new { position: relative; }
+.cast-new img { width: 72px; height: 72px; border-radius: 16px; }
+.cast-new .icon-btn { position: absolute; left: 48px; top: -6px; width: 26px; height: 26px; min-width: 0; padding: 0; border-radius: 50%; background: #fff !important; color: #000 !important; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.cast-x, html[data-theme="light"] .cast-x { background: #fff; color: #000; border-color: transparent; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
