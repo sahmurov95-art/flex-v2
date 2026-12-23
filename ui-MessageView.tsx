@@ -584,7 +584,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
                 <div className="media-card fixed" style={mediaBox(m.meta?.aspectRatio ?? vidAr, "16:9")}>
                   <InlineVideo
                     src={m.media_url}
-                    poster={m.media_url.startsWith("/api/media/") ? `${m.media_url}/poster` : undefined}
+                    poster={m.media_url.startsWith("/api/media/") ? `${m.media_url}/poster?v=2` : undefined}
                     controls
                     onMeta={(v) => {
                       setVidLen(v.duration || 0);

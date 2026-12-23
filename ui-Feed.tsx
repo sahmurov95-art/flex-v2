@@ -80,7 +80,7 @@ function Avatar({ name, src, size = 44 }: { name?: string | null; src?: string |
   return <span className="feed-ava" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>{name[0]}</span>;
 }
 
-const poster = (src: string) => (src.startsWith("/api/media/") ? `${src}/poster` : undefined);
+const poster = (src: string) => (src.startsWith("/api/media/") ? `${src}/poster?v=2` : undefined);
 // ---- one video pool for the whole app (owner 2026-12-22 'TikTok kimi, fırlamamışdan açılsın') ----
 // 4 <video> elements created once and reused by every Feed: current + next 2 + previous. They survive closing the
 // feed (paused, detached, file kept), so the Lent's first clips can start loading on Explore — before the swipe —

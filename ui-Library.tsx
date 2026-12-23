@@ -80,7 +80,7 @@ export function LibraryPage({ onNavigate }: { onNavigate: (path: string) => void
                 <img src={i.media_url} alt="" loading="lazy" decoding="async" />
               ) : (
                 <>
-                  <img src={`${i.media_url}/poster`} alt="" loading="lazy" decoding="async" onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")} />
+                  <img src={`${i.media_url}/poster?v=2`} alt="" loading="lazy" decoding="async" onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")} />
                   <span className="lib-badge">
                     <IconVideo size={13} />
                   </span>
@@ -218,7 +218,7 @@ export function Viewer({
         ) : pos === 0 ? (
           <video src={it.media_url} controls autoPlay playsInline />
         ) : (
-          <img src={`${it.media_url}/poster`} alt="" draggable={false} />
+          <img src={`${it.media_url}/poster?v=2`} alt="" draggable={false} />
         )}
       </div>
     ) : null;

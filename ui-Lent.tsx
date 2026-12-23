@@ -25,7 +25,7 @@ export function prefetchLent(clips = true) {
     pre[tab] = api<{ items: FeedPost[] }>(`/feed/list?tab=${tab}&offset=0`)
       .then((r) => {
         got[tab] = { at: Date.now(), items: r.items };
-        for (const p of r.items.slice(0, 3)) if (p.media_url.startsWith("/api/media/")) new Image().src = `${p.media_url}/poster`;
+        for (const p of r.items.slice(0, 3)) if (p.media_url.startsWith("/api/media/")) new Image().src = `${p.media_url}/poster?v=2`;
         // the first two 'Sənin üçün' clips start loading into the shared video pool — the Lent opens playing
         if (clips && tab === "foryou") preloadFeedClips(r.items.slice(0, 4).map((p) => p.media_url));
         return r.items;

@@ -617,7 +617,7 @@ export function ExploreHome({
 
 /** Card video that plays only while on screen (several autoplaying videos made phones stutter). */
 function LazyVideo({ src }: { src: string }) {
-  return <InlineVideo src={src} poster={src.startsWith("/api/media/") ? `${src}/poster` : undefined} />;
+  return <InlineVideo src={src} poster={src.startsWith("/api/media/") ? `${src}/poster?v=2` : undefined} />;
 }
 
 /** A labelled row of tappable choices (all options visible — owner: a hidden select read as "no 10 s"). */

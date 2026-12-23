@@ -17,6 +17,25 @@ function tryPlay(v: HTMLVideoElement) {
   playing.add(v);
   v.play().catch(() => playing.delete(v));
 }
+/** Mean brightness (0–255) of the frame on screen, from an 8×8 copy; null when it can't be read. */
+let probe: CanvasRenderingContext2D | null = null;
+function frameLuma(v: HTMLVideoElement): number | null {
+  try {
+    if (!probe) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 8;
+      probe = c.getContext("2d", { willReadFrequently: true });
+    }
+    if (!probe || v.readyState < 2) return null;
+    probe.drawImage(v, 0, 0, 8, 8);
+    const d = probe.getImageData(0, 0, 8, 8).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+    return sum / 64;
+  } catch {
+    return null;
+  }
+}
 function stop(v: HTMLVideoElement) {
   playing.delete(v);
   if (!v.paused) v.pause();
@@ -34,6 +53,46 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
   const cover = !controls && !!poster;
   const [moving, setMoving] = useState(false);
   const [coverOk, setCoverOk] = useState(true);
+  const [coverTry, setCoverTry] = useState(0);
+  const movingRef = useRef(false);
+  movingRef.current = moving;
+
+  // Fade the cover only when a REAL, VISIBLE frame is painted (owner 2026-12-23 'video ilk qaralmasın'): iPhone can
+  // report time moving while it still shows black, and many AI clips open on a dark frame. Each presented frame
+  // (requestVideoFrameCallback, else timeupdate) is checked on an 8×8 copy during the first 3 s; when the loop jumps
+  // back to a dark start the cover comes back over it.
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !cover) return;
+    let id = 0;
+    let gone = false;
+    const check = () => {
+      const t = v.currentTime;
+      if (t > 3.2) {
+        if (!movingRef.current) setMoving(true);
+        return;
+      }
+      if (t < 0.12) return;
+      const y = frameLuma(v);
+      const lit = y === null || y >= 22;
+      if (lit !== movingRef.current) setMoving(lit);
+    };
+    const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
+    if (rvfc) {
+      const tick = () => {
+        if (gone) return;
+        check();
+        id = rvfc.call(v, tick);
+      };
+      id = rvfc.call(v, tick);
+      return () => {
+        gone = true;
+        (v as HTMLVideoElement & { cancelVideoFrameCallback?: (n: number) => void }).cancelVideoFrameCallback?.(id);
+      };
+    }
+    v.addEventListener("timeupdate", check);
+    return () => v.removeEventListener("timeupdate", check);
+  }, [cover, near]);
 
   useEffect(() => {
     const v = ref.current;
@@ -97,7 +156,6 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
         }
       }}
       onPause={(e) => playing.delete(e.currentTarget)}
-      onTimeUpdate={cover && !moving ? (e) => e.currentTarget.currentTime > 0.15 && setMoving(true) : undefined}
       onCanPlay={(e) => visible.current && !userTook.current && e.currentTarget.paused && tryPlay(e.currentTarget)}
     />
   );
@@ -105,7 +163,13 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
   return (
     <>
       {player}
-      <img className={`iv-cover${moving ? " gone" : ""}`} src={poster} alt="" decoding="async" onError={() => setCoverOk(false)} />
+      <img
+        className={`iv-cover${moving ? " gone" : ""}`}
+        src={coverTry ? `${poster}${poster!.includes("?") ? "&" : "?"}r=${coverTry}` : poster}
+        alt=""
+        decoding="async"
+        onError={() => (coverTry < 2 ? setTimeout(() => setCoverTry((n) => n + 1), 2500) : setCoverOk(false))}
+      />
     </>
   );
 }

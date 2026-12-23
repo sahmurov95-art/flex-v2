@@ -264,7 +264,7 @@ function CoreCover({ kind, icon: I }: { kind: "video" | "image" | "code" | "chat
     <div className={`lp-cover lp-cover-${kind}`} aria-hidden="true">
       {it ? (
         it.kind === "video" ? (
-          <InlineVideo src={it.media_url} poster={it.media_url.startsWith("/api/media/") ? `${it.media_url}/poster` : undefined} />
+          <InlineVideo src={it.media_url} poster={it.media_url.startsWith("/api/media/") ? `${it.media_url}/poster?v=2` : undefined} />
         ) : (
           <img src={it.media_url} alt="" loading="lazy" decoding="async" />
         )

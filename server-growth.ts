@@ -145,13 +145,39 @@ function run(cmd: string, args: string[]) {
   return new Promise<void>((resolve, reject) => execFile(cmd, args, { timeout: 20_000 }, (err) => (err ? reject(err) : resolve())));
 }
 
+function runOut(cmd: string, args: string[]) {
+  return new Promise<string>((resolve, reject) =>
+    execFile(cmd, args, { timeout: 20_000, maxBuffer: 4 << 20 }, (err, stdout, stderr) => (err ? reject(err) : resolve(`${stdout}${stderr}`)))
+  );
+}
+
+/** Poster v2 (owner 2026-12-23 'video ilk qaralmasın'): many AI clips open on a dark/black frame, and a frame at
+ *  0.3 s made a BLACK cover. Brightness (YAVG) is measured at 4 frames/s over the first 3 s; the first frame that is
+ *  clearly visible (≥ 40/255) wins, else the brightest one. */
 async function makePoster(video: Buffer): Promise<Buffer | null> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "flexposter-"));
   try {
     const src = path.join(dir, "in.mp4");
     const out = path.join(dir, "out.jpg");
     await fs.writeFile(src, video);
-    await run("ffmpeg", ["-v", "error", "-ss", "0.3", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", "-y", out]);
+    let at = 0.3;
+    try {
+      const log = await runOut("ffmpeg", ["-v", "error", "-t", "3", "-i", src, "-an", "-vf", "fps=4,scale=96:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-", "-f", "null", "-"]);
+      const frames: Array<{ t: number; y: number }> = [];
+      let t = -1;
+      for (const line of log.split("\n")) {
+        const m = /pts_time:([\d.]+)/.exec(line);
+        if (m) t = Number(m[1]);
+        const y = /YAVG=([\d.]+)/.exec(line);
+        if (y && t >= 0) frames.push({ t, y: Number(y[1]) });
+      }
+      const ok = frames.find((f) => f.t >= 0.2 && f.y >= 40);
+      const best = ok || frames.slice().sort((a, b) => b.y - a.y)[0];
+      if (best) at = Math.max(0.05, best.t);
+    } catch {
+      /* keep 0.3 s */
+    }
+    await run("ffmpeg", ["-v", "error", "-ss", at.toFixed(2), "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", "-y", out]);
     return await fs.readFile(out);
   } catch {
     return null;
@@ -166,12 +192,12 @@ export function ensurePoster(id: string): Promise<Buffer | null> {
   let p = posterBusy.get(id);
   if (!p) {
     p = (async () => {
-      const have = await one<{ data: Buffer }>("select data from media_posters where media_id = $1", [id]);
+      const have = await one<{ data: Buffer }>("select data from media_posters where media_id = $1 and v >= 2", [id]);
       if (have) return have.data;
       const v = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1", [id]);
       if (!v || !v.mime_type.startsWith("video/")) return null;
       const jpg = await makePoster(v.data);
-      if (jpg) await q("insert into media_posters (media_id, data) values ($1, $2) on conflict do nothing", [id, jpg]);
+      if (jpg) await q("insert into media_posters (media_id, data, v) values ($1, $2, 2) on conflict (media_id) do update set data = excluded.data, v = 2, created_at = now()", [id, jpg]);
       return jpg;
     })().finally(() => posterBusy.delete(id));
     posterBusy.set(id, p);
