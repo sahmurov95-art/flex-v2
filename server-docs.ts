@@ -4,6 +4,7 @@
  *   with fonts, styles, tables, layout and pictures unchanged (only the text runs are replaced).
  * mediaId = the original Office file kept with the chat message (meta.originalUrl).
  */
+import { getMediaRow } from "./server-store.ts";
 import express from "express";
 import type { Router } from "express";
 import { CHAT_MODELS, LANGUAGE_NAMES } from "./server-ai.ts";
@@ -33,7 +34,7 @@ export function docsRouter(): Router {
       const language = LANGUAGE_NAMES[code] ?? (code.length <= 40 && /^[\p{L} ()-]+$/u.test(code) ? code : "");
       if (!UUID_RE.test(id) || !language) throw new HttpError(400, "Yanlış sorğu.");
       await assertDailyMessages(req.user!);
-      const row = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1 and user_id = $2", [id, req.user!.id]);
+      const row = await getMediaRow(id, req.user!.id);
       if (!row) throw new HttpError(404, "Fayl tapılmadı.");
       const kind = officeKind("", row.mime_type);
       if (!kind) throw new HttpError(415, "Bu fayl növü dəstəklənmir.");

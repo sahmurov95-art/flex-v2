@@ -4,6 +4,7 @@
  * so Flex never stops because a bill was missed. Never returns secrets: only "configured yes/no".
  * Amounts and payment method come from Admin → Xərclər (server-costs.ts), keyed by `costId`.
  */
+import { objEnabled } from "./server-objstore.ts";
 import express from "express";
 import type { Router } from "express";
 import { config } from "./server-config.ts";
@@ -49,6 +50,7 @@ const SERVICES: ServiceDef[] = [
 
   // ---- AI engines (optional, prepaid) ----
   { id: "telegram", name: "Telegram bot", group: "ai", purpose: "Müştərilər Flex ilə Telegram-da yazışır (Ayarlar → Qoşulmalar → Telegram). Pulsuz.", configured: () => Boolean((process.env.TELEGRAM_BOT_TOKEN ?? "").trim()), optional: true, autopay: "none", costHint: "Pulsuz", url: "https://t.me/BotFather" },
+  { id: "bucket", name: "Fayl anbarı (Railway Bucket / R2)", group: "core", purpose: "Şəkil və videolar burada saxlanır — verilənlər bazası yalnız mətn saxlayır və dolmur.", configured: () => objEnabled(), optional: true, autopay: "none", costHint: "$0.015 / GB-ay, trafik pulsuz", url: "https://railway.com/dashboard" },
   { id: "fal", name: "fal.ai", group: "ai", purpose: "Vision Studio şəkilləri (FLUX.2 pro) və Motion video (Meta Muse Video 2 — ən güclü, səsli; avtomatik rejimdə birinci).", configured: () => Boolean(config.falKey), optional: true, autopay: "topup", costHint: "İstifadəyə görə, kredit əvvəlcədən", costId: "fal", url: "https://fal.ai/dashboard/billing" },
   { id: "runway", name: "Runway", group: "ai", purpose: "Runway Gen-4.5 video mühərriki.", configured: () => Boolean(config.runwayKey), optional: true, autopay: "topup", costHint: "Kredit əvvəlcədən alınır", costId: "runway", url: "https://dev.runwayml.com/" },
   { id: "anthropic", name: "Anthropic (Claude)", group: "ai", purpose: "Pullu planlarda Claude Opus / Sonnet / Haiku, Pro-da Fable.", configured: () => env("ANTHROPIC_API_KEY") && getSettings().engines.chatClaude, optional: true, autopay: "topup", costHint: "Kredit əvvəlcədən alınır", costId: "anthropic", url: "https://platform.claude.com/settings/billing" },

@@ -7,6 +7,7 @@
  *    no password hashes). Admin can download it any time; it is e-mailed to the admins every night.
  *  - Video posters: a small JPEG frame for each video (ffmpeg), so the Library grid loads fast.
  */
+import { getMediaRow } from "./server-store.ts";
 import crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
@@ -194,7 +195,7 @@ export function ensurePoster(id: string): Promise<Buffer | null> {
     p = (async () => {
       const have = await one<{ data: Buffer }>("select data from media_posters where media_id = $1 and v >= 2", [id]);
       if (have) return have.data;
-      const v = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1", [id]);
+      const v = await getMediaRow(id);
       if (!v || !v.mime_type.startsWith("video/")) return null;
       const jpg = await makePoster(v.data);
       if (jpg) await q("insert into media_posters (media_id, data, v) values ($1, $2, 2) on conflict (media_id) do update set data = excluded.data, v = 2, created_at = now()", [id, jpg]);

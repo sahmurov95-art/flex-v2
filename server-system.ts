@@ -115,11 +115,12 @@ export async function systemReport(force = false): Promise<unknown> {
                 pg_database_size(current_database())::text as size,
                 pg_total_relation_size('media')::text as media`
       );
-      const [c] = await q<{ users: number; convs: number; msgs: number; files: number }>(
+      const [c] = await q<{ users: number; convs: number; msgs: number; files: number; bucket_files: number }>(
         `select (select count(*)::int from users) as users,
                 (select count(*)::int from conversations) as convs,
                 (select count(*)::int from messages) as msgs,
-                (select count(*)::int from media) as files`
+                (select count(*)::int from media) as files,
+                (select count(*)::int from media where storage_key is not null) as bucket_files`
       );
       return { ...v, ...c };
     }),

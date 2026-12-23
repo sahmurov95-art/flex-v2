@@ -20,7 +20,7 @@ import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { ah, HttpError, isImageAttachment, isValidAttachment, rateLimit, UUID_RE } from "./server-http.ts";
 import { one, q } from "./server-db.ts";
-import { addMessage, ensureConversation, logUsage, recentMessages, saveMedia } from "./server-store.ts";
+import { addMessage, ensureConversation, getMediaRow, logUsage, recentMessages, saveMedia } from "./server-store.ts";
 import type { MessageRow } from "./server-store.ts";
 import { connectorHint, connectorTools } from "./server-connectors.ts";
 import { addTokens, recordAiUsage } from "./server-costs.ts";
@@ -427,7 +427,7 @@ export function chatRouter(): Router {
         if (meta.attachmentUrl && !meta.fileMime) {
           const id = String(meta.attachmentUrl).split("/").pop() ?? "";
           const img = UUID_RE.test(id)
-            ? await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1 and user_id = $2", [id, user.id])
+            ? await getMediaRow(id, user.id)
             : null;
           if (img) attachment = { data: img.data.toString("base64"), mimeType: img.mime_type };
         }
@@ -462,7 +462,7 @@ export function chatRouter(): Router {
       for (const m of [...docTurns].reverse()) {
         const id = String(m.meta.attachmentUrl ?? "").split("/").pop() ?? "";
         if (!UUID_RE.test(id)) continue;
-        const row = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1 and user_id = $2", [id, user.id]);
+        const row = await getMediaRow(id, user.id);
         if (!row) continue;
         const data = row.data.toString("base64");
         if (data.length > budget) continue;
@@ -533,7 +533,7 @@ export function chatRouter(): Router {
         const imgTurn = [...lastUsers].reverse().find((m) => m.meta?.attachmentUrl && !m.meta?.fileMime);
         const id = imgTurn ? String(imgTurn.meta.attachmentUrl).split("/").pop() ?? "" : "";
         if (imgTurn && UUID_RE.test(id)) {
-          const row = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1 and user_id = $2", [id, user.id]);
+          const row = await getMediaRow(id, user.id);
           if (row && /^image\//.test(row.mime_type) && row.data.length < 8_000_000) prevImage = { id: imgTurn.id, data: row.data.toString("base64"), mimeType: row.mime_type };
         }
       }

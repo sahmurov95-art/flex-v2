@@ -1,6 +1,8 @@
 import { one, q } from "./server-db.ts";
 import { HttpError } from "./server-http.ts";
 import { isAdminEmail } from "./server-config.ts";
+import { objDelete, objEnabled, objGet, objPut } from "./server-objstore.ts";
+import crypto from "node:crypto";
 
 /** Admins (ADMIN_EMAILS) are never limited: their generations are logged for cost tracking but no credits are taken. */
 async function isAdminUser(userId: string): Promise<boolean> {
@@ -44,12 +46,89 @@ export const logUsage = (userId: string, kind: string) =>
 // Media
 // ---------------------------------------------------------------------------
 
+/**
+ * Media files live in the S3 bucket when one is connected (server-objstore) — the database keeps only a small row
+ * (mime, owner, storage_key, empty data). Without a bucket, or if the bucket refuses, the bytes go into the database
+ * as before, so a save never fails because of storage.
+ */
 export async function saveMedia(userId: string, mimeType: string, base64: string): Promise<string> {
+  if (objEnabled()) {
+    const id = crypto.randomUUID();
+    const key = `media/${id}`;
+    try {
+      await objPut(key, Buffer.from(base64, "base64"), mimeType);
+      await q("insert into media (id, user_id, mime_type, data, storage_key) values ($1, $2, $3, ''::bytea, $4)", [id, userId, mimeType, key]);
+      return `/api/media/${id}`;
+    } catch (e) {
+      console.error("[media] bucket save failed, keeping it in the database:", (e as Error).message);
+    }
+  }
   const row = await one<{ id: string }>(
     "insert into media (user_id, mime_type, data) values ($1, $2, decode($3, 'base64')) returning id",
     [userId, mimeType, base64]
   );
   return `/api/media/${row!.id}`;
+}
+
+/** One media file with its bytes (from the bucket or the database); `userId` limits it to the owner. */
+export async function getMediaRow(id: string, userId?: string): Promise<{ mime_type: string; data: Buffer } | null> {
+  const row = await one<{ mime_type: string; data: Buffer | null; storage_key: string | null }>(
+    userId ? "select mime_type, data, storage_key from media where id = $1 and user_id = $2" : "select mime_type, data, storage_key from media where id = $1",
+    userId ? [id, userId] : [id]
+  );
+  if (!row) return null;
+  if (row.storage_key) {
+    const data = await objGet(row.storage_key);
+    return data ? { mime_type: row.mime_type, data } : null;
+  }
+  return { mime_type: row.mime_type, data: row.data ?? Buffer.alloc(0) };
+}
+
+/** Replace a file's bytes in place (same id, same place). */
+export async function setMediaData(id: string, data: Buffer): Promise<void> {
+  const row = await one<{ mime_type: string; storage_key: string | null }>("select mime_type, storage_key from media where id = $1", [id]);
+  if (!row) return;
+  if (row.storage_key) await objPut(row.storage_key, data, row.mime_type);
+  else await q("update media set data = $1 where id = $2", [data, id]);
+}
+
+/** Delete a media row and its bucket object. `where` adds a condition (e.g. owner check) with $2… params. */
+export async function deleteMedia(id: string, where = "", params: unknown[] = []): Promise<void> {
+  const rows = await q<{ storage_key: string | null }>(`delete from media where id = $1 ${where} returning storage_key`, [id, ...params]);
+  for (const r of rows) if (r.storage_key) await objDelete(r.storage_key).catch(() => {});
+}
+
+/**
+ * Move old database files into the bucket in the background (biggest first — they free the most space), a few at a
+ * time so the server stays fast. Runs until nothing is left; started on boot when a bucket is connected.
+ */
+let migrating = false;
+export async function migrateMediaToBucket(onError: (e: unknown) => void): Promise<number> {
+  if (migrating || !objEnabled()) return 0;
+  migrating = true;
+  let moved = 0;
+  try {
+    for (;;) {
+      const batch = await q<{ id: string; mime_type: string; data: Buffer }>(
+        "select id, mime_type, data from media where storage_key is null and length(data) > 0 order by length(data) desc limit 3"
+      );
+      if (!batch.length) break;
+      for (const m of batch) {
+        const key = `media/${m.id}`;
+        await objPut(key, m.data, m.mime_type);
+        await q("update media set storage_key = $2, data = ''::bytea where id = $1 and storage_key is null", [m.id, key]);
+        moved++;
+      }
+      if (moved % 30 === 0) await q("vacuum media").catch(() => {}); // freed pages become reusable
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    if (moved) await q("vacuum media").catch(() => {});
+  } catch (e) {
+    onError(e);
+  } finally {
+    migrating = false;
+  }
+  return moved;
 }
 
 // ---------------------------------------------------------------------------

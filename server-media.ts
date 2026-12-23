@@ -12,7 +12,7 @@ import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE, isImageAttachment
 import type { AttachmentPayload } from "./server-http.ts";
 import { getSettings } from "./server-settings.ts";
 import { moderatePrompt, spendGeneration } from "./server-creem.ts";
-import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia } from "./server-store.ts";
+import { addMessage, chargeCredits, ensureConversation, getMediaRow, refundCredits, saveMedia, setMediaData } from "./server-store.ts";
 import { recordError } from "./server-system.ts";
 import { notify } from "./server-push.ts";
 import { recordAiUsage } from "./server-costs.ts";
@@ -358,12 +358,12 @@ function loadMedia(id: string) {
   let p = mediaLoading.get(id);
   if (!p) {
     p = (async () => {
-      const row = await one<{ mime_type: string; data: Buffer }>("select mime_type, data from media where id = $1", [id]);
+      const row = await getMediaRow(id);
       if (!row) return null;
       if (row.mime_type === "video/mp4" && needsFaststart(row.data)) {
         try {
           row.data = await faststart(row.data);
-          await q("update media set data = $1 where id = $2", [row.data, id]);
+          await setMediaData(id, row.data);
         } catch (e) {
           console.warn("[media] faststart failed:", (e as Error).message);
         }
@@ -1029,7 +1029,7 @@ async function claimJob(id: string, from: "running" | "resuming"): Promise<boole
 
 const mediaIdOf = (url: string) => url.match(/\/api\/media\/([0-9a-f-]{36})/i)?.[1] ?? null;
 async function mediaBytes(id: string): Promise<Buffer | null> {
-  const row = await one<{ data: Buffer }>("select data from media where id = $1", [id]);
+  const row = await getMediaRow(id);
   return row?.data ?? null;
 }
 

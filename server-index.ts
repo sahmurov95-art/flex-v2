@@ -36,6 +36,7 @@ import { billingRouter, billingWebhookRouter, getBilling } from "./server-billin
 import { feedRouter } from "./server-feed.ts";
 import { rewardsRouter, startRewards } from "./server-rewards.ts";
 import { startFeedModeration } from "./server-feedmod.ts";
+import { startStorageGuard } from "./server-storageguard.ts";
 import { showcaseRouter } from "./server-showcase.ts";
 import { supportRouter } from "./server-support.ts";
 import { memoryRouter } from "./server-memory.ts";
@@ -84,6 +85,7 @@ async function main() {
   const bootAt = new Date();
   setTimeout(() => void recoverVideoJobs(bootAt), 3 * 60_000);
   startFeedModeration();
+  startStorageGuard();
   startRewards();
   setTimeout(() => void setupTelegram(), 15_000); // Telegram bot webhook (only when TELEGRAM_BOT_TOKEN is set)
 

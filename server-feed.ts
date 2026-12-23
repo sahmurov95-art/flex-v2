@@ -22,7 +22,7 @@ import crypto from "node:crypto";
 import { ai, CHAT_MODELS, isRetryable, LANGUAGE_NAMES, modelAttempts } from "./server-ai.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { mediaBytesOfUrl, warmMedia } from "./server-media.ts";
-import { saveMedia } from "./server-store.ts";
+import { deleteMedia, saveMedia } from "./server-store.ts";
 
 /** "Şərif Şahmurov" → "Şərif Ş." — a post shows the author's first name only. */
 export const shortName = (name: string | null | undefined) => {
@@ -162,7 +162,7 @@ async function runLite(): Promise<void> {
         // the replaced light copy is no longer used anywhere — free its space (the database volume is small; owner
         // 2026-12-23 'No space left on device' after every Lent clip got a second, 60 fps copy)
         const oldId = prev?.lite_url && prev.lite_url !== liteUrl && prev.lite_url !== job.url ? /\/api\/media\/([0-9a-f-]{36})/.exec(prev.lite_url)?.[1] : null;
-        if (oldId) await q(`delete from media where id = $1 and not exists (select 1 from showcase where media_url = $2 or lite_url = $2)`, [oldId, prev!.lite_url]).catch(() => {});
+        if (oldId) await deleteMedia(oldId, "and not exists (select 1 from showcase where media_url = $2 or lite_url = $2)", [prev!.lite_url]).catch(() => {});
       } catch (err) {
         recordError("lent-yüngül", err); // the original keeps playing
       }

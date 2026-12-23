@@ -17,7 +17,7 @@ import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
-import { saveMedia } from "./server-store.ts";
+import { deleteMedia, saveMedia } from "./server-store.ts";
 import { mediaBytesOfUrl } from "./server-media.ts";
 
 export const MAX_CAST = 8;
@@ -137,7 +137,7 @@ export function castRouter(): Router {
       );
       // the photo itself goes too — a face should not stay on the server after the user removed it
       const mid = row?.media_url.match(/\/api\/media\/([0-9a-f-]{36})/)?.[1];
-      if (mid) await q("delete from media where id = $1 and user_id = $2", [mid, req.user!.id]).catch(() => {});
+      if (mid) await deleteMedia(mid, "and user_id = $2", [req.user!.id]).catch(() => {});
       res.json({ ok: true });
     })
   );
