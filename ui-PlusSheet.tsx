@@ -98,8 +98,8 @@ export function PlusSheet({ onClose, onFile, children }: { onClose: () => void; 
           </div>
         )}
         {picked.length > 0 && (
-          <button type="button" className="ps-add" disabled={busy} onClick={() => void addPicked()}>
-            {t("plusAddN", { n: picked.length })}
+          <button type="button" className="ps-add" data-n={picked.length} disabled={busy} onClick={() => void addPicked()}>
+            {t("plusAddBtn")}
           </button>
         )}
         <button type="button" className="icon-btn ps-x" onClick={onClose} aria-label={t("close")}>
