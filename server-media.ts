@@ -11,7 +11,7 @@ import { one, q } from "./server-db.ts";
 import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE, isImageAttachment } from "./server-http.ts";
 import type { AttachmentPayload } from "./server-http.ts";
 import { getSettings } from "./server-settings.ts";
-import { spendGeneration } from "./server-creem.ts";
+import { moderatePrompt, spendGeneration } from "./server-creem.ts";
 import { addMessage, chargeCredits, ensureConversation, refundCredits, saveMedia } from "./server-store.ts";
 import { recordError } from "./server-system.ts";
 import { notify } from "./server-push.ts";
@@ -977,6 +977,8 @@ async function seedShowcase(userId: string) {
   for (const it of SEED) {
     try {
       let mediaUrl: string;
+      // Every generation is screened first, the admin's own examples too (Creem: no unscreened image/video call).
+      await moderatePrompt(it.prompt, `${userId}:seed-${it.kind}:${crypto.randomUUID()}`);
       if (it.kind === "image") {
         const img = await generateMuseImage(it.prompt, it.aspect);
         mediaUrl = await saveMedia(userId, img.mimeType, img.base64);
