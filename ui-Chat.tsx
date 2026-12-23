@@ -726,6 +726,42 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     return () => window.removeEventListener("flex:remake", on);
   }, []);
 
+  // Image tools (fal-style): remove background / HD / expand / try-on on a picture of this chat (flex:image-tool).
+  const toolRef = useRef<(d: { tool: string; source: string; label: string; target?: string; garment?: { data: string; mimeType: string } }) => void>(() => {});
+  toolRef.current = async (d) => {
+    if (busy) return toast(t("waitAnswer"));
+    const cardId = localId();
+    setMessages((list) => [
+      ...list,
+      { id: localId(), role: "user", kind: "text", content: d.label, media_url: null, meta: { mode: "image", tool: d.tool } },
+      { id: cardId, role: "assistant", kind: "image", content: "", media_url: null, meta: {}, pending: true, created_at: new Date().toISOString() },
+    ]);
+    anchorRef.current = true;
+    stickRef.current = false;
+    playSound("send");
+    setBusy(true);
+    try {
+      const r = await api<{ conversationId: string; title: string; message: Message; credits: number }>("/image-tool", {
+        body: { tool: d.tool, source: d.source, label: d.label, target: d.target, garment: d.garment, conversationId: convRef.current, temporary: isTemp },
+      });
+      adoptConversation(r.conversationId, r.title, !convRef.current);
+      setCredits(r.credits);
+      patchById(cardId, () => r.message);
+      playSound("mediaReady");
+    } catch (e) {
+      playSound("error");
+      patchById(cardId, (m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+    } finally {
+      setBusy(false);
+      touchConversation();
+    }
+  };
+  useEffect(() => {
+    const on = (e: Event) => void toolRef.current((e as CustomEvent).detail);
+    window.addEventListener("flex:image-tool", on);
+    return () => window.removeEventListener("flex:image-tool", on);
+  }, []);
+
   // ---- Entry points ------------------------------------------------------------
 
   const send = (text: string, attachment: Attachment | null, extra?: Record<string, unknown>) => {

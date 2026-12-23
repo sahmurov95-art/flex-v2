@@ -19,6 +19,7 @@ import { ProposalCard } from "./ui-Proposal";
 import { FeatureToggle } from "./ui-Showcase";
 import { InlineVideo } from "./ui-InlineVideo";
 import { ShareFeedChip } from "./ui-Feed";
+import { toJpeg } from "./ui-Cast";
 import type { Proposal } from "./ui-Proposal";
 
 
@@ -337,6 +338,7 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
       )}
       {thumb && <img className="thumb" src={thumb} alt="" />}
       {thumb && m.role === "user" && !m.meta?.mode && <ImageActions />}
+      {thumb && m.role === "user" && !m.meta?.mode && m.meta?.attachmentUrl && <ImageTools source={String(m.meta.attachmentUrl)} />}
       {fileName && <FileChip name={fileName} mime={m.meta?.fileMime as string | undefined} href={m.meta?.attachmentUrl} />}
       {fileName && m.meta?.attachmentUrl && (
         <DocActions
@@ -430,6 +432,69 @@ async function saveMediaFile(url: string, name: string) {
 }
 
 /** "Yenidən yarat": the same prompt and mode again (a new take). */
+/** fal-style image tools under a picture (owner 2026-12-23): remove background · HD · expand · try on clothes.
+ *  Chat runs them via flex:image-tool (POST /api/image-tool, credits + Creem moderation like any image). */
+const TOOL_COST = { bg: 1, upscale: 2, expand: 2, tryon: 6 } as const;
+function ImageTools({ source }: { source: string }) {
+  const { t, user, toast } = useApp();
+  const [expand, setExpand] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  if (!user || (user.plan === "free" && !user.isAdmin) || !/\/api\/media\/[0-9a-f-]{36}/i.test(source)) return null;
+  const run = (tool: keyof typeof TOOL_COST, label: string, extra?: Record<string, unknown>) =>
+    window.dispatchEvent(new CustomEvent("flex:image-tool", { detail: { tool, source, label, ...extra } }));
+  const chip = (tool: keyof typeof TOOL_COST, label: string, onClick: () => void) => (
+    <button type="button" className="chip vx-btn" onClick={onClick}>
+      {label} <span className="faint">· {t("itCost", { n: TOOL_COST[tool] })}</span>
+    </button>
+  );
+  return (
+    <div className="img-tools">
+      {chip("bg", t("itBg"), () => run("bg", t("itBg")))}
+      {chip("upscale", t("itUpscale"), () => run("upscale", t("itUpscale")))}
+      {chip("expand", t("itExpand"), () => setExpand((v) => !v))}
+      {chip("tryon", t("itTryon"), () => {
+        toast(t("itTryonPick"));
+        fileRef.current?.click();
+      })}
+      {expand && (
+        <div className="img-tools-row">
+          <span className="faint">{t("itExpandAsk")}</span>
+          {(["16:9", "9:16", "1:1", "4:5"] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              className="chip sm"
+              onClick={() => {
+                setExpand(false);
+                run("expand", `${t("itExpand")} · ${r}`, { target: r });
+              }}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          try {
+            const data = await toJpeg(f);
+            run("tryon", t("itTryon"), { garment: { data, mimeType: "image/jpeg" } });
+          } catch {
+            toast(t("srv217"));
+          }
+        }}
+      />
+    </div>
+  );
+}
+
 function RemakeChip({ messageId }: { messageId: string }) {
   const { t } = useApp();
   return (
@@ -577,6 +642,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
             )
           ))}
         {m.kind === "image" && !m.pending && m.media_url && !m.id.startsWith("local-") && <RemakeChip messageId={m.id} />}
+        {m.kind === "image" && !m.pending && m.media_url && !m.id.startsWith("local-") && <ImageTools source={m.media_url} />}
 
         {m.kind === "video" &&
           (m.pending ? (

@@ -112,7 +112,7 @@ const toggle = (id: string) => {
 };
 
 /** Photo → JPEG ≤ 1280 px (small and fast to send; also turns iPhone photos into a format every model reads). */
-async function toJpeg(file: File): Promise<string> {
+export async function toJpeg(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((ok, bad) => {

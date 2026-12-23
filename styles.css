@@ -3287,3 +3287,8 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .bl-amt.pos { color: #34c759; }
 .bl-more { margin-top: 8px; justify-self: start; }
 .bl-link { justify-self: start; background: none; border: 0; padding: 6px 0; color: var(--text-2); text-decoration: underline; font-size: 13px; cursor: pointer; }
+
+/* fal-style image tools under a picture (owner 2026-12-23) */
+.img-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.img-tools .faint { font-size: 12px; }
+.img-tools-row { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; font-size: 13px; }

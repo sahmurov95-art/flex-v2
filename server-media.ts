@@ -392,6 +392,92 @@ export function warmMedia(url: string) {
   void loadMedia(id).then(() => ensurePoster(id)).catch(() => warmed.delete(id));
 }
 
+
+// ---------------------------------------------------------------------------
+// Image tools like fal's (owner 2026-12-23 'faldakı bizdə olmayanları əlavə et'): remove background, upscale,
+// expand the frame, virtual try-on. All run on fal, screened by Creem moderation and paid in credits like images.
+// ---------------------------------------------------------------------------
+
+export const IMAGE_TOOLS = {
+  bg: { endpoint: () => process.env.FLEX_FAL_BG?.trim() || "fal-ai/birefnet/v2", credits: 1, label: "Fonu sil", usd: 0.005 },
+  upscale: { endpoint: () => process.env.FLEX_FAL_UPSCALE?.trim() || "fal-ai/seedvr/upscale/image", credits: 2, label: "Keyfiyyəti artır (HD)", usd: 0.02 },
+  expand: { endpoint: () => process.env.FLEX_FAL_EXPAND?.trim() || "pixelcut/expand", credits: 2, label: "Kadrı genişlət", usd: 0.02 },
+  tryon: { endpoint: () => process.env.FLEX_FAL_TRYON?.trim() || "fal-ai/fashn/tryon/v1.6", credits: 6, label: "Paltarı geyin", usd: 0.075 },
+} as const;
+export type ImageTool = keyof typeof IMAGE_TOOLS;
+
+/** Width × height from PNG / JPEG / WebP bytes (no image library needed). */
+export function imageSize(b: Buffer): { w: number; h: number } | null {
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  if (b.length > 30 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") {
+    const kind = b.toString("ascii", 12, 16);
+    if (kind === "VP8X") return { w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+    if (kind === "VP8 ") return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+    if (kind === "VP8L") {
+      const n = b.readUInt32LE(21);
+      return { w: 1 + (n & 0x3fff), h: 1 + ((n >> 14) & 0x3fff) };
+    }
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null;
+      const marker = b[i + 1];
+      const len = b.readUInt16BE(i + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) };
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+
+const sniffMime = (b: Buffer) => (b[0] === 0x89 ? "image/png" : b[0] === 0xff ? "image/jpeg" : b.toString("ascii", 8, 12) === "WEBP" ? "image/webp" : "image/png");
+
+/** Runs one image tool on fal and returns the new picture (re-hosted, so links never expire). */
+async function runImageTool(tool: ImageTool, src: Buffer, extra: { garment?: Buffer; target?: string }): Promise<{ mimeType: string; base64: string }> {
+  const dataUri = (b: Buffer) => `data:${sniffMime(b)};base64,${b.toString("base64")}`;
+  let body: Record<string, unknown>;
+  if (tool === "bg") body = { image_url: dataUri(src) };
+  else if (tool === "upscale") body = { image_url: dataUri(src) };
+  else if (tool === "tryon") body = { model_image: dataUri(src), garment_image: dataUri(extra.garment!), category: "auto", mode: "balanced" };
+  else {
+    // expand: grow the canvas to the target shape (16:9 / 9:16 / 1:1 / 4:5), new space split evenly on both sides
+    const size = imageSize(src);
+    if (!size) throw new Error("Şəklin ölçüsü oxunmadı.");
+    const [tw, th] = (extra.target ?? "16:9").split(":").map(Number);
+    let left = 0, right = 0, top = 0, bottom = 0;
+    if (size.w / size.h < tw / th) {
+      const add = Math.round((size.h * tw) / th) - size.w;
+      left = Math.floor(add / 2);
+      right = add - left;
+    } else {
+      const add = Math.round((size.w * th) / tw) - size.h;
+      top = Math.floor(add / 2);
+      bottom = add - top;
+    }
+    if (left + right + top + bottom < 8) {
+      // already that shape → zoom out evenly by 25 %
+      left = right = Math.round(size.w * 0.125);
+      top = bottom = Math.round(size.h * 0.125);
+    }
+    body = { image_url: dataUri(src), left, right, top, bottom };
+  }
+  const res = await fetch(`https://fal.run/${IMAGE_TOOLS[tool].endpoint()}`, {
+    method: "POST",
+    headers: { Authorization: `Key ${config.falKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(170_000),
+  });
+  if (!res.ok) throw new Error(`fal ${tool} ${res.status}: ${(await res.text().catch(() => "")).slice(0, 240)}`);
+  const data = (await res.json()) as { image?: { url?: string }; images?: Array<{ url?: string }> };
+  const url = data.image?.url ?? data.images?.[0]?.url;
+  if (!url) throw new Error("Alət şəkil qaytarmadı.");
+  const img = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!img.ok) throw new Error(`fal result ${img.status}`);
+  const buf = Buffer.from(await img.arrayBuffer());
+  return { mimeType: img.headers.get("content-type")?.split(";")[0] || sniffMime(buf), base64: buf.toString("base64") };
+}
+
 export function mediaRouter(): Router {
   const r = express.Router();
 
@@ -525,6 +611,61 @@ export function mediaRouter(): Router {
         await spend.refund().catch((e) => recordError("şəkil-kredit", e));
         const e = toUserError(err);
         throw new HttpError(e.status, err instanceof Error && !e.code ? err.message : e.message, e.code);
+      }
+    })
+  );
+
+  // Image tools (see IMAGE_TOOLS): source = a picture of this user (/api/media/<id>), try-on also needs a garment photo.
+  r.post(
+    "/image-tool",
+    requireUser,
+    mediaLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      const user = req.user!;
+      const tool = String(req.body?.tool ?? "") as ImageTool;
+      if (!(tool in IMAGE_TOOLS)) throw new HttpError(400, "Yanlış sorğu.");
+      if (!config.falKey) throw new HttpError(403, "Bu alət hazırda söndürülüb.");
+      if (!isAdminEmail(user.email) && (await planOf(user)).id === "free") throw new HttpError(403, "Şəkil və video yaratmaq ödənişli planlardadır. Planı yüksəldin: Ayarlar → Abunəlik.", "PAID_ONLY");
+      const srcId = mediaIdOf(String(req.body?.source ?? ""));
+      const owned = srcId ? await one<{ id: string }>("select id from media where id = $1 and user_id = $2", [srcId, user.id]) : null;
+      if (!owned) throw new HttpError(404, "Şəkil tapılmadı.");
+      const src = (await loadMedia(srcId!))?.data;
+      if (!src || src.length > 12 * 1024 * 1024) throw new HttpError(400, "Şəkil çox böyükdür.");
+      let garment: Buffer | undefined;
+      if (tool === "tryon") {
+        const g = req.body?.garment as { mimeType?: string; data?: string } | undefined;
+        if (!g?.data || !/^image\/(jpeg|png|webp)$/.test(String(g.mimeType))) throw new HttpError(400, "Paltarın şəklini seçin.");
+        garment = Buffer.from(String(g.data), "base64");
+        if (garment.length > 6 * 1024 * 1024) throw new HttpError(400, "Şəkil çox böyükdür.");
+      }
+      const target = ["16:9", "9:16", "1:1", "4:5"].includes(req.body?.target) ? String(req.body.target) : "16:9";
+      const def = IMAGE_TOOLS[tool];
+      // Creem moderation (fails closed) + credit spend, exactly like a normal image
+      const spend = await spendGeneration(user.id, def.credits, "image", `Image tool: ${def.label}`, {
+        charge: (modId) => chargeCredits(user.id, def.credits, "image", modId),
+        refund: () => refundCredits(user.id, def.credits, "image"),
+      });
+      const conv = await ensureConversation(user.id, req.body?.conversationId, def.label, req.body?.temporary === true);
+      try {
+        const out = await runImageTool(tool, src, { garment, target });
+        recordAiUsage({ kind: "image_studio", model: def.endpoint(), units: 1, userId: user.id });
+        const buf = Buffer.from(out.base64, "base64");
+        const size = imageSize(buf);
+        const mediaUrl = await saveMedia(user.id, out.mimeType, markAiGenerated(out.mimeType, out.base64));
+        await addMessage(conv.id, { role: "user", content: String(req.body?.label ?? "").trim().slice(0, 60) || def.label, meta: { mode: "image", tool, ...(tool === "expand" ? { target } : {}) } });
+        const msg = await addMessage(conv.id, {
+          role: "assistant",
+          kind: "image",
+          content: "",
+          mediaUrl,
+          meta: { ...(size ? { aspectRatio: `${size.w}:${size.h}` } : {}), tool },
+        });
+        res.json({ conversationId: conv.id, title: conv.title, message: msg, credits: spend.credits });
+      } catch (err) {
+        recordError(`şəkil-alət-${tool}`, err);
+        await spend.refund().catch((e) => recordError("şəkil-kredit", e));
+        const e = toUserError(err);
+        throw new HttpError(e.status, err instanceof Error && !e.code ? "Alət işləmədi, kreditlər geri qaytarıldı. Bir az sonra yenidən cəhd edin." : e.message, e.code);
       }
     })
   );
