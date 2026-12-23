@@ -118,6 +118,12 @@ async function main() {
   app.use(creemPortalRouter(requireUser));
   app.use(billingWebhookRouter()); // raw body for the signature check — must come before the JSON parser
   app.use("/api", express.json({ limit: "12mb" }));
+  // API answers are personal and change all the time: no browser/HTTP cache unless a route sets its own header
+  // (iPhone Safari served an old GET /api/cast after a save, so a new person didn't show up).
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
 
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
   // For uptime monitors (UptimeRobot etc.): also checks the database. 503 when something is down.

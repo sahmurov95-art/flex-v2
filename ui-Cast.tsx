@@ -42,14 +42,17 @@ const saveSel = () => {
 };
 
 let loading: Promise<void> | null = null;
+const justAdded = new Map<string, { p: CastPerson; at: number }>();
 export function loadCast(force = false) {
   if (loading && !force) return loading;
   loading = api<{ items: CastPerson[]; max: number }>("/cast")
     .then((r) => {
-      people = r.items;
+      // people saved in the last minute stay even if this answer is older than the save (a cached/slow GET)
+      const fresh = [...justAdded.values()].filter((x) => Date.now() - x.at < 60_000 && !r.items.some((i) => i.id === x.p.id)).map((x) => x.p);
+      people = [...r.items, ...fresh];
       max = r.max;
       // forget picks of people that no longer exist
-      selected = new Set([...selected].filter((id) => r.items.some((p) => p.id === id)));
+      selected = new Set([...selected].filter((id) => people!.some((p) => p.id === id)));
       saveSel();
       emit();
     })
@@ -58,6 +61,13 @@ export function loadCast(force = false) {
       emit();
     });
   return loading;
+}
+
+/** A person the server just saved: shown at once, before (and regardless of) the list reload. */
+function addLocal(p: CastPerson) {
+  justAdded.set(p.id, { p, at: Date.now() });
+  people = [...(people ?? []).filter((x) => x.id !== p.id), p];
+  emit();
 }
 
 /** Ids of the people picked for the next image/video ([] = the server matches names written in the prompt). */
@@ -164,37 +174,52 @@ function CastSheet({ onClose }: { onClose: () => void }) {
   const { t, toast } = useApp();
   const { people: list, max: limit } = useCast();
   useDismiss(true, onClose);
-  const [photo, setPhoto] = useState<{ data: string; preview: string } | null>(null);
-  const [name, setName] = useState("");
+  // Several photos can be picked at once (owner 2026-12-23 'birdən 2 və daha artıq şəkil'): each gets its own name.
+  const [photos, setPhotos] = useState<Array<{ key: string; data: string; preview: string; name: string }>>([]);
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
+  const room = Math.max(0, limit - list.length - photos.length);
 
-  const pick = async (f: File | undefined) => {
-    if (!f) return;
-    try {
-      const data = await toJpeg(f);
-      setPhoto({ data, preview: `data:image/jpeg;base64,${data}` });
-    } catch {
-      toast(t("castBadPhoto"));
+  const pick = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const take = [...files].slice(0, room);
+    if (files.length > room) toast(t("castFull"));
+    const out: typeof photos = [];
+    for (const f of take) {
+      try {
+        const data = await toJpeg(f);
+        out.push({ key: Math.random().toString(36).slice(2), data, preview: `data:image/jpeg;base64,${data}`, name: "" });
+      } catch {
+        toast(t("castBadPhoto"));
+      }
     }
+    if (out.length) setPhotos((p) => [...p, ...out]);
   };
+  const ready = photos.length > 0 && agree && photos.every((p) => p.name.trim());
   const save = async () => {
-    if (!photo || !name.trim() || !agree || busy) return;
+    if (busy || !photos.length || !agree) return;
+    if (!photos.every((p) => p.name.trim())) return toast(t("castNameMissing"));
     setBusy(true);
-    try {
-      await api("/cast", { body: { name: name.trim(), image: photo.data, mime: "image/jpeg", consent: true } });
-      setPhoto(null);
-      setName("");
-      await loadCast(true);
-      toast(t("castSaved"));
-    } catch (e) {
-      toast((e as Error).message);
-    } finally {
-      setBusy(false);
+    let done = 0;
+    const left: typeof photos = [];
+    for (const p of photos) {
+      try {
+        const r = await api<{ item: CastPerson }>("/cast", { body: { name: p.name.trim(), image: p.data, mime: "image/jpeg", consent: true } });
+        if (r?.item) addLocal(r.item); // visible at once, even if the reload below is slow or answered from a cache
+        done++;
+      } catch (e) {
+        left.push(p);
+        toast((e as Error).message);
+      }
     }
+    setPhotos(left);
+    setBusy(false);
+    void loadCast(true);
+    if (done) toast(done > 1 ? t("castSavedN", { n: done }) : t("castSaved"));
   };
   const remove = async (p: CastPerson) => {
     if (!window.confirm(t("castDeleteConfirm").replace("{name}", p.name))) return;
+    justAdded.delete(p.id);
     await api(`/cast/${p.id}`, { method: "DELETE" }).catch(() => {});
     await loadCast(true);
   };
@@ -228,18 +253,34 @@ function CastSheet({ onClose }: { onClose: () => void }) {
         {list.length < limit ? (
           <div className="cast-form" ref={(el) => el && list.length > 0 && el.scrollIntoView({ block: "nearest" })}>
             {list.length > 0 && <strong className="cast-form-title">{t("castAddAnother")}</strong>}
-            <label className="cast-photo">
-              {photo ? <img src={photo.preview} alt="" /> : <IconPlus size={22} />}
-              <span>{photo ? t("castChange") : t("castPickPhoto")}</span>
-              <input type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
-            </label>
-            <input className="cast-input" value={name} maxLength={32} placeholder={t("castNamePh")} onChange={(e) => setName(e.target.value)} />
+            {photos.map((p) => (
+              <div key={p.key} className="cast-new">
+                <img src={p.preview} alt="" />
+                <input
+                  className="cast-input"
+                  value={p.name}
+                  maxLength={32}
+                  placeholder={t("castNamePh")}
+                  onChange={(e) => setPhotos((all) => all.map((x) => (x.key === p.key ? { ...x, name: e.target.value } : x)))}
+                />
+                <button type="button" className="icon-btn" aria-label={t("delete")} onClick={() => setPhotos((all) => all.filter((x) => x.key !== p.key))}>
+                  <IconX size={15} />
+                </button>
+              </div>
+            ))}
+            {room > 0 && (
+              <label className="cast-photo">
+                <IconPlus size={22} />
+                <span>{photos.length ? t("castAddMore") : t("castPickPhotos")}</span>
+                <input type="file" accept="image/*" multiple hidden onChange={(e) => { void pick(e.target.files); e.target.value = ""; }} />
+              </label>
+            )}
             <label className="cast-agree">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
               <span>{t("castConsent")}</span>
             </label>
-            <button type="button" className="btn-primary" disabled={!photo || !name.trim() || !agree || busy} onClick={() => void save()}>
-              {busy ? t("castSaving") : t("castSave")}
+            <button type="button" className="btn-primary" disabled={!ready || busy} onClick={() => void save()}>
+              {busy ? t("castSaving") : photos.length > 1 ? t("castSaveN", { n: photos.length }) : t("castSave")}
             </button>
           </div>
         ) : (

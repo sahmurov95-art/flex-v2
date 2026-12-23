@@ -3247,3 +3247,10 @@ html.sb-moving .topbar-pill .icon-btn { background: transparent !important; }
 /* badges over playing videos must not blur (re-blurred on every video frame) — solid translucent chips instead */
 .ex-made, .ex-pop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(0,0,0,0.55) !important; }
 .send-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* My people: several new photos at once, each with its own name (2026-12-23) */
+.cast-new { display: flex; align-items: center; gap: 10px; }
+.cast-new img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; }
+.cast-new .cast-input { flex: 1; min-width: 0; margin: 0; }
+.cast-new .icon-btn { flex: none; }
+.cast-form .btn-primary { border-radius: 14px; min-height: 48px; border: 0; font-weight: 600; }
