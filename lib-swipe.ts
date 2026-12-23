@@ -7,6 +7,24 @@ import { useEffect, useRef } from "react";
  *  - swipe left  → forward to the screen you just left; closes the sidebar when it is open
  * Vertical scrolling and horizontally-scrollable content (code, tables, chips) are left alone.
  */
+/**
+ * Page swipes move the screen but NOT its top bar (owner 2026-12-23 'səhifəni dəyişəndə butonlar yanıb sönür'):
+ * the top bar lives inside main.main, so it used to slide away and come back with the new screen — the menu button
+ * at the same spot on both screens 'blinked'. iOS / Claude keep the bar still and move only the content, so the
+ * bar gets the exact inverse transform with the same timing (it stays pinned, pixel for pixel).
+ */
+function pinBar(page: HTMLElement, px: number | null, transition?: string) {
+  const bar = page.matches("main.main") ? page.querySelector<HTMLElement>(":scope > header.topbar") : null;
+  if (!bar) return;
+  if (transition !== undefined) bar.style.transition = transition;
+  bar.style.transform = px ? `translateX(${-px}px)` : "";
+}
+function slide(page: HTMLElement, px: number | null, transition?: string) {
+  if (transition !== undefined) page.style.transition = transition;
+  page.style.transform = px ? `translateX(${px}px)` : "";
+  pinBar(page, px, transition);
+}
+
 export function useSwipeNavigation(opts: {
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
@@ -91,6 +109,7 @@ export function useSwipeNavigation(opts: {
         pickMode(x);
         if (!mode || !el) return reset();
         el.style.transition = "none";
+        pinBar(el, null, "none");
         el.style.willChange = "transform";
         // no glass blur while anything moves (iPhone re-blurs every frame → judder)
         document.documentElement.classList.add("sb-moving");
@@ -120,9 +139,9 @@ export function useSwipeNavigation(opts: {
         if (backdrop) backdrop.style.opacity = String(Math.min(1, p));
       } else if (mode === "back") {
         // No fading (owner 2026-12-22 'ekran sönüb yanır'): the screen only moves, it never dims.
-        el.style.transform = `translateX(${Math.max(0, dx)}px)`;
+        slide(el, Math.max(0, dx));
       } else {
-        el.style.transform = `translateX(${Math.min(0, dx)}px)`;
+        slide(el, Math.min(0, dx));
       }
     };
 
@@ -171,8 +190,7 @@ export function useSwipeNavigation(opts: {
           const remaining = Math.max(0, width - Math.abs(dx));
           const speed = Math.max(0.5, Math.abs(v));
           const outMs = Math.round(Math.min(320, Math.max(180, (3 * remaining) / speed)));
-          target.style.transition = `transform ${outMs}ms ${SOFT}`;
-          target.style.transform = `translateX(${dir * width}px)`;
+          slide(target, dir * width, `transform ${outMs}ms ${SOFT}`);
           window.setTimeout(() => {
             const root = target.parentElement ?? document.body;
             let done = false;
@@ -183,22 +201,19 @@ export function useSwipeNavigation(opts: {
               window.clearTimeout(fallback);
               const next = pageEl();
               if (target.isConnected && target !== next) {
-                target.style.transition = "";
-                target.style.transform = "";
+                slide(target, null, "");
                 target.style.willChange = "";
               }
               if (!next) return document.documentElement.classList.remove("sb-moving");
               // short, calm entry (8 %), started only after the new screen has painted twice so its
               // first frames are never dropped (a dropped start looked like a small jerk)
-              next.style.transition = "none";
               next.style.willChange = "transform";
-              next.style.transform = `translateX(${-dir * width * 0.08}px)`;
+              slide(next, -dir * width * 0.08, "none");
               requestAnimationFrame(() =>
                 requestAnimationFrame(() => {
-                  next.style.transition = "transform 0.28s cubic-bezier(0.25, 0.8, 0.3, 1)";
-                  next.style.transform = "";
+                  slide(next, null, "transform 0.28s cubic-bezier(0.25, 0.8, 0.3, 1)");
                   window.setTimeout(() => {
-                    next.style.transition = "";
+                    slide(next, null, "");
                     next.style.willChange = "";
                     document.documentElement.classList.remove("sb-moving");
                   }, 300);
@@ -215,8 +230,7 @@ export function useSwipeNavigation(opts: {
           return;
         } else {
           // not far enough: spring back softly
-          target.style.transition = "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)";
-          target.style.transform = "";
+          slide(target, null, "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)");
         }
         setTimeout(() => {
           document.documentElement.classList.remove("sb-moving");
@@ -224,6 +238,7 @@ export function useSwipeNavigation(opts: {
           target.style.transform = "";
           target.style.opacity = "";
           target.style.transition = "";
+          pinBar(target, null, "");
           if (pushed && finalOpen !== null) pushed.style.transform = "";
           if (bd) {
             bd.style.transition = "";
