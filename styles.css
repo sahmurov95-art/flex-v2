@@ -3292,3 +3292,12 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .img-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .img-tools .faint { font-size: 12px; }
 .img-tools-row { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; font-size: 13px; }
+/* Toast fix (owner 2026-12-23 'yuxarıda nəsə yazır görsənmir'): the violet-glass block above gave .toast
+   position:relative, so the toast fell into the page flow at the top (half under the status bar) and pushed the page.
+   It floats again, above sheets and the keyboard area. */
+.toast, .toast.toast-top { position: fixed !important; left: 50%; bottom: calc(24px + var(--safe-bottom)); top: auto; max-width: calc(100vw - 32px); }
+/* My people: names in the list can be renamed in place */
+.cast-card .cast-name-edit { width: 100%; text-align: center; min-width: 0; background: transparent; border: 0; color: var(--text); font: inherit; font-size: 14px; padding: 4px 2px; border-radius: 6px; }
+.cast-card .cast-name-edit:focus { outline: none; background: var(--ios-fill, rgba(120,120,128,.24)); }
+.cast-rename-hint { margin: 0 0 6px; font-size: 12px; }
+.cast-saving { margin: 4px 0 0; font-size: 13px; }
