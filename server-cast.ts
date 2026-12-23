@@ -49,9 +49,7 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * prompt as a whole word ("Anar dənizdə üzür" → Anar). Returns [] when nobody fits.
  */
 export async function castRefs(userId: string, ids: unknown, prompt: string): Promise<CastRef[]> {
-  const rows = (
-    await q<CastRow>("select id, name, media_url, created_at from user_cast where user_id = $1 order by created_at", [userId])
-  ).rows;
+  const rows = await q<CastRow>("select id, name, media_url, created_at from user_cast where user_id = $1 order by created_at", [userId]); // q() returns the rows array itself
   if (!rows.length) return [];
   const picked = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && UUID_RE.test(x)) : [];
   let use = picked.length ? rows.filter((r) => picked.includes(r.id)) : [];
@@ -87,9 +85,7 @@ export function castRouter(): Router {
     "/cast",
     requireUser,
     ah(async (req: AuthedRequest, res) => {
-      const rows = (
-        await q<CastRow>("select id, name, media_url, created_at from user_cast where user_id = $1 order by created_at", [req.user!.id])
-      ).rows;
+      const rows = await q<CastRow>("select id, name, media_url, created_at from user_cast where user_id = $1 order by created_at", [req.user!.id]); // q() returns the rows array itself
       res.json({ items: rows.map((x) => ({ id: x.id, name: x.name, url: x.media_url })), max: MAX_CAST });
     })
   );

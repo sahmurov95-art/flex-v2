@@ -143,6 +143,7 @@ Native push (APNs/FCM).
 Staff roles (owner asked 2026-12-10, build when the first employee is hired): Admin → "İşçilər": invite by e-mail, roles Sahib (all) / Dəstək (Müraciətlər only) / Məzmun (Bilik, Tərcümələr) / Mühasib (Maliyyə, Xərclər read-only), per-brand access Flex / Viviinn / both, audit who replied, one-tap revoke. Today admin = ADMIN_EMAILS = full access.
 
 ## Changelog
+- 2026-12-23: fixed the real cause of 'Server error' on every image/video and of the empty My people list (a database read in the people feature was written wrongly); creator view rewards no longer error every hour.
 - 2026-12-23: My people — a saved photo shows up at once (it was saved but the phone showed an old list); pick several photos at once and write a name under each; admins now see the real reason behind 'Server error'.
 - 2026-12-23: Creem review fix — the admin's 'fill Explore with examples' generations are also checked by Creem's content moderation (every image/video path now is).
 - 2026-12-23: Explore videos no longer start as a black box — covers are taken from the first clearly visible frame (not the dark opening) and stay until the video really shows a picture.

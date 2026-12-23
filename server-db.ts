@@ -54,7 +54,6 @@ create table if not exists saved_items (
   text text not null,
   created_at timestamptz not null default now()
 );
-alter table media_posters add column if not exists v smallint not null default 1;
 create index if not exists saved_items_user_idx on saved_items (user_id, created_at desc);
 create table if not exists doc_chunks (
   id              bigserial primary key,
@@ -396,6 +395,7 @@ create table if not exists media_posters (
   data       bytea not null,
   created_at timestamptz not null default now()
 );
+alter table media_posters add column if not exists v smallint not null default 1;
 
 -- Local card gateways (Epoint, Payriff): one row per checkout attempt, AZN amounts.
 create table if not exists gateway_orders (

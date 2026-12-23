@@ -91,7 +91,7 @@ async function sweep(): Promise<void> {
   const posts = await q<{ message_id: string; owner_id: string; n: number }>(
     `select s.message_id, s.owner_id, count(distinct v.viewer)::int as n
        from showcase s join feed_views v on v.message_id = s.message_id
-      where s.status = 'live' and s.owner_id is not null and v.done and v.viewer like 'u:%' and v.viewer <> 'u:' || s.owner_id::text
+      where s.status = 'live' and s.owner_id is not null and v.completed and v.viewer like 'u:%' and v.viewer <> 'u:' || s.owner_id::text
       group by s.message_id, s.owner_id having count(distinct v.viewer) >= 1000`
   );
   for (const p of posts) {
