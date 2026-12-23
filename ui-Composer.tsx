@@ -3,6 +3,8 @@ import { fromEn } from "./lib-i18n";
 import type { TKey } from "./lib-i18n";
 import { getStyle, setStyle } from "./lib-ux";
 import { CastRow } from "./ui-Cast";
+import { PlusSheet } from "./ui-PlusSheet";
+import { isCompact } from "./lib-device";
 import type { AnswerStyle } from "./lib-ux";
 import { startDictation } from "./lib-dictation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -80,7 +82,8 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
   const [drag, setDrag] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const plusRef = useDismiss(plusOpen, useCallback(() => setPlusOpen(false), []));
+  // on phones the + sheet is a body portal (outside this ref) — it closes itself, so no outside-click dismiss here
+  const plusRef = useDismiss(plusOpen && !isCompact(), useCallback(() => setPlusOpen(false), []));
 
   const resize = () => {
     const ta = taRef.current;
@@ -149,6 +152,64 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
   const pricing = config?.pricing;
   const videoCost = pricing ? (opts.videoEngine === "runway" ? pricing.runwayVideoCreditCost ?? pricing.videoCreditCost : pricing.videoCreditCost) : 0;
 
+  // Phones/tablets: '+' opens a Claude-style bottom sheet (photo tiles + the same menu); computers keep the popover.
+  const compactPlus = isCompact();
+  const menuItems = (
+    <>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    setPlusOpen(false);
+                    fileRef.current?.click();
+                  }}
+                >
+                  <IconPaperclip size={17} /> {t("addPhoto")}
+                </button>
+                <div className="menu-sep" />
+                <button className="menu-item" onClick={() => (paidOnly ? toPlans() : set({ mode: "image" }), setPlusOpen(false))}>
+                  <IconImage size={17} />
+                  <span>
+                    {t("createImage")}
+                    {paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
+                    {pricing && <span className="desc">{t("imageCost", { n: pricing.imageCreditCost })}</span>}
+                  </span>
+                  {opts.mode === "image" && <IconCheck size={16} className="check" />}
+                </button>
+                <button className="menu-item" onClick={() => (paidOnly ? toPlans() : set({ mode: "video" }), setPlusOpen(false))}>
+                  <IconVideo size={17} />
+                  <span>
+                    {t("createVideo")}
+                    {paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
+                    {pricing && <span className="desc">{t("imageCost", { n: pricing.videoCreditCost })}</span>}
+                  </span>
+                  {opts.mode === "video" && <IconCheck size={16} className="check" />}
+                </button>
+                <div className="menu-sep" />
+                <div className="menu-label">{t("tools")}</div>
+                {(
+                  [
+                    ["research", IconGlobe, t("research"), t("researchDesc")],
+                    ["analyze", IconChart, t("analyze"), t("analyzeDesc")],
+                    ["code", IconCode, t("code"), t("codeDesc")],
+                  ] as const
+                ).map(([key, Icon, label, desc]) => (
+                  <button
+                    key={key}
+                    className="menu-item"
+                    onClick={() => (key === "code" && paidOnly ? (toPlans(), setPlusOpen(false)) : set({ mode: "chat", [key]: !opts[key] }))}
+                  >
+                    <Icon size={17} />
+                    <span>
+                      {label}
+                      {key === "code" && paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
+                      <span className="desc">{desc}</span>
+                    </span>
+                    {opts[key] && <IconCheck size={16} className="check" />}
+                  </button>
+                ))}
+    </>
+  );
+
   return (
     <div className="composer-wrap">
       <div
@@ -206,60 +267,17 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
             <button className="round-btn" onClick={() => setPlusOpen((o) => !o)} aria-label={t("attachMenu")}>
               <IconPlus size={18} />
             </button>
-            {plusOpen && (
-              <div className="popover up left">
-                <button
-                  className="menu-item"
-                  onClick={() => {
-                    setPlusOpen(false);
-                    fileRef.current?.click();
-                  }}
-                >
-                  <IconPaperclip size={17} /> {t("addPhoto")}
-                </button>
-                <div className="menu-sep" />
-                <button className="menu-item" onClick={() => (paidOnly ? toPlans() : set({ mode: "image" }), setPlusOpen(false))}>
-                  <IconImage size={17} />
-                  <span>
-                    {t("createImage")}
-                    {paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
-                    {pricing && <span className="desc">{t("imageCost", { n: pricing.imageCreditCost })}</span>}
-                  </span>
-                  {opts.mode === "image" && <IconCheck size={16} className="check" />}
-                </button>
-                <button className="menu-item" onClick={() => (paidOnly ? toPlans() : set({ mode: "video" }), setPlusOpen(false))}>
-                  <IconVideo size={17} />
-                  <span>
-                    {t("createVideo")}
-                    {paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
-                    {pricing && <span className="desc">{t("imageCost", { n: pricing.videoCreditCost })}</span>}
-                  </span>
-                  {opts.mode === "video" && <IconCheck size={16} className="check" />}
-                </button>
-                <div className="menu-sep" />
-                <div className="menu-label">{t("tools")}</div>
-                {(
-                  [
-                    ["research", IconGlobe, t("research"), t("researchDesc")],
-                    ["analyze", IconChart, t("analyze"), t("analyzeDesc")],
-                    ["code", IconCode, t("code"), t("codeDesc")],
-                  ] as const
-                ).map(([key, Icon, label, desc]) => (
-                  <button
-                    key={key}
-                    className="menu-item"
-                    onClick={() => (key === "code" && paidOnly ? (toPlans(), setPlusOpen(false)) : set({ mode: "chat", [key]: !opts[key] }))}
-                  >
-                    <Icon size={17} />
-                    <span>
-                      {label}
-                      {key === "code" && paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
-                      <span className="desc">{desc}</span>
-                    </span>
-                    {opts[key] && <IconCheck size={16} className="check" />}
-                  </button>
-                ))}
-              </div>
+            {plusOpen && !compactPlus && <div className="popover up left">{menuItems}</div>}
+            {plusOpen && compactPlus && (
+              <PlusSheet
+                onClose={() => setPlusOpen(false)}
+                onFile={(f) => {
+                  setPlusOpen(false);
+                  void addFile(f);
+                }}
+              >
+                {menuItems}
+              </PlusSheet>
             )}
             <input
               ref={fileRef}
