@@ -3,6 +3,7 @@
  * Every chat inside a project gets the project's instructions + file contents in its system prompt.
  * Files are stored as extracted text (PDF/images via Gemini, DOCX via its XML, text files as-is).
  */
+import { assertAiBudget } from "./server-billing.ts";
 import express from "express";
 import type { Router } from "express";
 import { ai, CHAT_MODELS, errorText } from "./server-ai.ts";
@@ -35,6 +36,7 @@ export async function extractText(name: string, mime: string, data: Buffer, user
   const office = officeKind(name, mime);
   if (office) return parseOffice(office, data); // Word, Excel (every sheet), PowerPoint (slides + notes)
   if (mime === "application/pdf" || mime.startsWith("image/")) {
+    await assertAiBudget(userId); // OCR costs money: same limits as chat (free pool included)
     const model = CHAT_MODELS["flex-flash"].id;
     const res = await ai().models.generateContent({
       model,

@@ -386,6 +386,22 @@ export async function usageBudget(
   return { state: w.month.pct >= 60 || w.week.pct >= 85 ? "economy" : "ok", spent, cap };
 }
 
+/**
+ * Gate for AI work that is not a chat message (OCR of uploaded PDFs/images, voice-comment transcripts): over the
+ * user's 5-hour/week/month limit — or, on the free plan, when the shared free pool is used up — no AI call is made.
+ */
+export async function aiBudgetOk(userId: string): Promise<boolean> {
+  const u = await one<UserRow>("select * from users where id = $1", [userId]);
+  if (!u) return false;
+  return (await usageBudget(u)).state !== "over";
+}
+export async function assertAiBudget(userId: string): Promise<void> {
+  const u = await one<UserRow>("select * from users where id = $1", [userId]);
+  if (!u) throw new HttpError(401, "Sessiya bitib. Yenidən daxil olun.", "UNAUTHENTICATED");
+  const b = await usageBudget(u);
+  if (b.state === "over") throw budgetError(b);
+}
+
 /** True when all free users together have used this month's free budget (Plan free → poolUsd). */
 export async function freePoolExhausted(): Promise<boolean> {
   const free = (await getBilling()).plans.find((p) => p.id === "free");

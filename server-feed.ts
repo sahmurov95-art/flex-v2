@@ -4,6 +4,7 @@
  * (owner_id = user). A user's share is NEVER public by itself: it waits as 'pending' until the admin approves
  * it (rule: never show one user's content to others without review). Likes and comments are per post.
  */
+import { aiBudgetOk } from "./server-billing.ts";
 import express from "express";
 import type { Router } from "express";
 import { requireAdmin, requireUser } from "./server-auth.ts";
@@ -224,7 +225,7 @@ export function feedRouter(): Router {
         const post0 = await one<{ id: string }>(`select id from showcase where message_id = $1 and status = 'live'`, [req.params.messageId]);
         if (!post0) throw new HttpError(404, "Paylaşım tapılmadı.");
         audioUrl = await saveMedia(uid(req), mime, audio);
-        if (!text) text = await transcribeVoice(audio, mime, uid(req));
+        if (!text && (await aiBudgetOk(uid(req)))) text = await transcribeVoice(audio, mime, uid(req));
       }
       if (!text && !audioUrl) throw new HttpError(400, "Rəy boşdur.");
       const post = await one<{ id: string }>(`select id from showcase where message_id = $1 and status = 'live'`, [req.params.messageId]);
