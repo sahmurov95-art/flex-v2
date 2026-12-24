@@ -133,6 +133,15 @@ Plans (DEFAULTS in server-billing; saved values equal to older defaults are migr
 8. Epoint or Payriff merchant contract → put keys in Railway (see env-example) and set the result URL in the Epoint cabinet; enter the contract fee % in Maliyyə settings.
 9. Optional: ANTHROPIC_API_KEY / OPENAI_API_KEY, RUNWAY_API_KEY, Notion keys, Apple ($99) / Google Play ($25) then build `native/`.
 
+## FINAL STEPS — owner, do LAST (owner 2026-12-24 'mənim edə biləcəklərimi sonraya saxla, son addım olsun')
+Don't push these now; bring them up together at the very end:
+1. Creem: wait for approval reply → then enter the business account IBAN/SWIFT as payout (business account is already opened) → test purchase.
+2. Telegram bot token (@BotFather) → Railway TELEGRAM_BOT_TOKEN.
+3. Anthropic key → Railway ANTHROPIC_API_KEY + Admin → Mühərriklər Claude on.
+4. Try the magic e-mail sign-in link once.
+5. Epoint/Payriff (manat cards) only when many Azerbaijani customers come or someone's card fails (code ready, keys only; payments there are one-off, no auto-renew).
+6. VÖEN 62.01 (195), support@creem.io for auto top-up, Google verification for Drive/Gmail, Apple $99 for the native app.
+
 ## Evening session plan (owner 2026-12-22 'axşam bir-bir yerləşdirəcəyik')
 Do together, step by step, with screenshots — never ask for card number/CVV/keys in chat:
 1. VÖEN: call 195 → add activity code 62.01 (software), confirm tax regime + whether a business account can be opened on it.
