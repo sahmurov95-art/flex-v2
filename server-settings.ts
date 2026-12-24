@@ -6,6 +6,8 @@ export interface AppSettings {
     imageCreditCost: number;
     videoCreditCost: number;
     runwayVideoCreditCost: number;
+    /** one-time pricing migrations already applied (1 = video 150 → 75, 2026-12-25) */
+    pricingRev: number;
   };
   engines: {
     imagePrimary: boolean;
@@ -28,7 +30,7 @@ export interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 150, runwayVideoCreditCost: 60 },
+  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 75, runwayVideoCreditCost: 60, pricingRev: 0 },
   engines: {
     imagePrimary: true,
     imageStudio: true,
@@ -66,7 +68,15 @@ export async function loadSettings(): Promise<void> {
   // Free plan has no images/video any more → no welcome credits (was 25).
   if (cache.pricing.starterFreeCredits === 25) (cache.pricing.starterFreeCredits = DEFAULTS.pricing.starterFreeCredits), (migrated = true);
   if (cache.pricing.runwayVideoCreditCost === 20 || cache.pricing.runwayVideoCreditCost === 40) (cache.pricing.runwayVideoCreditCost = DEFAULTS.pricing.runwayVideoCreditCost), (migrated = true);
-  if (migrated && row) await saveSettings({});
+  // 2026-12-25 (owner 'keyfiyyət ölməsin, çox baha olmasın, biz də uduzmayaq'): the 150 credits per 5 s were sized
+  // for the Google fallback (≈ $2 / 5 s); the first engine is Muse Video 2 (≈ $0.40 / 5 s) → 75 credits, so a plan
+  // gives twice the videos. Applied ONCE (pricingRev), so a price the admin sets later is never overwritten.
+  if (cache.pricing.pricingRev < 1) {
+    if (cache.pricing.videoCreditCost === 150) cache.pricing.videoCreditCost = 75;
+    cache.pricing.pricingRev = 1;
+    migrated = true;
+  }
+  if (migrated) await saveSettings({});
 }
 
 export async function saveSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
