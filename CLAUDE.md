@@ -138,6 +138,7 @@ Plans (DEFAULTS in server-billing; saved values equal to older defaults are migr
 
 ## FINAL STEPS — owner, do LAST (owner 2026-12-24 'mənim edə biləcəklərimi sonraya saxla, son addım olsun')
 Don't push these now; bring them up together at the very end:
+STATUS 2026-12-24: DONE — Telegram bot (TELEGRAM_BOT_TOKEN in Railway, @FlexMindAppBot linked, /sekil tested), Anthropic key (Admin → Sistem Claude green), magic e-mail link (arrived in Gmail, signed in), 62.01 request sent as 'Sair Ərizə' on new.e-taxes.gov.az 24.12 (the 25.11 request was about tourism codes — the 8.12 answer only suggested 7912002/7990004, nothing was added; the 'Fiziki şəxsin uçot məlumatlarının dəyişdirilməsi' form doesn't show in the owner's cabinet). LEFT: Creem approval → payout IBAN/SWIFT → test purchase; the 62.01 answer (✉️ in e-taxes, .adoc = zip with a PDF inside).
 1. Creem: wait for approval reply → then enter the business account IBAN/SWIFT as payout (business account is already opened) → test purchase.
 2. Telegram bot token (@BotFather) → Railway TELEGRAM_BOT_TOKEN.
 3. Anthropic key → Railway ANTHROPIC_API_KEY + Admin → Mühərriklər Claude on.
