@@ -1,3 +1,4 @@
+import { telegramVideoDone, telegramVideoFailed } from "./server-telegram.ts";
 import crypto from "crypto";
 import { markAiGenerated } from "./lib-aimark.ts";
 import express from "express";
@@ -1273,6 +1274,7 @@ async function completeJob(ctx: JobCtx, mediaUrl: string, used: string, duration
   const fid = mediaIdOf(finalUrl);
   if (fid) void loadMedia(fid).then(() => ensurePoster(fid)).catch(() => {});
   void notify(ctx.userId, "🎬 Video hazırdır", ctx.prompt.slice(0, 120), `/#/c/${ctx.convId}`);
+  void telegramVideoDone(ctx.id, finalUrl).catch((e) => recordError("telegram-media", e));
   return { mediaUrl: finalUrl, messageId: msg.id };
 }
 
@@ -1290,6 +1292,7 @@ async function failJob(id: string, error: string, from: "running" | "resuming", 
   let mine = rows === null || rows.length > 0;
   if (!mine) mine = !(await one<{ id: string }>("select id from video_jobs where id = $1", [id]).catch(() => null));
   if (mine) await refund().catch(() => {});
+  if (mine) void telegramVideoFailed(id, error).catch(() => {});
 }
 
 // ---- Showcase seeding (admin) ------------------------------------------------------------------------------
