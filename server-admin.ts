@@ -10,6 +10,7 @@ import { createApiKey, generateAnswer, getProfile, listApiKeys, revokeApiKey, sa
 import { systemReport } from "./server-system.ts";
 import { costReport, freeUsersMonthCostUsd, markPaid, paymentAlerts, saveCostSettings } from "./server-costs.ts";
 import { getBilling } from "./server-billing.ts";
+import { grantTestCredits } from "./server-creem.ts";
 
 export function adminRouter(): Router {
   const r = express.Router();
@@ -204,6 +205,16 @@ export function adminRouter(): Router {
     "/settings",
     ah(async (req, res) => {
       res.json({ settings: await saveSettings(req.body ?? {}) });
+    })
+  );
+
+  // Creem review: free test credits into the admin's own generation wallet, so one real generation is a moderated wallet spend.
+  r.post(
+    "/creem-test-credits",
+    ah(async (req, res) => {
+      const out = await grantTestCredits(req.user!.id, 20);
+      if (!out.ok) throw new HttpError(502, `Creem: ${out.error}`);
+      res.json(out);
     })
   );
 

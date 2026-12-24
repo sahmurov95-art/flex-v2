@@ -13,6 +13,7 @@
  * Flow: POST /api/billing/checkout → Creem hosted checkout → webhook checkout.completed → plan/credits granted.
  * Renewals arrive as subscription.paid and extend the plan to the period end Creem reports.
  */
+import { recordError } from "./server-system.ts";
 import crypto from "node:crypto";
 import express from "express";
 import type { Router } from "express";
@@ -195,6 +196,26 @@ export async function ensureCreemWallet(userId: string): Promise<{ customerId: s
   return { customerId, walletId };
 }
 
+/**
+ * Free test credits into a user's generation wallet (Creem review 2026-12-25: 'run one test generation with moderation
+ * enabled — free credits are fine'). After this the user's next image/video goes through the normal path:
+ * moderation → wallet debit carrying the moderation id. Admin-only caller.
+ */
+export async function grantTestCredits(userId: string, amount: number): Promise<{ ok: boolean; balance: number | null; error?: string }> {
+  if (!creemConfigured()) return { ok: false, balance: null, error: "CREEM_API_KEY yoxdur" };
+  const { walletId } = await ensureCreemWallet(userId);
+  if (!walletId) return { ok: false, balance: null, error: "Creem müştəri/wallet yarada bilmədi" };
+  const day = new Date().toISOString().slice(0, 10);
+  const r = await creemPost(`/v1/customer-credits/accounts/${encodeURIComponent(walletId)}/credit`, {
+    amount: String(amount),
+    reference: `test-grant:${userId}:${day}`,
+    idempotency_key: `test-grant:${userId}:${day}`,
+  });
+  const balance = await refreshCreemBalance(userId);
+  if (!r.ok) return { ok: false, balance, error: `${r.status} ${String(r.data.message ?? r.data.code ?? "").slice(0, 160)}` };
+  return { ok: true, balance };
+}
+
 /** Reads the wallet balance from Creem into users.creem_credits. */
 export async function refreshCreemBalance(userId: string): Promise<number | null> {
   const u = await one<{ creem_wallet_id: string | null }>("select creem_wallet_id from users where id = $1", [userId]);
@@ -265,6 +286,7 @@ export async function spendGeneration(
     }
     // Wallet said no (e.g. insufficient_balance): resync the cache and fall back to local credits.
     console.warn(`[creem] debit refused ${r.status} ${String(r.data.code ?? r.data.message ?? "").slice(0, 80)}`);
+    recordError("creem-debit", new Error(`${r.status} ${String(r.data.code ?? r.data.message ?? "").slice(0, 160)}`));
     void refreshCreemBalance(userId);
   }
   const localLeft = await local.charge(modId);

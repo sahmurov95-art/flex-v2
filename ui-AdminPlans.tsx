@@ -215,6 +215,25 @@ export function AdminPlans() {
           <input type="checkbox" checked={team.enabled} onChange={(e) => setTeam((x) => ({ ...x, enabled: e.target.checked }))} /> satışda (Ayarlar → Komanda-da görünür)
         </label>
       </div>
+      <h3>Creem yoxlaması — test generasiyası</h3>
+      <div className="settings-card" style={{ display: "grid", gap: 8 }}>
+        <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+          Creem öz “generation” wallet-indən moderasiyalı bir xərc görmək istəyir. 1) Bu düymə sənin Creem wallet-inə 20 pulsuz test krediti qoyur. 2) Sonra Flex-də adi bir <b>şəkil</b> yarat — prompt Creem moderasiyasından keçir və 4 kredit wallet-dən moderation id ilə çıxılır.
+        </p>
+        <button
+          className="btn btn-secondary"
+          onClick={async () => {
+            try {
+              const r = await api<{ balance: number | null }>("/admin/creem-test-credits", { method: "POST" });
+              toast(`Creem wallet: ${r.balance ?? "?"} kredit — indi bir şəkil yarat`);
+            } catch (e) {
+              toast((e as Error).message);
+            }
+          }}
+        >
+          Wallet-ə 20 test krediti qoy
+        </button>
+      </div>
       <h3>Müştərinin avtomatik kredit artırması</h3>
       <div className="settings-card" style={{ display: "grid", gap: 8 }}>
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>
