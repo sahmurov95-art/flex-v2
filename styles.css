@@ -3498,3 +3498,11 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 @media (orientation: landscape) and (max-height: 500px) {
   .welcome .suggestions { display: none; }
 }
+
+/* Video card actions under the card, never over iPhone's own player buttons (owner 2026-12-25). */
+.media-under { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 2px; }
+.media-under .dl-chip { display: inline-flex; align-items: center; gap: 6px; }
+.media-under .feature-btn, .media-under .feature-cat { position: static; top: auto; left: auto; max-width: none; backdrop-filter: none; }
+.media-under .feature-btn:not(.on), .media-under .feature-cat { background: var(--ios-fill, rgba(120,120,128,.24)); color: var(--text); }
+.media-under .dl-chip, .media-under .feature-btn, .media-under .feature-cat { height: 34px; padding: 0 14px; font-size: 14px; border-radius: 999px; }
+.media-under .dl-chip { color: var(--text); }

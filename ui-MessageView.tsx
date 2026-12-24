@@ -764,8 +764,12 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
                       if (!m.meta?.aspectRatio && v.videoWidth) setVidAr(`${v.videoWidth}:${v.videoHeight}`);
                     }}
                   />
-                  <button type="button" className="icon-btn dl" aria-label={t("download")} onClick={() => void saveMediaFile(m.media_url!, "flex-video.mp4")}>
-                    <IconDownload size={17} />
+                </div>
+                {/* iPhone's own player buttons (sound, full screen) sit in the video's top corners — our buttons live
+                    in their own row under the card so nothing overlaps (owner 2026-12-25 'düymələr üst-üstədir'). */}
+                <div className="media-under">
+                  <button type="button" className="chip dl-chip" onClick={() => void saveMediaFile(m.media_url!, "flex-video.mp4")}>
+                    <IconDownload size={15} /> {t("download")}
                   </button>
                   <FeatureToggle messageId={m.id} />
                 </div>
