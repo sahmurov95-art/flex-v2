@@ -3489,3 +3489,12 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
   .ex-card, .ex-card-media { min-width: 0; }
   .ex-card-media video, .ex-card-media img { max-width: 100%; }
 }
+
+/* Short screens (phone sideways, ~430 px tall): the start screen's parts were SQUEEZED instead of scrolling — the
+   suggestion row shrank to 10 px and its chips were cut in half under the message box (owner 2026-12-24 'qırılmalar').
+   Nothing in the column may shrink; .welcome scrolls and the composer stays sticky. */
+.welcome > * { flex-shrink: 0; }
+/* Phone sideways: there is no room for the idea chips between the greeting and the message box — hide them there. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .welcome .suggestions { display: none; }
+}
