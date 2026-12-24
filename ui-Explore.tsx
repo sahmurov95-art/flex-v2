@@ -5,6 +5,7 @@
  * home (#/explore; swipe right → chat, swipe left in an empty chat → here).
  */
 import { useEffect, useRef, useState } from "react";
+import { useSwipeDown } from "./lib-swipedown";
 import type { TKey } from "./lib-i18n";
 import { useApp } from "./state";
 import { api } from "./lib-api";
@@ -92,6 +93,8 @@ export function ExploreHome({
   const [seedBusy, setSeedBusy] = useState(false);
   const [text, setText] = useState("");
   const [mode, setMode] = useState<ExploreMode>("chat");
+  // the image/video settings box closes by pulling its handle down (owner 2026-12-25)
+  const optsSwipe = useSwipeDown(() => setMode("chat"), { grip: true });
   const [tab, setTab] = useState("popular");
   // Image / video settings, carried to the chat (same as the chat composer's).
   const [imgAspect, setImgAspect] = useState("1:1");
@@ -271,7 +274,8 @@ export function ExploreHome({
             </button>
           </div>
           {(mode === "image" || mode === "video") && (
-            <div className="ex-opts">
+            <div className="ex-opts sd-panel" ref={optsSwipe}>
+              <span className="sd-grip" aria-hidden="true" />
               {/* the prompt sits right here with the settings and the Create button (owner 2026-12-24 'burada yapışdırmaq istəyirəm') */}
               <div className="ex-prompt">
                 <div className="ex-prompt-head">

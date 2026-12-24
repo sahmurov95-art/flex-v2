@@ -19,6 +19,7 @@ import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
 import { FeatureToggle } from "./ui-Showcase";
 import { MusicCard } from "./ui-Music";
+import { useSwipeDown } from "./lib-swipedown";
 import { InlineVideo } from "./ui-InlineVideo";
 import { ShareFeedChip } from "./ui-Feed";
 import { toJpeg } from "./ui-Cast";
@@ -476,6 +477,7 @@ function ImageTools({ source }: { source: string }) {
   const { t, user, toast } = useApp();
   const [expand, setExpand] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const expandSwipe = useSwipeDown(() => setExpand(false), { grip: true });
   if (!user || (user.plan === "free" && !user.isAdmin) || !/\/api\/media\/[0-9a-f-]{36}/i.test(source)) return null;
   const run = (tool: keyof typeof TOOL_COST, label: string, extra?: Record<string, unknown>) =>
     window.dispatchEvent(new CustomEvent("flex:image-tool", { detail: { tool, source, label, ...extra } }));
@@ -494,7 +496,8 @@ function ImageTools({ source }: { source: string }) {
         fileRef.current?.click();
       })}
       {expand && (
-        <div className="img-tools-row">
+        <div className="img-tools-row sd-panel" ref={expandSwipe}>
+          <span className="sd-grip" aria-hidden="true" />
           <span className="faint">{t("itExpandAsk")}</span>
           {(["16:9", "9:16", "1:1", "4:5"] as const).map((r) => (
             <button
@@ -545,6 +548,7 @@ function RemakeChip({ messageId }: { messageId: string }) {
 function ExtendVideo({ messageId, length }: { messageId: string; length: number }) {
   const { t, user } = useApp();
   const [open, setOpen] = useState(false);
+  const extendSwipe = useSwipeDown(() => setOpen(false), { grip: true });
   const [wish, setWish] = useState("");
   const left = 30 - length;
   // ONE calm move (owner 2026-12-22 'video uzadanda ekran yer dəyişir, qarışıqlıq düşür'): if the keyboard is up,
@@ -569,7 +573,8 @@ function ExtendVideo({ messageId, length }: { messageId: string; length: number 
           <IconPlus size={14} /> {t("extendVideo")} · {Math.round(length)}s
         </button>
       ) : (
-        <div className="vx-panel">
+        <div className="vx-panel sd-panel" ref={extendSwipe}>
+          <span className="sd-grip" aria-hidden="true" />
           <input value={wish} onChange={(e) => setWish(e.target.value)} placeholder={t("extendHint")} maxLength={1500} enterKeyHint="done"
             onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && (e.preventDefault(), (e.target as HTMLInputElement).blur())} />
           <div className="vx-row">
@@ -599,6 +604,7 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 function VoiceOver({ messageId }: { messageId: string }) {
   const { t, user, lang, toast } = useApp();
   const [open, setOpen] = useState(false);
+  const voSwipe = useSwipeDown(() => setOpen(false), { grip: true });
   const [text, setText] = useState("");
   const [voice, setVoice] = useState(() => lsGet("flex.voVoice", "Zephyr"));
   const [subs, setSubs] = useState(() => lsGet("flex.voSubs", "1") === "1");
@@ -655,7 +661,8 @@ function VoiceOver({ messageId }: { messageId: string }) {
           <IconMic size={14} /> {t("voChip")}
         </button>
       ) : (
-        <div className="vx-panel vo-panel">
+        <div className="vx-panel vo-panel sd-panel" ref={voSwipe}>
+          <span className="sd-grip" aria-hidden="true" />
           <div className="vo-head">
             <strong>{t("voTitle")}</strong>
             <button type="button" className="chip vo-ai" disabled={writing} onClick={() => void write()}>

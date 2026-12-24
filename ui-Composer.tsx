@@ -6,6 +6,7 @@ import { CastRow } from "./ui-Cast";
 import { NarrPanel, NarrToggle } from "./ui-Narration";
 import { PlusSheet } from "./ui-PlusSheet";
 import { MusicPanel } from "./ui-Music";
+import { useSwipeDown } from "./lib-swipedown";
 import { STYLE_KEY, useMusic, VOICE_KEY } from "./lib-music";
 import { isCompact } from "./lib-device";
 import type { AnswerStyle } from "./lib-ux";
@@ -88,6 +89,11 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
   // picture/video is seen whole; they come back when the user taps the text box or turns the narrator on
   // (owner 2026-12-24 'video düzələndən sonra ekran bütöv açılsın, yazı bölməsi bağlansın').
   const [extras, setExtras] = useState(!hasMessages);
+  // pull the people / narrator / song panel down to fold it (owner 2026-12-25)
+  const extrasSwipe = useSwipeDown(() => {
+    setExtras(false);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+  });
   const chatSeen = useRef(chatId);
   useEffect(() => {
     if (chatSeen.current === chatId) return;
@@ -261,9 +267,14 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
           addFile(e.dataTransfer.files?.[0]);
         }}
       >
-        {extras && (opts.mode === "image" || opts.mode === "video") && <CastRow />}
-        {extras && opts.mode === "video" && <NarrPanel inComposer />}
-        {extras && opts.mode === "music" && <MusicPanel topic={text} inComposer />}
+        {extras && (opts.mode === "image" || opts.mode === "video" || opts.mode === "music") && (
+          <div className="cm-extras" ref={extrasSwipe}>
+            <span className="sd-grip" aria-hidden="true" />
+            {(opts.mode === "image" || opts.mode === "video") && <CastRow />}
+            {opts.mode === "video" && <NarrPanel inComposer />}
+            {opts.mode === "music" && <MusicPanel topic={text} inComposer />}
+          </div>
+        )}
         {attachment && (
           <div className="composer-attachments">
             <div className={`attachment${attachment.kind === "file" ? " file" : ""}`}>

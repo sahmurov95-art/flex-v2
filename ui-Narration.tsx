@@ -4,6 +4,7 @@
  * Explore video box and the chat composer (store in lib-voiceover); Chat sends it with the next video.
  */
 import { useSyncExternalStore } from "react";
+import { useSwipeDown } from "./lib-swipedown";
 import { getNarr, setNarr, subscribeNarr, VO_CREDITS, VO_VOICES } from "./lib-voiceover";
 import { useApp } from "./state";
 import { IconCheck, IconMic } from "./ui-Icons";
@@ -28,9 +29,12 @@ export function NarrToggle({ short }: { short?: boolean }) {
 export function NarrPanel({ inComposer }: { inComposer?: boolean }) {
   const { t } = useApp();
   const n = useNarr();
+  // on Explore the box closes by pulling its handle down (in the composer the whole extras panel folds instead)
+  const swipe = useSwipeDown(() => setNarr({ on: false }), { grip: true });
   if (!n.on) return null;
   return (
-    <div className={`ex-narr on${inComposer ? " in-composer" : ""}`}>
+    <div className={`ex-narr on${inComposer ? " in-composer" : " sd-panel"}`} ref={inComposer ? undefined : swipe}>
+      {!inComposer && <span className="sd-grip" aria-hidden="true" />}
       {inComposer && (
         <div className="narr-head">
           <span>
