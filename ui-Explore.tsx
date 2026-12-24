@@ -258,7 +258,7 @@ export function ExploreHome({
         <h1 className="ex-title">{t("exTitle")}</h1>
         <p className="ex-sub">{t("exSub")}</p>
         <div className="ex-box">
-          <textarea
+          {mode !== "image" && mode !== "video" && <textarea
             ref={ta}
             value={text}
             placeholder={t("exPlaceholder")}
@@ -270,8 +270,8 @@ export function ExploreHome({
                 submit();
               }
             }}
-          />
-          {!text && (
+          />}
+          {!text && mode !== "image" && mode !== "video" && (
             <button type="button" className="ex-paste" onClick={() => void paste()}>
               <IconCopy size={13} /> {t("exPaste")}
             </button>
@@ -293,6 +293,22 @@ export function ExploreHome({
           </div>
           {(mode === "image" || mode === "video") && (
             <div className="ex-opts">
+              {/* the prompt sits right here with the settings and the Create button (owner 2026-12-24 'burada yapışdırmaq istəyirəm') */}
+              <div className="ex-prompt">
+                <div className="ex-prompt-head">
+                  <span>{t("exPromptLabel")}</span>
+                  <button type="button" className="ex-paste" onClick={() => void paste()}>
+                    <IconCopy size={13} /> {t("exPaste")}
+                  </button>
+                </div>
+                <textarea
+                  ref={ta}
+                  rows={5}
+                  value={text}
+                  placeholder={t("exPlaceholder")}
+                  onChange={(e) => setText(e.target.value)}
+                />
+              </div>
               {mode === "image" ? (
                 <Seg label={t("aspect")} value={imgAspect} options={["1:1", "16:9", "9:16", "4:3", "3:4"].map((a) => [a, a])} onPick={setImgAspect} />
               ) : (
