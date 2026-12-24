@@ -261,7 +261,7 @@ const Markdown = memo(function Markdown({ text }: { text: string }) {
 /** Live progress while an image / video is being made (owner 2026-12-22 'donub qalmasın, iş getdiyi görünsün'):
  *  drifting colour light, a stage line that changes every few seconds, elapsed time and a bar that eases toward
  *  ~95 % over the usual duration (it never claims to be done before the result arrives). */
-function MediaProgress({ kind, since, aspect, onStop }: { kind: "image" | "video"; since?: string; aspect?: unknown; onStop?: () => void }) {
+function MediaProgress({ kind, since, aspect, onStop, quick }: { kind: "image" | "video"; since?: string; aspect?: unknown; onStop?: () => void; quick?: boolean }) {
   const { t } = useApp();
   const start = useRef(since ? Date.parse(since) || Date.now() : Date.now());
   const [now, setNow] = useState(Date.now());
@@ -270,7 +270,7 @@ function MediaProgress({ kind, since, aspect, onStop }: { kind: "image" | "video
     return () => window.clearInterval(id);
   }, []);
   const sec = Math.max(0, Math.floor((now - start.current) / 1000));
-  const expected = kind === "video" ? 120 : 35; // Muse Video 2 ≈ 1–3 min, Muse Image 2 ≈ 30–45 s
+  const expected = quick ? 25 : kind === "video" ? 120 : 35; // Muse Video 2 ≈ 1–3 min, Muse Image 2 ≈ 30–45 s
   const pct = Math.min(95, Math.round(95 * (1 - Math.exp(-sec / (expected * 0.55)))));
   const stages = kind === "video" ? ["mpV1", "mpV2", "mpV3", "mpV4", "mpV5", "mpV6"] : ["mpI1", "mpI2", "mpI3", "mpI4"];
   const step = kind === "video" ? 12 : 3.5;
@@ -527,7 +527,7 @@ function ExtendVideo({ messageId, length }: { messageId: string; length: number 
   };
   if (!user || (user.plan === "free" && !user.isAdmin)) return null;
   return (
-    <div className={`vx${open ? " open" : ""}`}>
+    <div className={`vx${open ? " open" : ""}`} ref={(el) => { if (el && open && !el.dataset.seen) { el.dataset.seen = "1"; window.setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 60); } else if (el && !open) delete el.dataset.seen; }}>
       {!open ? (
         <button type="button" className="chip vx-btn" onClick={() => setOpen(true)}>
           <IconPlus size={14} /> {t("extendVideo")} · {Math.round(length)}s
@@ -592,6 +592,12 @@ function VoiceOver({ messageId }: { messageId: string }) {
       }
     } catch { /* ignore */ }
   }, [messageId]);
+  // the panel opens under the video — bring it fully into view (it was hidden under the message box at the bottom)
+  useEffect(() => {
+    if (!open) return;
+    const id = window.setTimeout(() => box.current?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+    return () => clearTimeout(id);
+  }, [open]);
   if (!user || (user.plan === "free" && !user.isAdmin)) return null;
   const write = async () => {
     setWriting(true);
@@ -756,7 +762,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
 
         {m.kind === "video" &&
           (m.pending ? (
-            <MediaProgress kind="video" since={m.created_at} aspect={m.meta?.aspectRatio} onStop={m.meta?.voiceover ? undefined : () => window.dispatchEvent(new CustomEvent("flex:media-stop", { detail: { id: m.id } }))} />
+            <MediaProgress kind="video" quick={!!m.meta?.voiceover} since={m.created_at} aspect={m.meta?.aspectRatio} onStop={m.meta?.voiceover ? undefined : () => window.dispatchEvent(new CustomEvent("flex:media-stop", { detail: { id: m.id } }))} />
           ) : (
             m.media_url && (
               <>

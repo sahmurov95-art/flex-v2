@@ -97,7 +97,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (path: string) => void 
               <div className="cr-grid">
                 {list.slice(0, 30).map((it) => (
                   <button key={it.id} type="button" className="cr-cell" onClick={() => open(it, pick === "voice" ? "voice" : "tools")} title={it.prompt}>
-                    <img src={thumb(it)} alt="" loading="lazy" decoding="async" />
+                    <img src={thumb(it)} alt="" loading="lazy" decoding="async" onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")} />
                     {it.kind === "video" && <span className="cr-badge"><IconVideo size={12} /></span>}
                   </button>
                 ))}
@@ -118,7 +118,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (path: string) => void 
             <div className="cr-grid">
               {items!.slice(0, 12).map((it) => (
                 <button key={it.id} type="button" className="cr-cell" onClick={() => open(it)} title={it.prompt}>
-                  <img src={thumb(it)} alt="" loading="lazy" decoding="async" />
+                  <img src={thumb(it)} alt="" loading="lazy" decoding="async" onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")} />
                   {it.kind === "video" && <span className="cr-badge"><IconVideo size={12} /></span>}
                 </button>
               ))}

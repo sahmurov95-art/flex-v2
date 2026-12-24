@@ -63,7 +63,7 @@ export function PlusSheet({ onClose, onFile, children }: { onClose: () => void; 
     return (
       <button key={u} type="button" className={`ps-tile ps-img${n ? " on" : ""}`} aria-pressed={!!n}
         onClick={() => setPicked((p) => (p.includes(u) ? [] : [u]))}>
-        <img src={u} alt="" loading="lazy" decoding="async" />
+        <img src={u} alt="" loading="lazy" decoding="async" onError={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")} />
         <span className="ps-check">{n || ""}</span>
       </button>
     );
