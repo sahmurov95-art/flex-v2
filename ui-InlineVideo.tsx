@@ -51,7 +51,9 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
   // called and shows BLACK until the first frame has arrived (long on a slow network, forever in Low Power Mode where
   // autoplay is refused). So cards without controls keep the cover picture as a separate layer on top and only
   // fade it out once real frames are moving.
-  const cover = !controls && !!poster;
+  // Chat cards (with controls) get the cover too (owner 2026-12-25 'ekrana dartanda qaralır sonra başlayır');
+  // it lets taps through (pointer-events none) so iPhone's own controls still work under it.
+  const cover = !!poster;
   const [moving, setMoving] = useState(false);
   const [coverOk, setCoverOk] = useState(true);
   const [coverTry, setCoverTry] = useState(0);
@@ -106,7 +108,9 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
         if (e.isIntersecting) tryPlay(v);
         else stop(v);
       },
-      { threshold: 0.4 }
+      // Start a little BEFORE the card scrolls in, so frames are already moving when it shows (owner 2026-12-25
+      // 'ekrana yaxın videolar oynasın') — was ≥ 40 % visible, which always showed the start-up black.
+      { threshold: 0, rootMargin: "250px 0px" }
     );
     nearIo.observe(v);
     visIo.observe(v);
