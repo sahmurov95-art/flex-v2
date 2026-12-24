@@ -1,3 +1,4 @@
+import { load as swrLoad, peek } from "./lib-swr";
 import { localizeServer } from "./lib-i18n";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
@@ -44,7 +45,7 @@ const money = (usd: number, azn: number, lang: string) => (usd === 0 ? "0" : lan
 /** Settings → Abunəlik: current plan, plan cards (monthly / yearly), credit packs, price per action. */
 export function PlansSection() {
   const { t, user, config, toast, setUser, lang } = useApp();
-  const [cat, setCat] = useState<Catalogue | null>(null);
+  const [cat, setCat] = useState<Catalogue | null>(() => peek<Catalogue>("/billing/plans") ?? null);
   const [yearly, setYearly] = useState(false);
   // card = Creem (global), local = Epoint / Payriff in AZN.
   const [method, setMethod] = useState<"card" | "local">("card");
@@ -66,7 +67,7 @@ export function PlansSection() {
   }, [cat, focusPlan]);
 
   useEffect(() => {
-    api<Catalogue>("/billing/plans")
+    swrLoad<Catalogue>("/billing/plans")
       .then((c) => {
         setCat(c);
         // No global card checkout yet but a local gateway is on → start on the local one.

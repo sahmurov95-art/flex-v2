@@ -1,3 +1,4 @@
+import { clearCache } from "./lib-swr";
 import { Canvas } from "./ui-Canvas";
 import { isCompact } from "./lib-device";
 import { FileViewer } from "./ui-FileViewer";
@@ -405,6 +406,7 @@ export function App() {
 
   const logout = () => {
     session.clear();
+    clearCache();
     setUser(null);
     history.replaceState(null, "", location.pathname);
     setRoute({ name: "chat", id: null });

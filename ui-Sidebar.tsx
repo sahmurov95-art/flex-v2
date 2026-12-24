@@ -1,3 +1,4 @@
+import { prefetchSettings } from "./lib-swr";
 import { isIOS } from "./lib-device";
 import { openViewer } from "./lib-files";
 import { tNow } from "./lib-i18n";
@@ -501,7 +502,7 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             </button>
           </div>
         )}
-        <button className="user-btn" onClick={() => setMenuOpen((o) => !o)}>
+        <button className="user-btn" onClick={() => (prefetchSettings(), setMenuOpen((o) => !o))}>
           <span className="avatar badge-host">{user?.avatarUrl ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" /> : initial}<Badge n={menuOpen ? 0 : inboxBadge} className="corner" /></span>
           <span className="user-meta">
             <span className="name">{user?.name}</span>

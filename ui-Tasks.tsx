@@ -1,3 +1,4 @@
+import { load as swrLoad, peek, put } from "./lib-swr";
 import { isIOS } from "./lib-device";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
@@ -117,16 +118,20 @@ const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Baku"
 
 export function TasksSection({ onNavigate }: { onNavigate: (h: string) => void }) {
   const { t, toast } = useApp();
-  const [tasks, setTasks] = useState<Task[] | null>(null);
-  const [limit, setLimit] = useState(1);
+  const [tasks, setTasks] = useState<Task[] | null>(() => peek<{ tasks: Task[] }>("/tasks")?.tasks ?? null);
+  const [limit, setLimit] = useState(() => peek<{ limit: number }>("/tasks")?.limit ?? 1);
   const [form, setForm] = useState<typeof EMPTY | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ tasks: Task[]; limit: number }>("/tasks")
+    swrLoad<{ tasks: Task[]; limit: number }>("/tasks")
       .then((r) => (setTasks(r.tasks), setLimit(r.limit)))
       .catch((e) => toast((e as Error).message));
   }, []);
+
+  useEffect(() => {
+    if (tasks) put("/tasks", { tasks, limit }); // next opening starts from what is on screen now
+  }, [tasks, limit]);
 
   const days = [t("dSun"), t("dMon"), t("dTue"), t("dWed"), t("dThu"), t("dFri"), t("dSat")];
   const when = (x: Task) => {

@@ -1,3 +1,4 @@
+import { load as swrLoad, peek } from "./lib-swr";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import { localizeServer } from "./lib-i18n";
@@ -39,13 +40,16 @@ export function openBillingPortal() {
 
 export function BillingPanel({ planNames, onBuyCredits, onChangePlan }: { planNames: Record<string, string>; onBuyCredits: () => void; onChangePlan: () => void }) {
   const { t, lang, toast } = useApp();
-  const [a, setA] = useState<Account | null>(null);
+  const [a, setA] = useState<Account | null>(() => peek<Account>("/billing/account") ?? null);
   const [allPays, setAllPays] = useState(false);
-  const [draft, setDraft] = useState<{ threshold: number; pack: string; monthCap: number } | null>(null);
+  const [draft, setDraft] = useState<{ threshold: number; pack: string; monthCap: number } | null>(() => {
+    const c = peek<Account>("/billing/account");
+    return c ? { threshold: c.autoTopup.threshold, pack: c.autoTopup.pack, monthCap: c.autoTopup.monthCap } : null;
+  });
   const [saving, setSaving] = useState(false);
 
   const load = () =>
-    api<Account>("/billing/account")
+    swrLoad<Account>("/billing/account")
       .then((r) => {
         setA(r);
         setDraft({ threshold: r.autoTopup.threshold, pack: r.autoTopup.pack, monthCap: r.autoTopup.monthCap });

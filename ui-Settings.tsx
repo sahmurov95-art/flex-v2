@@ -1,3 +1,4 @@
+import { load as swrLoad, peek, prefetchSettings } from "./lib-swr";
 import { deliverFile } from "./lib-files";
 import { COMPACT_MQ, isCompact } from "./lib-device";
 import { applyTextSize, getTextSize } from "./lib-ux";
@@ -107,6 +108,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
     return () => mq.removeEventListener("change", on);
   }, []);
 
+  useEffect(() => prefetchSettings(), []);
   const sections = SECTIONS.filter((s) => (!s.admin || user?.isAdmin) && !s.hidden);
   // Desktop always shows a section; mobile shows the list until one is picked.
   const allowed = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
@@ -519,9 +521,9 @@ function AccountSection({ onLogout }: { onLogout: () => void }) {
 /** "Help improve Flex": OFF by default; when on, 👍-rated answers are kept anonymously (see server-knowledge). */
 function ImproveSwitch() {
   const { t, toast } = useApp();
-  const [on, setOn] = useState<boolean | null>(null);
+  const [on, setOn] = useState<boolean | null>(() => peek<{ improve: boolean }>("/knowledge/consent")?.improve ?? null);
   useEffect(() => {
-    api<{ improve: boolean }>("/knowledge/consent")
+    swrLoad<{ improve: boolean }>("/knowledge/consent")
       .then((r) => setOn(r.improve))
       .catch(() => setOn(false));
   }, []);

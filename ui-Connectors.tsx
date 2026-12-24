@@ -1,3 +1,4 @@
+import { load as swrLoad, peek } from "./lib-swr";
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
@@ -23,11 +24,11 @@ const GoogleMark = () => <IconGoogle size={20} />;
 /** Settings → Qoşulmalar: link third-party accounts that Flex can use in chat. */
 export function ConnectorsSection() {
   const { t, toast } = useApp();
-  const [list, setList] = useState<ConnectorState[] | null>(null);
+  const [list, setList] = useState<ConnectorState[] | null>(() => peek<{ connectors: ConnectorState[] }>("/connectors")?.connectors ?? null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = () =>
-    api<{ connectors: ConnectorState[] }>("/connectors")
+    swrLoad<{ connectors: ConnectorState[] }>("/connectors")
       .then((r) => setList(r.connectors))
       .catch((e) => toast((e as Error).message));
 
@@ -158,9 +159,9 @@ const TelegramMark = () => (
 /** Telegram: link this account to the Flex bot (one-time t.me link), then chat with Flex in Telegram. */
 function TelegramCard() {
   const { t, toast } = useApp();
-  const [st, setSt] = useState<{ available: boolean; connected: boolean; account: string | null; bot: string | null } | null>(null);
+  const [st, setSt] = useState<{ available: boolean; connected: boolean; account: string | null; bot: string | null } | null>(() => peek("/telegram") ?? null);
   const [busy, setBusy] = useState(false);
-  const load = () => api<typeof st>("/telegram").then(setSt).catch(() => setSt({ available: false, connected: false, account: null, bot: null }));
+  const load = () => swrLoad<typeof st>("/telegram").then(setSt).catch(() => setSt({ available: false, connected: false, account: null, bot: null }));
   useEffect(() => {
     load();
     // Coming back from Telegram after tapping Start: refresh the status.
