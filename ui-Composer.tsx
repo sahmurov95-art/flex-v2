@@ -48,6 +48,7 @@ interface Props {
   opts: ComposerOptions;
   setOpts: (fn: (o: ComposerOptions) => ComposerOptions) => void;
   busy: boolean;
+  chatId?: string;
   hasMessages: boolean;
   onSend: (text: string, attachment: Attachment | null) => void;
   onStop: () => void;
@@ -58,7 +59,7 @@ interface Props {
 
 const isTouch = () => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
-export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onVoice, autoFocus, prefill }: Props) {
+export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onStop, onVoice, autoFocus, prefill }: Props) {
   const [style, setStyleState] = useState<AnswerStyle>(getStyle);
   useEffect(() => {
     const h = (e: Event) => setStyleState((e as CustomEvent<AnswerStyle>).detail);
@@ -81,6 +82,22 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
   const [plusOpen, setPlusOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [drag, setDrag] = useState(false);
+  // Image/video extras (My people row + narrator panel) fold away once a chat has results, so the finished
+  // picture/video is seen whole; they come back when the user taps the text box or turns the narrator on
+  // (owner 2026-12-24 'video düzələndən sonra ekran bütöv açılsın, yazı bölməsi bağlansın').
+  const [extras, setExtras] = useState(!hasMessages);
+  const chatSeen = useRef(chatId);
+  useEffect(() => {
+    if (chatSeen.current === chatId) return;
+    chatSeen.current = chatId;
+    if (document.activeElement !== taRef.current) setExtras(!hasMessages);
+  }, [chatId, hasMessages]);
+  const modeSeen = useRef(opts.mode);
+  useEffect(() => {
+    if (modeSeen.current === opts.mode) return;
+    modeSeen.current = opts.mode;
+    if (opts.mode === "image" || opts.mode === "video") setExtras(true);
+  }, [opts.mode]);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // on phones the + sheet is a body portal (outside this ref) — it closes itself, so no outside-click dismiss here
@@ -142,6 +159,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
     if (!canSend) return;
     if (attachment?.kind === "file" && opts.mode !== "chat") return toast(t("fileChatOnly"));
     onSend(text.trim(), attachment);
+    setExtras(false);
     setText("");
     setAttachment(null);
   };
@@ -220,14 +238,17 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
           setDrag(true);
         }}
         onDragLeave={() => setDrag(false)}
+        onPointerDownCapture={(e) => {
+          if ((e.target as HTMLElement).closest(".narr-tog, textarea")) setExtras(true);
+        }}
         onDrop={(e) => {
           e.preventDefault();
           setDrag(false);
           addFile(e.dataTransfer.files?.[0]);
         }}
       >
-        {(opts.mode === "image" || opts.mode === "video") && <CastRow />}
-        {opts.mode === "video" && <NarrPanel inComposer />}
+        {extras && (opts.mode === "image" || opts.mode === "video") && <CastRow />}
+        {extras && opts.mode === "video" && <NarrPanel inComposer />}
         {attachment && (
           <div className="composer-attachments">
             <div className={`attachment${attachment.kind === "file" ? " file" : ""}`}>
@@ -249,6 +270,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
           value={text}
           placeholder={placeholder}
           onChange={(e) => setText(e.target.value)}
+          onFocus={() => setExtras(true)}
           onPaste={(e) => {
             const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
             if (file) {

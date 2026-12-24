@@ -995,6 +995,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       setOpts={setOpts}
       busy={busy}
       hasMessages={!empty}
+      chatId={conversationId ?? ""}
       onSend={send}
       onStop={stop}
       onVoice={onVoice}
