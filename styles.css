@@ -3506,3 +3506,4 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .media-under .feature-btn:not(.on), .media-under .feature-cat { background: var(--ios-fill, rgba(120,120,128,.24)); color: var(--text); }
 .media-under .dl-chip, .media-under .feature-btn, .media-under .feature-cat { height: 34px; padding: 0 14px; font-size: 14px; border-radius: 999px; }
 .media-under .dl-chip { color: var(--text); }
+.media-card video { touch-action: manipulation; } /* no double-tap zoom: double tap = full screen */

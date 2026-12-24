@@ -1,5 +1,6 @@
 import { mediaAudio } from "./lib-sound";
 import { useEffect, useRef, useState } from "react";
+import type { MouseEvent as RMouse, TouchEvent as RTouch } from "react";
 
 /**
  * A video that shows itself (owner 2026-12-22 'video səssiz oynatılsın ki müştəri avto görsün'): the poster shows at
@@ -139,8 +140,41 @@ export function InlineVideo({ src, poster, controls, onMeta }: { src: string; po
     }
   }, [near, src]);
 
+  // Double tap (phones) / double click (computers) on a chat video = full screen with sound
+  // (owner 2026-12-25 'videonun üstünə iki dəfə vuranda bütöv ekran olsun').
+  const lastTap = useRef({ t: 0, x: 0, y: 0 });
+  const lastFull = useRef(0);
+  const goFull = (v: HTMLVideoElement) => {
+    if (Date.now() - lastFull.current < 800) return; // touch + the synthetic dblclick after it
+    lastFull.current = Date.now();
+    userTook.current = true;
+    v.muted = false;
+    mediaAudio(true);
+    const w = v as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+    if (v.paused) void v.play().catch(() => {});
+    if (typeof v.requestFullscreen === "function" && !/iPhone|iPod/.test(navigator.userAgent)) {
+      v.requestFullscreen().catch(() => w.webkitEnterFullscreen?.());
+    } else w.webkitEnterFullscreen?.();
+  };
+  const fullProps = controls
+    ? {
+        onTouchEnd: (e: RTouch<HTMLVideoElement>) => {
+          const p = e.changedTouches[0];
+          if (!p) return;
+          const now = Date.now();
+          const l = lastTap.current;
+          if (now - l.t < 320 && Math.abs(p.clientX - l.x) < 40 && Math.abs(p.clientY - l.y) < 40) {
+            lastTap.current = { t: 0, x: 0, y: 0 };
+            goFull(e.currentTarget);
+          } else lastTap.current = { t: now, x: p.clientX, y: p.clientY };
+        },
+        onDoubleClick: (e: RMouse<HTMLVideoElement>) => goFull(e.currentTarget),
+      }
+    : {};
+
   const player = (
     <video
+      {...fullProps}
       ref={ref}
       poster={poster}
       muted
