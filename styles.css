@@ -3481,3 +3481,11 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
   .ex-prompt textarea { min-height: 140px; }
 }
 .narr-failed { margin: 8px 2px 0; font-size: 13px; line-height: 1.4; color: var(--text-3); }
+
+/* Landscape tablets / computers (owner 2026-12-24 'planşet böyrü üstə yarımçıq'): the 3-column card grid used 1fr,
+   whose minimum is the video's own width — one clip grew to 744 px and pushed the others off the row. */
+@media (min-width: 900px) {
+  .ex-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ex-card, .ex-card-media { min-width: 0; }
+  .ex-card-media video, .ex-card-media img { max-width: 100%; }
+}
