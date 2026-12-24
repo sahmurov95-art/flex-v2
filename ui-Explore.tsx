@@ -18,7 +18,8 @@ import { Viewer, type LibraryItem } from "./ui-Library";
 import { Feed, ShareFeedChip, type FeedPost } from "./ui-Feed";
 import { prefetchLent } from "./ui-Lent";
 import { CastRow } from "./ui-Cast";
-import { IconChat as IconCm, IconChevronRight, IconHeart, IconPlay } from "./ui-Icons";
+import { IconChat as IconCm, IconCheck, IconChevronRight, IconCopy, IconHeart, IconPlay } from "./ui-Icons";
+import { VO_CREDITS, VO_VOICES, voLang } from "./lib-voiceover";
 
 export type ExploreMode = "chat" | "image" | "video" | "code";
 
@@ -86,7 +87,7 @@ export function ExploreHome({
   /** Open a screen (signed out: sign-up). */
   onNavigate: (path: string) => void;
 }) {
-  const { t, user, toast, config } = useApp();
+  const { t, user, toast, config, lang } = useApp();
   const [seedBusy, setSeedBusy] = useState(false);
   const [text, setText] = useState("");
   const [mode, setMode] = useState<ExploreMode>("chat");
@@ -102,6 +103,48 @@ export function ExploreHome({
       return "music";
     }
   });
+  // Narrator with the prompt (owner 2026-12-24 'videoda nə danışacaq — yer qoy, səs seçimi də olsun'):
+  // empty text = Flex writes it from the prompt after the clip is made; voice / subtitles remembered like the video card's.
+  const ls = (k: string, d: string) => {
+    try {
+      return localStorage.getItem(k) ?? d;
+    } catch {
+      return d;
+    }
+  };
+  const lsSet = (k: string, v: string) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* ignore */
+    }
+  };
+  const [narrOn, setNarrOn] = useState(false);
+  const [narrText, setNarrText] = useState("");
+  const [narrVoice, setNarrVoice] = useState(() => ls("flex.voVoice", "Zephyr"));
+  const [narrSubs, setNarrSubs] = useState(() => ls("flex.voSubs", "1") !== "0");
+  const videoOpts = (): Record<string, string> => {
+    const o: Record<string, string> = { videoAspect: vidAspect, duration: vidLen, videoSound: vidSound };
+    if (narrOn) {
+      const words = narrText.trim();
+      o.narration = JSON.stringify({ text: words, auto: !words, voice: narrVoice, lang: words ? voLang(words, lang) : lang, subtitles: narrSubs, keepAudio: true });
+    }
+    return o;
+  };
+  const paste = async () => {
+    try {
+      const v = await navigator.clipboard.readText();
+      if (v.trim()) {
+        setText(v);
+        requestAnimationFrame(() => ta.current?.focus());
+        return;
+      }
+    } catch {
+      /* not allowed — fall back to the field's own Paste */
+    }
+    ta.current?.focus();
+    toast(t("exPasteHint"));
+  };
   const ta = useRef<HTMLTextAreaElement>(null);
   const showcase = useShowcase();
   // Your own images/videos ('Mənimkilər' tab — replaces the separate Library screen, owner 2026-12-22).
@@ -174,7 +217,7 @@ export function ExploreHome({
   const submit = () => {
     const v = text.trim();
     if (!v) return ta.current?.focus();
-    onStart(v, mode, mode === "image" ? { aspectRatio: imgAspect } : mode === "video" ? { videoAspect: vidAspect, duration: vidLen, videoSound: vidSound } : {});
+    onStart(v, mode, mode === "image" ? { aspectRatio: imgAspect } : mode === "video" ? videoOpts() : {});
   };
 
   const tools: Array<[string, typeof IconChat, TKey, string]> = [
@@ -217,10 +260,10 @@ export function ExploreHome({
         <div className="ex-box">
           <textarea
             ref={ta}
-            rows={2}
             value={text}
             placeholder={t("exPlaceholder")}
             onChange={(e) => setText(e.target.value)}
+            rows={3}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) {
                 e.preventDefault();
@@ -228,6 +271,11 @@ export function ExploreHome({
               }
             }}
           />
+          {!text && (
+            <button type="button" className="ex-paste" onClick={() => void paste()}>
+              <IconCopy size={13} /> {t("exPaste")}
+            </button>
+          )}
           <div className="ex-box-bar">
             <div className="ex-modes" role="tablist">
               {(Object.keys(KIND_LABEL) as ExploreMode[]).map((k) => {
@@ -267,6 +315,54 @@ export function ExploreHome({
                   />
                 </>
               )}
+              {mode === "video" && loggedIn && (
+                <div className={`ex-narr${narrOn ? " on" : ""}`}>
+                  <button type="button" className={`chip ex-narr-toggle${narrOn ? " on" : ""}`} aria-pressed={narrOn} onClick={() => setNarrOn(!narrOn)}>
+                    {narrOn ? <IconCheck size={13} /> : <IconMic size={14} />} {t("exNarr")}
+                    <span className="ex-narr-cost">+{VO_CREDITS}</span>
+                  </button>
+                  {narrOn && (
+                    <>
+                      <textarea
+                        className="ex-narr-text"
+                        rows={3}
+                        maxLength={1200}
+                        value={narrText}
+                        placeholder={t("exNarrPh")}
+                        onChange={(e) => setNarrText(e.target.value)}
+                      />
+                      <div className="vo-voices">
+                        {VO_VOICES.map(([id, name]) => (
+                          <button
+                            key={id}
+                            type="button"
+                            className={`chip${narrVoice === id ? " on" : ""}`}
+                            aria-pressed={narrVoice === id}
+                            onClick={() => {
+                              setNarrVoice(id);
+                              lsSet("flex.voVoice", id);
+                            }}
+                          >
+                            {name}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className={`chip${narrSubs ? " on" : ""}`}
+                        aria-pressed={narrSubs}
+                        onClick={() => {
+                          setNarrSubs(!narrSubs);
+                          lsSet("flex.voSubs", narrSubs ? "0" : "1");
+                        }}
+                      >
+                        {narrSubs ? <IconCheck size={13} /> : null} {t("voSubs")}
+                      </button>
+                      <p className="ex-narr-note">{t("exNarrNote")}</p>
+                    </>
+                  )}
+                </div>
+              )}
               {/* My people right here too (owner 2026-12-23 'şəkil əlavə etmək görmədim') — the pick is saved and used by the chat. */}
               {loggedIn && <CastRow big />}
               {/* Clear way into the chat that makes it (owner 2026-12-22 'knopka qoy, basanda ora düşsün'):
@@ -276,13 +372,13 @@ export function ExploreHome({
                 className="btn btn-primary ex-go"
                 onClick={() => {
                   if (text.trim()) return submit();
-                  onStart("", mode, mode === "image" ? { aspectRatio: imgAspect } : { videoAspect: vidAspect, duration: vidLen, videoSound: vidSound });
+                  onStart("", mode, mode === "image" ? { aspectRatio: imgAspect } : videoOpts());
                 }}
               >
                 {mode === "video" ? <IconVideo size={17} /> : <IconImage size={17} />} {t(mode === "video" ? "createVideo" : "createImage")}
                 {config?.pricing && (
                   <span className="ex-go-cost">
-                    {t("imageCost", { n: mode === "video" ? config.pricing.videoCreditCost * (vidLen === "10s" ? 2 : 1) : config.pricing.imageCreditCost })}
+                    {t("imageCost", { n: mode === "video" ? config.pricing.videoCreditCost * (vidLen === "10s" ? 2 : 1) + (narrOn ? VO_CREDITS : 0) : config.pricing.imageCreditCost })}
                   </span>
                 )}
               </button>

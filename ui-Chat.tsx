@@ -217,6 +217,13 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
   // Document quick actions (summary / key facts / compare / translate) send a ready prompt.
   const sendRef = useRef<(text: string, extra?: Record<string, unknown>) => void>(() => {});
+  // Narrator chosen with the prompt (Explore video box) — sent with the next video once, then cleared.
+  const narrRef = useRef<Record<string, unknown> | null>(null);
+  const takeNarration = () => {
+    const n = narrRef.current;
+    narrRef.current = null;
+    return n ?? undefined;
+  };
   // Templates / voice-to-document open a new chat that sends a ready message (sessionStorage flex.compose).
   useEffect(() => {
     if (conversationId) return;
@@ -236,6 +243,14 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     if (o.videoAspect === "16:9" || o.videoAspect === "9:16") pick.videoAspect = o.videoAspect;
     if (o.duration === "5s" || o.duration === "10s") pick.duration = o.duration;
     if (o.videoSound === "music" || o.videoSound === "ambient") pick.videoSound = o.videoSound;
+    // narrator picked in Explore's video box → goes with the next video of this chat
+    if (typeof o.narration === "string") {
+      try {
+        narrRef.current = JSON.parse(o.narration);
+      } catch {
+        narrRef.current = null;
+      }
+    }
     if (Object.keys(pick).length) setOpts((cur) => ({ ...cur, ...pick }));
     if (!j.text) return;
     // Explore → "Kod" mode asks for code (paid plans; the server routes code to the auto-coder).
@@ -622,6 +637,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
           sound: opts.videoSound,
           audio: true,
           cast: getCastSelection(),
+          narration: takeNarration(),
           conversationId: convRef.current,
           temporary: isTemp,
           attachment: attachment ? { data: attachment.data, mimeType: attachment.mimeType } : undefined,

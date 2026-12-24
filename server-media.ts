@@ -710,6 +710,7 @@ export function mediaRouter(): Router {
       };
       // "Personajlarım": with the user's own people the video starts from a still made with their faces
       const cast = await castRefs(user.id, req.body?.cast, prompt);
+      const narration = parseNarration(req.body?.narration);
 
       // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second). Auto = the Cinema price.
       // With people from "Personajlarım" the opening still is one extra picture (image price on top).
@@ -729,10 +730,10 @@ export function mediaRouter(): Router {
       jobRefunds.set(job.id, () => spend.refund());
       const secs = opts.duration === "10s" ? 10 : 5;
       await q(
-        "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs, aspect) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-        [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, conv.id, prompt.slice(0, 500), secs, opts.aspectRatio]
+        "insert into video_jobs (id, user_id, cost, via, conversation_id, prompt, secs, aspect, narration) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        [job.id, user.id, isAdminEmail(user.email) ? 0 : cost, spend.via, conv.id, prompt.slice(0, 500), secs, opts.aspectRatio, narration ? JSON.stringify(narration) : null]
       ).catch(() => {});
-      const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: conv.id, prompt, secs, extendSrc: null, aspect: opts.aspectRatio };
+      const ctx: JobCtx = { id: job.id, userId: user.id, email: user.email, convId: conv.id, prompt, secs, extendSrc: null, aspect: opts.aspectRatio, narration };
 
       // Try each engine of the chain in turn; the first that delivers a video wins.
       const runChain = async (): Promise<{ mediaUrl: string; used: string }> => {
@@ -785,12 +786,13 @@ export function mediaRouter(): Router {
   const VOICEOVER_CREDITS = 2;
   const ownVideo = async (userId: string, messageId: string) => {
     if (!UUID_RE.test(messageId)) throw new HttpError(400, "Yanlış sorğu.");
-    const src = await one<{ media_url: string | null; conversation_id: string; created_at: string }>(
-      `select m.media_url, m.conversation_id, m.created_at from messages m join conversations c on c.id = m.conversation_id
+    const src = await one<{ media_url: string | null; conversation_id: string; created_at: string; plain: string | null }>(
+      `select m.media_url, m.conversation_id, m.created_at, m.meta->>'plainUrl' as plain from messages m join conversations c on c.id = m.conversation_id
         where m.id = $1 and c.user_id = $2 and m.role = 'assistant' and m.kind = 'video'`,
       [messageId, userId]
     );
-    const srcId = src?.media_url ? mediaIdOf(src.media_url) : null;
+    // a video narrated at creation keeps its clean clip — a new narration starts from that, not over the old voice
+    const srcId = src?.plain ? mediaIdOf(src.plain) : src?.media_url ? mediaIdOf(src.media_url) : null;
     const bytes = srcId ? await mediaBytes(srcId) : null;
     if (!src || !bytes) throw new HttpError(404, "Video tapılmadı.");
     return { ...src, bytes };
@@ -1034,7 +1036,7 @@ export function mediaRouter(): Router {
  *  resumed — they end with a clear message and the credits go back. */
 export async function recoverVideoJobs(bootAt: Date): Promise<void> {
   const rows = await q<RecRow>(
-    `select id, user_id, cost, via, conversation_id, prompt, secs, extend_src, fal_status, fal_response, aspect
+    `select id, user_id, cost, via, conversation_id, prompt, secs, extend_src, fal_status, fal_response, aspect, narration
        from video_jobs where status = 'running' and created_at < $1`,
     [bootAt.toISOString()]
   ).catch(() => [] as RecRow[]);
@@ -1046,7 +1048,7 @@ export async function recoverVideoJobs(bootAt: Date): Promise<void> {
       if (!claimed.length) continue;
       resumed++;
       const u = await one<{ email: string }>("select email from users where id = $1", [r.user_id]).catch(() => null);
-      const ctx: JobCtx = { id: r.id, userId: r.user_id, email: u?.email ?? "", convId: r.conversation_id, prompt: r.prompt ?? "", secs: r.secs ?? 5, extendSrc: r.extend_src, aspect: r.aspect ?? undefined };
+      const ctx: JobCtx = { id: r.id, userId: r.user_id, email: u?.email ?? "", convId: r.conversation_id, prompt: r.prompt ?? "", secs: r.secs ?? 5, extendSrc: r.extend_src, aspect: r.aspect ?? undefined, narration: (r as { narration?: Narration | null }).narration ?? null };
       void (async () => {
         try {
           const url = await waitFal(r.fal_status!, r.fal_response!, 20 * 60_000);
@@ -1120,6 +1122,78 @@ interface JobCtx {
   extendSrc: string | null;
   /** "16:9" | "9:16" — saved on the message so the card has its final size from the first frame. */
   aspect?: string;
+  /** Narrator asked for at creation time (owner 2026-12-24 'promptun səsləndirilməsi yeri') — added before the card is delivered. */
+  narration?: Narration | null;
+}
+
+type Narration = { text: string; auto?: boolean; voice: string; lang: string; subtitles: boolean; keepAudio: boolean };
+
+/** Reads a narration request from a body (null when empty / invalid). */
+function parseNarration(raw: unknown): Narration | null {
+  if (!raw || typeof raw !== "object") return null;
+  const n = raw as Record<string, unknown>;
+  const text = String(n.text ?? "").replace(/\s+/g, " ").trim().slice(0, 1200);
+  const auto = n.auto === true && !text;
+  if (!text && !auto) return null;
+  if (text && subtitleLines(text).length > 18) throw new HttpError(400, "Mətn çox uzundur — qısaldın (təxminən 1 dəqiqəlik).");
+  return {
+    text,
+    auto,
+    voice: isVoiceName(n.voice) ? String(n.voice) : "Zephyr",
+    lang: /^[a-z]{2}$/.test(String(n.lang ?? "")) ? String(n.lang) : "az",
+    subtitles: n.subtitles !== false,
+    keepAudio: n.keepAudio !== false,
+  };
+}
+
+/** Flash writes ~2.3 words per second of the clip from the scene description. */
+async function writeNarration(userId: string, scene: string, seconds: number, lang: string, style = ""): Promise<string> {
+  const langName = (LANGUAGE_NAMES as Record<string, string>)[lang] ?? lang;
+  const words = Math.max(6, Math.round(Math.min(seconds, 30) * 2.3));
+  const prompt =
+    `Write a voice-over narration in ${langName} for a ${Math.round(seconds)}-second video.\n` +
+    `The video shows: ${scene || "(no description)"}\n` +
+    (style ? `Style the user wants: ${style}\n` : "") +
+    `About ${words} words so it fits the video when read at a natural pace. Short, natural spoken sentences that fit what is on screen. ` +
+    `No stage directions, no speaker names, no quotes, no emoji, no hashtags. Output ONLY the narration text.`;
+  for (const model of modelAttempts(CHAT_MODELS["flex-flash"].id)) {
+    try {
+      const g = await ai().models.generateContent({ model, contents: [{ role: "user", parts: [{ text: prompt }] }], config: { temperature: 0.8, abortSignal: AbortSignal.timeout(30_000) } });
+      const u = g.usageMetadata;
+      recordAiUsage({ kind: "chat", model, input: u?.promptTokenCount ?? 0, output: u?.candidatesTokenCount ?? 0, userId });
+      const text = String(g.text ?? "").replace(/^["'«»\s]+|["'«»\s]+$/g, "").trim();
+      if (text) return text.slice(0, 1200);
+    } catch (err) {
+      if (!isRetryable(err)) {
+        recordError("diktor-mətn", err);
+        break;
+      }
+    }
+  }
+  throw new Error("narration text could not be written");
+}
+
+/** Voice + subtitles over a finished clip; charges VOICEOVER_CREDITS (refunded on failure). Returns null when it fails. */
+async function narrateClip(userId: string, clip: Buffer, n: Narration, scene: string): Promise<{ mediaUrl: string; duration: number; text: string } | null> {
+  let spend: Awaited<ReturnType<typeof spendGeneration>> | null = null;
+  try {
+    let text = n.text;
+    if (!text) text = await writeNarration(userId, scene, (await probeClip(clip)).duration, n.lang);
+    const lines = subtitleLines(text).slice(0, 18);
+    spend = await spendGeneration(userId, VOICEOVER_CREDITS, "video", text, {
+      charge: (modId) => chargeCredits(userId, VOICEOVER_CREDITS, "video", modId),
+      refund: () => refundCredits(userId, VOICEOVER_CREDITS, "video"),
+    });
+    const tts = await synthLines(lines, n.lang, n.voice, AbortSignal.timeout(120_000));
+    recordAiUsage({ kind: "voice", model: "gemini-tts", units: tts.pcm.length / 2 / tts.rate / 60, userId });
+    const out = await voiceOver(clip, tts, { subtitles: n.subtitles, keepAudio: n.keepAudio, fontsDir: nodePath.join(process.cwd(), "fonts") });
+    const mediaUrl = await saveMedia(userId, "video/mp4", out.data.toString("base64"));
+    return { mediaUrl, duration: Math.round(out.duration * 10) / 10, text };
+  } catch (err) {
+    recordError("diktor-avto", err);
+    if (spend) await spend.refund().catch((e) => recordError("diktor-kredit", e));
+    return null;
+  }
 }
 
 async function saveQueued(id: string, statusUrl: string, responseUrl: string) {
@@ -1163,12 +1237,27 @@ async function completeJob(ctx: JobCtx, mediaUrl: string, used: string, duration
     units: used === "runway" ? (duration === "10s" ? 10 : 5) : secs,
     userId: ctx.userId,
   });
+  // Narrator picked with the prompt: voice + subtitles go on before the card is delivered. The clean clip stays
+  // in meta.plainUrl (a later 'Diktor səsi' starts from it); if narration fails the plain clip is delivered as usual.
+  let voiced: { mediaUrl: string; duration: number; text: string } | null = null;
+  if (ctx.narration) {
+    const fid0 = mediaIdOf(finalUrl);
+    const clip = fid0 ? await mediaBytes(fid0) : null;
+    if (clip) voiced = await narrateClip(ctx.userId, clip, ctx.narration, ctx.prompt.slice(0, 1200));
+  }
+  const plainUrl = finalUrl;
+  if (voiced) finalUrl = voiced.mediaUrl;
   const msg = await addMessage(ctx.convId, {
     role: "assistant",
     kind: "video",
     content: "",
     mediaUrl: finalUrl,
-    meta: { engine: used, ...(ctx.aspect ? { aspectRatio: ctx.aspect } : {}), ...(ctx.extendSrc ? { extended: true } : {}) },
+    meta: {
+      engine: used,
+      ...(ctx.aspect ? { aspectRatio: ctx.aspect } : {}),
+      ...(ctx.extendSrc ? { extended: true } : {}),
+      ...(voiced ? { voiceover: true, plainUrl, narration: voiced.text.slice(0, 600), duration: voiced.duration } : ctx.narration ? { narrationFailed: true } : {}),
+    },
   });
   await q("update video_jobs set status = 'done', media_url = $2, message_id = $3 where id = $1", [ctx.id, finalUrl, msg.id]).catch(() => {});
   // creator reward: a finished video with the same prompt as someone's live Lent post (not for extensions)

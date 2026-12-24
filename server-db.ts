@@ -299,6 +299,7 @@ alter table video_jobs add column if not exists extend_src uuid;
 alter table video_jobs add column if not exists fal_status text;
 alter table video_jobs add column if not exists fal_response text;
 alter table video_jobs add column if not exists aspect text;
+alter table video_jobs add column if not exists narration jsonb;
 
 -- Telegram bot: one linked private chat per account + one-time link codes (15 min)
 alter table users add column if not exists telegram_chat_id bigint;

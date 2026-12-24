@@ -1,3 +1,4 @@
+import { VO_CREDITS, VO_VOICES, voLang } from "./lib-voiceover";
 import { openCanvas } from "./ui-Canvas";
 import { DocActions, ImageActions } from "./ui-DocActions";
 import { deliverFile, shareFile } from "./lib-files";
@@ -557,19 +558,6 @@ function ExtendVideo({ messageId, length }: { messageId: string; length: number 
 
 // ---- NARRATOR (owner 2026-12-24 'diktor səsi — problemsiz, universal') ----------------------------------------------
 // The 8 Flex voices (same ids/names as lib-voice VOICES — kept here so the chat chunk doesn't load the voice-mode code).
-const VO_VOICES = [
-  ["Zephyr", "Mia"], ["Kore", "Nora"], ["Aoede", "Lily"], ["Leda", "Ella"],
-  ["Puck", "Leo"], ["Charon", "Adam"], ["Fenrir", "Max"], ["Orus", "Noah"],
-] as const;
-const VO_CREDITS = 2;
-/** Narration language from the text itself (Gemini reads it anyway; this only helps the accent). */
-function voLang(text: string, fallback: string): string {
-  if (/[\u0400-\u04FF]/.test(text)) return "ru";
-  if (/[əƏ]/.test(text)) return "az";
-  if (/[ğıİşŞ]/.test(text)) return fallback === "az" ? "az" : "tr";
-  if (/^[\x00-\x7F\s]+$/.test(text) && /[a-z]{3}/i.test(text)) return fallback === "az" || fallback === "tr" || fallback === "ru" ? "en" : fallback;
-  return fallback;
-}
 const lsGet = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
