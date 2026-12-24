@@ -41,6 +41,14 @@
       html, body { background: #1C1C1E; color: #F5F5F7; color-scheme: dark; }
       html[data-theme="light"], html[data-theme="light"] body { background: #FAFAFA; color: #1C1C1E; color-scheme: light; }
       html[data-oled], html[data-oled] body { background: #000000; }
+      /* LAUNCH COVER (owner 2026-12-24 'başqa proqramlardakı kimi açılsın'): the launch screen's plain colour stays over
+         the app until its first full screen is drawn, then fades once — no half-built screen, buttons popping in one by
+         one or colour changes. main.tsx lifts it; the animation is a failsafe so it can never stay. */
+      #boot { position: fixed; inset: 0; z-index: 2147483000; background: #1C1C1E; pointer-events: none; transition: opacity .18s ease-out; animation: boot-out .2s ease-out 2.6s forwards; }
+      html[data-theme="light"] #boot { background: #FAFAFA; }
+      html[data-oled] #boot { background: #000000; }
+      #boot.off { opacity: 0; }
+      @keyframes boot-out { to { opacity: 0; visibility: hidden; } }
     </style>
     <!-- iPhone home-screen launch screen in the app colour. -->
     <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="/splash-440x956@3-dark.png" />
@@ -104,6 +112,7 @@
     </script>
   </head>
   <body>
+    <div id="boot"></div>
     <div id="root"></div>
     <script type="module" src="/main.tsx"></script>
   </body>

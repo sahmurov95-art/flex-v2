@@ -177,6 +177,33 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 // Wait only a moment for web fonts (Apple devices use the system font, so there is nothing to wait for).
 const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
 const fontsReady = apple ? Promise.resolve() : Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 200))]);
+// LAUNCH COVER: lift index.html's #boot once a real screen (chat/start screen, landing, sign-in, settings, Explore,
+// Lent) is in the DOM and painted, plus a short beat for cached data (usage ring, faces, examples) to settle — then one
+// fade instead of the screen assembling piece by piece. Hard cap 1.4 s; the CSS animation is the last failsafe.
+{
+  const boot = document.getElementById("boot");
+  if (boot) {
+    const t0 = performance.now();
+    const READY = ".composer-wrap, .thread, .lp, .auth, .settings, .ex-page, .feed-root, .error-boundary";
+    let done = false;
+    const lift = () => {
+      if (done) return;
+      done = true;
+      boot.classList.add("off");
+      setTimeout(() => boot.remove(), 260);
+    };
+    const check = () => {
+      if (done) return;
+      if (document.querySelector(READY)) {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(lift, 140)));
+        return;
+      }
+      if (performance.now() - t0 > 1400) return lift();
+      requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  }
+}
 (window as unknown as { __flexBooted?: boolean }).__flexBooted = true; // the code loaded — index.html's boot guard stands down
 fontsReady.then(() =>
   createRoot(document.getElementById("root")!).render(
