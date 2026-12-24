@@ -612,7 +612,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       if (convRef.current !== owner) return; // user navigated away; result is saved server-side
       if (s.status === "done") {
         dropVideoJob(owner, jobId);
-        patchById(cardId, (m) => ({ ...m, id: s.messageId || m.id, pending: false, media_url: s.mediaUrl ?? null }));
+        patchById(cardId, (m) => ({ ...m, id: s.messageId || m.id, pending: false, media_url: s.mediaUrl ?? null, meta: { ...(m.meta ?? {}), ...((s as { meta?: Record<string, unknown> }).meta ?? {}) } }));
         playSound("mediaReady");
         return;
       }

@@ -3480,3 +3480,4 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
   .ex-narr .vo-voices { flex-wrap: wrap; overflow: visible; }
   .ex-prompt textarea { min-height: 140px; }
 }
+.narr-failed { margin: 8px 2px 0; font-size: 13px; line-height: 1.4; color: var(--text-3); }

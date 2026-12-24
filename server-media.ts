@@ -1016,7 +1016,11 @@ export function mediaRouter(): Router {
     requireUser,
     ah(async (req: AuthedRequest, res) => {
       const job = jobs.get(req.params.jobId);
-      if (job && job.userId === req.user!.id) return void res.json({ status: job.status, mediaUrl: job.mediaUrl, messageId: job.messageId, error: job.error });
+      // the finished message's meta tells the card whether the narrator was added (or why not)
+      const metaOf = async (mid?: string | null) =>
+        mid ? (await one<{ meta: Record<string, unknown> }>("select meta from messages where id = $1", [mid]).catch(() => null))?.meta ?? undefined : undefined;
+      if (job && job.userId === req.user!.id)
+        return void res.json({ status: job.status, mediaUrl: job.mediaUrl, messageId: job.messageId, error: job.error, meta: job.status === "done" ? await metaOf(job.messageId) : undefined });
       // Not in memory (server restarted): the saved row tells how it ended.
       if (!UUID_RE.test(req.params.jobId)) throw new HttpError(404, "İş tapılmadı.");
       const row = await one<{ status: string; media_url: string | null; message_id: string | null; error: string | null }>(
@@ -1024,7 +1028,7 @@ export function mediaRouter(): Router {
         [req.params.jobId, req.user!.id]
       );
       if (!row) throw new HttpError(404, "İş tapılmadı.");
-      res.json({ status: row.status === "done" || row.status === "failed" ? row.status : row.status === "cancelled" ? "failed" : "running", mediaUrl: row.media_url ?? undefined, messageId: row.message_id ?? undefined, error: row.status === "cancelled" ? "Video dayandırıldı." : row.error ?? undefined });
+      res.json({ status: row.status === "done" || row.status === "failed" ? row.status : row.status === "cancelled" ? "failed" : "running", mediaUrl: row.media_url ?? undefined, messageId: row.message_id ?? undefined, error: row.status === "cancelled" ? "Video dayandırıldı." : row.error ?? undefined, meta: row.status === "done" ? await metaOf(row.message_id) : undefined });
     })
   );
 
@@ -1174,7 +1178,7 @@ async function writeNarration(userId: string, scene: string, seconds: number, la
 }
 
 /** Voice + subtitles over a finished clip; charges VOICEOVER_CREDITS (refunded on failure). Returns null when it fails. */
-async function narrateClip(userId: string, clip: Buffer, n: Narration, scene: string): Promise<{ mediaUrl: string; duration: number; text: string } | null> {
+async function narrateClip(userId: string, clip: Buffer, n: Narration, scene: string): Promise<{ mediaUrl: string; duration: number; text: string } | { error: string }> {
   let spend: Awaited<ReturnType<typeof spendGeneration>> | null = null;
   try {
     let text = n.text;
@@ -1192,7 +1196,7 @@ async function narrateClip(userId: string, clip: Buffer, n: Narration, scene: st
   } catch (err) {
     recordError("diktor-avto", err);
     if (spend) await spend.refund().catch((e) => recordError("diktor-kredit", e));
-    return null;
+    return { error: errorText(err).replace(/AIza[\w-]{20,}/g, "***").slice(0, 300) };
   }
 }
 
@@ -1240,10 +1244,13 @@ async function completeJob(ctx: JobCtx, mediaUrl: string, used: string, duration
   // Narrator picked with the prompt: voice + subtitles go on before the card is delivered. The clean clip stays
   // in meta.plainUrl (a later 'Diktor səsi' starts from it); if narration fails the plain clip is delivered as usual.
   let voiced: { mediaUrl: string; duration: number; text: string } | null = null;
+  let narrErr = "";
   if (ctx.narration) {
     const fid0 = mediaIdOf(finalUrl);
     const clip = fid0 ? await mediaBytes(fid0) : null;
-    if (clip) voiced = await narrateClip(ctx.userId, clip, ctx.narration, ctx.prompt.slice(0, 1200));
+    const r = clip ? await narrateClip(ctx.userId, clip, ctx.narration, ctx.prompt.slice(0, 1200)) : { error: "clip bytes not found" };
+    if ("error" in r) narrErr = r.error;
+    else voiced = r;
   }
   const plainUrl = finalUrl;
   if (voiced) finalUrl = voiced.mediaUrl;
@@ -1256,7 +1263,7 @@ async function completeJob(ctx: JobCtx, mediaUrl: string, used: string, duration
       engine: used,
       ...(ctx.aspect ? { aspectRatio: ctx.aspect } : {}),
       ...(ctx.extendSrc ? { extended: true } : {}),
-      ...(voiced ? { voiceover: true, plainUrl, narration: voiced.text.slice(0, 600), duration: voiced.duration } : ctx.narration ? { narrationFailed: true } : {}),
+      ...(voiced ? { voiceover: true, plainUrl, narration: voiced.text.slice(0, 600), duration: voiced.duration } : ctx.narration ? { narrationFailed: true, narrationError: narrErr } : {}),
     },
   });
   await q("update video_jobs set status = 'done', media_url = $2, message_id = $3 where id = $1", [ctx.id, finalUrl, msg.id]).catch(() => {});

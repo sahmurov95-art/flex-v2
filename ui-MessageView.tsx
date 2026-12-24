@@ -659,7 +659,7 @@ function VoiceOver({ messageId }: { messageId: string }) {
 }
 
 function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: Props) {
-  const { t, lang } = useApp();
+  const { t, lang, user } = useApp();
   const [copied, setCopied] = useState(false);
   const speaking = useSpeaking(m.id);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -769,6 +769,12 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
                   </button>
                   <FeatureToggle messageId={m.id} />
                 </div>
+                {m.meta?.narrationFailed ? (
+                  <p className="narr-failed">
+                    {t("narrFailed")}
+                    {user?.isAdmin && m.meta?.narrationError ? <span className="error-detail"> [{String(m.meta.narrationError)}]</span> : null}
+                  </p>
+                ) : null}
                 {!m.id.startsWith("local-") && (
                   <div className="media-actions">
                     {vidLen > 0 && vidLen < 25.5 && <ExtendVideo messageId={m.id} length={vidLen} />}
