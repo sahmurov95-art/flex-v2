@@ -25,6 +25,35 @@ function slide(page: HTMLElement, px: number | null, transition?: string) {
   pinBar(page, px, transition);
 }
 
+/** When a finger swipe last changed the screen (it animates the new screen itself). */
+let lastSwipeNav = 0;
+export const swipedRecently = () => Date.now() - lastSwipeNav < 900;
+
+/**
+ * Tap navigation glides too (owner 2026-12-24 'səhifə keçidlərini yumşalt, axıcı olsun'): a screen opened by a
+ * tap used to appear in one frame. Now it slides in from 8 % of the width with the same calm curve the swipe
+ * uses — from the right when going deeper (forward), from the left when going back. Transform only (no fade —
+ * the owner disliked flashing), top bar pinned, painted twice before it moves so no first frame is dropped.
+ */
+export function enterPage(dir: "forward" | "back") {
+  const next = document.querySelector<HTMLElement>(".settings-detail") ?? document.querySelector<HTMLElement>("main.main");
+  if (!next) return;
+  const w = next.getBoundingClientRect().width || innerWidth;
+  const from = (dir === "forward" ? 1 : -1) * w * 0.08;
+  next.style.willChange = "transform";
+  next.style.animation = "none"; // .settings-detail's (empty) entry keyframes would override the inline transform
+  slide(next, from, "none");
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      slide(next, null, "transform 0.32s cubic-bezier(0.25, 0.8, 0.3, 1)");
+      window.setTimeout(() => {
+        slide(next, null, "");
+        next.style.willChange = "";
+      }, 340);
+    }),
+  );
+}
+
 export function useSwipeNavigation(opts: {
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
@@ -223,6 +252,7 @@ export function useSwipeNavigation(opts: {
             const mo = new MutationObserver(enter);
             mo.observe(root, { childList: true, subtree: true });
             const fallback = window.setTimeout(enter, 280);
+            lastSwipeNav = Date.now();
             if (m === "back") s.onBack();
             else s.onForward?.();
           }, outMs);

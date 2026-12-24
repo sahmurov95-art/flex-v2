@@ -4,7 +4,7 @@ import { isCompact } from "./lib-device";
 import { FileViewer } from "./ui-FileViewer";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, useBadge, watchBadge } from "./lib-badge";
-import { useSwipeNavigation } from "./lib-swipe";
+import { enterPage, swipedRecently, useSwipeNavigation } from "./lib-swipe";
 import { cachedChat, loadChat, loadLibrary, recentChats } from "./lib-chatcache";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
@@ -373,6 +373,25 @@ export function App() {
     // the same frame dropped frames and the screen looked like it shook (owner 2026-12-21).
     if (isMobile()) requestAnimationFrame(() => requestAnimationFrame(() => setSidebarOpen(false)));
   }, []);
+
+  // Tap navigation glides in (phones/tablets): deeper = from the right, back = from the left. Skipped when a swipe
+  // already animated the change, when the menu is open (its own slide reveals the new screen), on the first
+  // render, and between chats (a chat id appearing mid-stream must not move the screen).
+  const sidebarOpenRef = useRef(sidebarOpen);
+  sidebarOpenRef.current = sidebarOpen;
+  const prevNav = useRef<{ key: string; depth: number; chat: boolean } | null>(null);
+  const navKey = `${routeKey}|${route.name === "settings" ? route.section ?? "" : ""}`;
+  useLayoutEffect(() => {
+    const depth = route.name === "chat" ? 0 : (route.name === "settings" && route.section) || route.name === "project" ? 2 : 1;
+    const cur = { key: navKey, depth, chat: route.name === "chat" };
+    const prev = prevNav.current;
+    prevNav.current = cur;
+    if (!prev || prev.key === navKey || !isMobile() || route.name === "lent") return;
+    if (prev.chat && cur.chat) return;
+    if (sidebarOpenRef.current || swipedRecently()) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    enterPage(depth < prev.depth ? "back" : "forward");
+  }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // While the menu slides (open or close) glass blur is switched off everywhere — it is the costliest thing
   // to repaint and made the slide judder.
