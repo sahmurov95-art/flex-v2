@@ -12,7 +12,7 @@ import { useApp, useDismiss } from "./state";
 import { playSound } from "./lib-sound";
 import { isIosApp } from "./lib-native";
 import { FlexMark } from "./ui-Logo";
-import { IconPlay as IconPlayNav, IconUser as IconUserNav, IconWand } from "./ui-Icons";
+import { IconMusic, IconPlay as IconPlayNav, IconUser as IconUserNav, IconWand } from "./ui-Icons";
 import { IconArchive, IconBookmark, IconCheck, IconChevronDown, IconClock, IconDownload, IconFile, IconFolder, IconGlobe, IconHelp, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconServer, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconX, IconZap, IconSparkle } from "./ui-Icons";
 import { SORTED_LANGUAGES } from "./lib-i18n";
 
@@ -253,6 +253,12 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
             <IconVideo size={15} />
           </span>
           {t("navCreateVideo")}
+        </button>
+          <button className="nav-item" onClick={() => onNavigate(user && !user.isAdmin && user.plan === "free" ? "/settings/credits" : "/?mode=music")}>
+          <span className="new-dot ghost">
+            <IconMusic size={15} />
+          </span>
+          {t("navCreateMusic")}
         </button>
           <button className="nav-item" onClick={() => onNavigate("/base")}>
           <span className="new-dot ghost">

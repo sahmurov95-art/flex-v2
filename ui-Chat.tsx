@@ -1,4 +1,5 @@
 import { takeNarr } from "./lib-voiceover";
+import { setMusic, takeMusic } from "./lib-music";
 import { detectMediaIntent } from "./lib-intent";
 import { getCastSelection } from "./ui-Cast";
 import { localizeServer } from "./lib-i18n";
@@ -29,7 +30,7 @@ interface Props {
   /** New chat started from a project page: the server files it under that project. */
   projectId?: string | null;
   /** New chat opened from "Create image / video" in the menu. */
-  startMode?: "image" | "video" | null;
+  startMode?: "image" | "video" | "music" | null;
 }
 
 const DEFAULT_OPTS: ComposerOptions = {
@@ -195,7 +196,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         setTitle(r.title);
         // a video still being made for this chat → show its progress card again and keep polling
         for (const job of videoJobs()[conversationId] ?? [])
-          api<{ status: string }>(`/video/${job.jobId}`)
+          api<{ status: string }>(job.jobId.startsWith("m:") ? `/music/${job.jobId.slice(2)}` : `/video/${job.jobId}`)
             .then((st) => {
               if (cancelled || convRef.current !== conversationId) return;
               if (st.status !== "running" && st.status !== "pending" && st.status !== "queued") {
@@ -204,8 +205,9 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
                 return;
               }
               const cardId = localId();
-              setMessages((cur) => [...cur, { id: cardId, role: "assistant", kind: "video", content: "", media_url: null, meta: {}, pending: true, created_at: new Date(job.at).toISOString() }]);
-              void pollVideo(job.jobId, conversationId, cardId).catch(() => {});
+              const song = job.jobId.startsWith("m:");
+              setMessages((cur) => [...cur, { id: cardId, role: "assistant", kind: song ? "audio" : "video", content: "", media_url: null, meta: {}, pending: true, created_at: new Date(job.at).toISOString() }]);
+              void (song ? pollMusic(job.jobId, conversationId, cardId) : pollVideo(job.jobId, conversationId, cardId)).catch(() => {});
             })
             .catch(() => dropVideoJob(conversationId, job.jobId));
       })
@@ -657,6 +659,78 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     }
   };
 
+  // ---- Song (owner 2026-12-25): async job like video; remembered as "m:<id>" in flex.videoJobs ------------------
+
+  const pollMusic = async (key: string, owner: string, cardId: string) => {
+    cardJobs.current.set(cardId, key);
+    const id = key.slice(2);
+    for (;;) {
+      await new Promise((res) => setTimeout(res, 3000));
+      if (stoppedCards.current.has(cardId)) return;
+      let s: { status: string; message?: Message; error?: string };
+      try {
+        s = await api<{ status: string; message?: Message; error?: string }>(`/music/${id}`);
+      } catch (e) {
+        if (convRef.current !== owner) return;
+        if (e instanceof ApiError && e.status === 404) {
+          dropVideoJob(owner, key);
+          s = { status: "failed", error: "Mahnı yaradılmadı." };
+        } else continue;
+      }
+      if (convRef.current !== owner) return;
+      if (s.status === "done" && s.message) {
+        dropVideoJob(owner, key);
+        const msg = s.message;
+        patchById(cardId, () => ({ ...msg, pending: false }));
+        playSound("mediaReady");
+        return;
+      }
+      if (s.status === "failed") {
+        dropVideoJob(owner, key);
+        playSound("error");
+        patchById(cardId, (m) => ({ ...m, kind: "text", pending: false, error: localizeServer(s.error || "Mahnı yaradılmadı.") }));
+        api<{ user: { credits: number } }>("/auth/me").then((u) => setCredits(u.user.credits)).catch(() => {});
+        return;
+      }
+    }
+  };
+
+  const runMusic = async (topic: string, cardId: string) => {
+    setBusy(true);
+    const mu = takeMusic();
+    try {
+      const r = await api<{ jobId: string; conversationId: string; title: string; credits: number }>("/music", {
+        body: {
+          topic,
+          label: topic,
+          lyrics: mu.instrumental ? "" : mu.lyrics,
+          title: mu.title,
+          style: mu.style,
+          voice: mu.voice,
+          instrumental: mu.instrumental,
+          lang,
+          conversationId: convRef.current,
+          temporary: isTemp,
+        },
+      });
+      adoptConversation(r.conversationId, r.title, !convRef.current);
+      setCredits(r.credits);
+      setBusy(false);
+      const key = `m:${r.jobId}`;
+      if (stoppedCards.current.has(cardId)) return cancelJob(r.conversationId, key);
+      saveVideoJob(r.conversationId, key);
+      await pollMusic(key, r.conversationId, cardId);
+    } catch (e) {
+      if (!stoppedCards.current.has(cardId)) {
+        playSound("error");
+        patchById(cardId, (m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+      }
+    } finally {
+      setBusy(false);
+      touchConversation();
+    }
+  };
+
   // "Uzat" under a video: continue it by +5/+10 s; the joined video arrives as a new message.
   // Stop button on image/video progress cards
   const cardJobs = useRef(new Map<string, string>());
@@ -664,7 +738,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const imageAbort = useRef<AbortController | null>(null);
   const cancelJob = (conv: string | null, jobId: string) => {
     if (conv) dropVideoJob(conv, jobId);
-    void api(`/video/${jobId}/cancel`, { method: "POST" }).catch(() => {});
+    void api(jobId.startsWith("m:") ? `/music/${jobId.slice(2)}/cancel` : `/video/${jobId}/cancel`, { method: "POST" }).catch(() => {});
   };
   const stopMediaRef = useRef<(id: string) => void>(() => {});
   stopMediaRef.current = (id) => {
@@ -732,6 +806,20 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     for (let j = i - 1; j >= 0; j--) if (messages[j].role === "user") {
       prompt = messages[j].content.replace(/^\+\d+s(?: · )?/, "");
       break;
+    }
+    if (kind === "audio") {
+      // "Yenidən oxut": same words, style and voice — a new melody
+      const mm = messages[i].meta ?? {};
+      setMusic({
+        lyrics: typeof mm.lyrics === "string" ? mm.lyrics : "",
+        title: typeof mm.title === "string" ? mm.title : "",
+        ...(typeof mm.style === "string" ? { style: mm.style as never } : {}),
+        ...(typeof mm.voice === "string" ? { voice: mm.voice as never } : {}),
+        instrumental: !!mm.instrumental,
+      });
+      setOpts((o) => ({ ...o, mode: "music" }));
+      setTimeout(() => sendRef.current(prompt || String(mm.title || "♪")), 60);
+      return;
     }
     if (!prompt.trim() || (kind !== "image" && kind !== "video")) return;
     setOpts((o) => ({ ...o, mode: kind }));
@@ -823,6 +911,20 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       opts.mode === "chat" && !extra && !opts.code && !opts.research && !opts.analyze && (!attachment || attachment.kind === "image")
         ? detectMediaIntent(text, attachment?.kind === "image")
         : null;
+    // Paid video / song asked for in a normal chat: one tap to confirm first (owner 2026-12-25 — no surprise spends);
+    // pictures stay direct (cheap, and what people mean almost every time).
+    if (auto === "video" || auto === "music") {
+      setMessages((list) => [
+        ...list,
+        { id: localId(), role: "user", kind: "text", content: text, media_url: null, meta: {}, localAttachment: attachment?.kind === "image" ? attachment.preview : undefined },
+        { id: localId(), role: "assistant", kind: "text", content: "", media_url: null, meta: { confirmMedia: auto, confirmText: text }, created_at: new Date().toISOString() },
+      ]);
+      confirmAttach.current = attachment;
+      anchorRef.current = true;
+      stickRef.current = false;
+      playSound("send");
+      return;
+    }
     const mode = auto ?? opts.mode;
     const userMsg: Message = {
       id: localId(),
@@ -841,7 +943,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       content: "",
       media_url: null,
       // the progress box already has the final picture/video shape (no jump when it arrives)
-      meta: mode === "video" ? { aspectRatio: opts.videoAspect } : mode === "image" ? { aspectRatio: opts.aspectRatio } : {},
+      meta: mode === "video" ? { aspectRatio: opts.videoAspect } : mode === "image" ? { aspectRatio: opts.aspectRatio } : mode === "music" ? { music: true } : {},
       pending: true,
       created_at: new Date().toISOString(),
     };
@@ -852,6 +954,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
 
     if (mode === "image") runImage(text, attachment);
     else if (mode === "video") runVideo(text, attachment, pending.id);
+    else if (mode === "music") runMusic(text, pending.id);
     else
       runChat({
         content: text,
@@ -863,6 +966,43 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     if (busy) return toast(t("waitAnswer"));
     send(text, null, extra);
   };
+
+  // Confirm card from auto-detect: "Düzəlt" runs the paid job in place of the card, "Yox" answers in chat.
+  const confirmAttach = useRef<Attachment | null>(null);
+  const confirmRef = useRef<(d: { id: string; go: boolean }) => void>(() => {});
+  confirmRef.current = ({ id, go }) => {
+    const card = messages.find((x) => x.id === id);
+    const mode = card?.meta?.confirmMedia as "video" | "music" | undefined;
+    if (!card || !mode) return;
+    if (busy) return toast(t("waitAnswer"));
+    const text = String(card.meta?.confirmText ?? "");
+    const att = confirmAttach.current;
+    confirmAttach.current = null;
+    if (go && !user?.isAdmin && user?.plan === "free") {
+      setMessages((list) => list.filter((x) => x.id !== id));
+      try {
+        sessionStorage.setItem("flex.planFocus", "plus");
+      } catch {
+        /* ignore */
+      }
+      location.hash = "#/settings/credits";
+      return;
+    }
+    const kind: Message["kind"] = !go ? "text" : mode === "music" ? "audio" : "video";
+    const meta = !go ? {} : mode === "video" ? { aspectRatio: opts.videoAspect } : { music: true };
+    setMessages((list) => list.map((x) => (x.id === id ? { ...x, kind, meta, pending: true, created_at: new Date().toISOString() } : x)));
+    if (!go) {
+      runChat({ content: text, ...(att ? { attachment: { data: att.data, mimeType: att.mimeType, name: att.name } } : {}) });
+      return;
+    }
+    if (mode === "music") runMusic(text, id);
+    else runVideo(text, att, id);
+  };
+  useEffect(() => {
+    const on = (e: Event) => confirmRef.current((e as CustomEvent).detail);
+    window.addEventListener("flex:confirm-media", on);
+    return () => window.removeEventListener("flex:confirm-media", on);
+  }, []);
 
 
   const retry = (model?: string) => {

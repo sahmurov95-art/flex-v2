@@ -90,7 +90,7 @@ create table if not exists messages (
   id              uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references conversations(id) on delete cascade,
   role            text not null check (role in ('user', 'assistant')),
-  kind            text not null default 'text' check (kind in ('text', 'image', 'video')),
+  kind            text not null default 'text' check (kind in ('text', 'image', 'video', 'audio')),
   content         text not null default '',
   media_url       text,
   meta            jsonb not null default '{}'::jsonb,
@@ -589,6 +589,29 @@ alter table doc_chunks add column if not exists kb_file_id uuid references kb_fi
 alter table doc_chunks add column if not exists kb_scope text;
 create index if not exists doc_chunks_kb_idx on doc_chunks (kb_scope) where kb_scope is not null;
 alter table users add column if not exists kb_use boolean not null default true;
+-- songs (2026-12-25): message kind 'audio' + song jobs (fal queue URLs → resumable after a restart)
+create table if not exists music_jobs (
+  id              uuid primary key,
+  user_id         uuid not null references users(id) on delete cascade,
+  conversation_id uuid references conversations(id) on delete set null,
+  status          text not null default 'running',
+  cost            int not null default 0,
+  via             text not null default 'local',
+  meta            jsonb not null default '{}',
+  fal_status      text,
+  fal_response    text,
+  engine          text,
+  message_id      uuid,
+  error           text,
+  created_at      timestamptz not null default now()
+);
+create index if not exists music_jobs_user_idx on music_jobs (user_id, status);
+do $$ begin
+  if exists (select 1 from pg_constraint where conname = 'messages_kind_check' and pg_get_constraintdef(oid) not like '%audio%') then
+    alter table messages drop constraint messages_kind_check;
+    alter table messages add constraint messages_kind_check check (kind in ('text', 'image', 'video', 'audio'));
+  end if;
+end $$;
 `;
 
 export async function migrate(): Promise<void> {

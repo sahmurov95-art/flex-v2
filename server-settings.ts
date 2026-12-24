@@ -6,6 +6,8 @@ export interface AppSettings {
     imageCreditCost: number;
     videoCreditCost: number;
     runwayVideoCreditCost: number;
+    /** credits per generated song (MiniMax Music ≈ $0.15) */
+    musicCreditCost: number;
     /** one-time pricing migrations already applied (1 = video 150 → 75, 2026-12-25) */
     pricingRev: number;
   };
@@ -21,6 +23,8 @@ export interface AppSettings {
     videoFast: boolean;
     videoRunway: boolean;
     voice: boolean;
+    /** Songs (MiniMax Music on fal) */
+    music: boolean;
     chatClaude: boolean;
     chatOpenAI: boolean;
     /** Google Drive / Gmail / Calendar connector for everyone (admins always see it). Turn on after Google's verification. */
@@ -30,7 +34,7 @@ export interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 75, runwayVideoCreditCost: 60, pricingRev: 0 },
+  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 75, runwayVideoCreditCost: 60, musicCreditCost: 20, pricingRev: 0 },
   engines: {
     imagePrimary: true,
     imageStudio: true,
@@ -41,6 +45,7 @@ const DEFAULTS: AppSettings = {
     videoFast: true,
     videoRunway: true,
     voice: true,
+    music: true,
     // Partner chat models: off until the admin turns them on (and the API key is set).
     chatClaude: false,
     chatOpenAI: false,

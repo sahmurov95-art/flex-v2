@@ -237,6 +237,13 @@ export function PlansSection() {
             <span className="cost-val">{p.runwayVideoCreditCost}</span>
           </div>
         )}
+        {p?.musicCreditCost !== undefined && (
+          <div className="cost-row">
+            <span className="cost-name">{t("stPerSong")}</span>
+            <span />
+            <span className="cost-val">{p.musicCreditCost}</span>
+          </div>
+        )}
       </div>
     </div>
   );

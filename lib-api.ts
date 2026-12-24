@@ -27,13 +27,13 @@ export interface Conversation {
 export interface Message {
   id: string;
   role: "user" | "assistant";
-  kind: "text" | "image" | "video";
+  kind: "text" | "image" | "video" | "audio";
   content: string;
   media_url: string | null;
   meta: {
     attachmentUrl?: string;
     sources?: { url: string; title: string }[];
-    mode?: "image" | "video";
+    mode?: "image" | "video" | "music";
     [k: string]: unknown;
   };
   created_at?: string;
@@ -54,7 +54,7 @@ export interface AppConfig {
   /** Outgoing e-mail configured (password reset, confirmation). */
   email?: boolean;
   partnerModels?: Array<{ key: string; label: string; provider: "anthropic" | "openai"; desc: { az: string; en: string }; proOnly?: boolean }>;
-  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost?: number };
+  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost?: number; musicCreditCost?: number };
   engines: Record<string, boolean>;
   announcement: string | null;
   version?: string;

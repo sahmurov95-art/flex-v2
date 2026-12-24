@@ -13,11 +13,12 @@ import { enhanceRendered, renderMarkdown, splitBlocks } from "./lib-markdown";
 import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconMic, IconPencil, IconPlus, IconSparkle, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
+import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconMic, IconPencil, IconPlus, IconSparkle, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo, IconMusic } from "./ui-Icons";
 import { canSpeak, copyText, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
 import { FeatureToggle } from "./ui-Showcase";
+import { MusicCard } from "./ui-Music";
 import { InlineVideo } from "./ui-InlineVideo";
 import { ShareFeedChip } from "./ui-Feed";
 import { toJpeg } from "./ui-Cast";
@@ -272,7 +273,7 @@ const Markdown = memo(function Markdown({ text }: { text: string }) {
 /** Live progress while an image / video is being made (owner 2026-12-22 'donub qalmasın, iş getdiyi görünsün'):
  *  drifting colour light, a stage line that changes every few seconds, elapsed time and a bar that eases toward
  *  ~95 % over the usual duration (it never claims to be done before the result arrives). */
-function MediaProgress({ kind, since, aspect, onStop, quick }: { kind: "image" | "video"; since?: string; aspect?: unknown; onStop?: () => void; quick?: boolean }) {
+function MediaProgress({ kind, since, aspect, onStop, quick }: { kind: "image" | "video" | "audio"; since?: string; aspect?: unknown; onStop?: () => void; quick?: boolean }) {
   const { t } = useApp();
   const start = useRef(since ? Date.parse(since) || Date.now() : Date.now());
   const [now, setNow] = useState(Date.now());
@@ -281,19 +282,19 @@ function MediaProgress({ kind, since, aspect, onStop, quick }: { kind: "image" |
     return () => window.clearInterval(id);
   }, []);
   const sec = Math.max(0, Math.floor((now - start.current) / 1000));
-  const expected = quick ? 25 : kind === "video" ? 120 : 35; // Muse Video 2 ≈ 1–3 min, Muse Image 2 ≈ 30–45 s
+  const expected = quick ? 25 : kind === "video" ? 120 : kind === "audio" ? 80 : 35; // Muse Video 2 ≈ 1–3 min, Muse Image 2 ≈ 30–45 s, song (lyrics + MiniMax) ≈ 1–1.5 min
   const pct = Math.min(95, Math.round(95 * (1 - Math.exp(-sec / (expected * 0.55)))));
-  const stages = kind === "video" ? ["mpV1", "mpV2", "mpV3", "mpV4", "mpV5", "mpV6"] : ["mpI1", "mpI2", "mpI3", "mpI4"];
-  const step = kind === "video" ? 12 : 3.5;
+  const stages = kind === "video" ? ["mpV1", "mpV2", "mpV3", "mpV4", "mpV5", "mpV6"] : kind === "audio" ? ["mpM1", "mpM2", "mpM3", "mpM4", "mpM5"] : ["mpI1", "mpI2", "mpI3", "mpI4"];
+  const step = kind === "video" ? 12 : kind === "audio" ? 14 : 3.5;
   const stage = stages[Math.min(stages.length - 1, Math.floor(sec / step))];
   const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   return (
-    <div className="media-pending mp" style={mediaBox(aspect, kind === "image" ? "1:1" : "16:9")} role="status" aria-live="polite">
+    <div className={`media-pending mp${kind === "audio" ? " mp-audio" : ""}`} style={kind === "audio" ? undefined : mediaBox(aspect, kind === "image" ? "1:1" : "16:9")} role="status" aria-live="polite">
       <div className="mp-glow" aria-hidden="true" />
       <div className="mp-center">
         <FlexMark size={26} className="mp-mark" />
         <div key={stage} className="mp-stage">{t(stage as never)}…</div>
-        <div className="mp-sub">{kind === "video" ? t("videoPending") : t("imagePending")}</div>
+        <div className="mp-sub">{kind === "video" ? t("videoPending") : kind === "audio" ? t("musicPending") : t("imagePending")}</div>
       </div>
       <div className="mp-foot">
         <div className="mp-bar"><span style={{ width: `${pct}%` }} /></div>
@@ -362,8 +363,8 @@ function UserMessage({ m, onEdit }: { m: Message; onEdit?: Props["onEdit"] }) {
       )}
       {m.meta?.mode && (
         <span className="mode-tag">
-          {m.meta.mode === "image" ? <IconImage size={13} /> : <IconVideo size={13} />}
-          {m.meta.mode === "image" ? t("createImage") : t("createVideo")}
+          {m.meta.mode === "image" ? <IconImage size={13} /> : m.meta.mode === "music" ? <IconMusic size={13} /> : <IconVideo size={13} />}
+          {m.meta.mode === "image" ? t("createImage") : m.meta.mode === "music" ? t("createMusic") : t("createVideo")}
         </span>
       )}
       {editing ? (
@@ -441,6 +442,29 @@ async function saveMediaFile(url: string, name: string) {
   } catch {
     /* network error: nothing to save */
   }
+}
+
+/** Auto-detected paid video / song: one tap to confirm (owner 2026-12-25 — no surprise credit spends). */
+function ConfirmMedia({ id, mode }: { id: string; mode: "video" | "music" }) {
+  const { t, config } = useApp();
+  const cost = mode === "music" ? config?.pricing?.musicCreditCost : config?.pricing?.videoCreditCost;
+  const fire = (go: boolean) => window.dispatchEvent(new CustomEvent("flex:confirm-media", { detail: { id, go } }));
+  return (
+    <div className="confirm-media">
+      <div className="cm-title">
+        {mode === "music" ? <IconMusic size={18} /> : <IconVideo size={18} />} {mode === "music" ? t("confirmMusic") : t("confirmVideo")}
+      </div>
+      <div className="cm-btns">
+        <button type="button" className="btn btn-primary" onClick={() => fire(true)}>
+          {t("confirmMake")}
+          {cost ? ` · ${t("imageCost", { n: cost })}` : ""}
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={() => fire(false)}>
+          {mode === "music" ? t("confirmJustLyrics") : t("confirmJustChat")}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /** "Yenidən yarat": the same prompt and mode again (a new take). */
@@ -757,6 +781,15 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
           ))}
         {m.kind === "image" && !m.pending && m.media_url && !m.id.startsWith("local-") && <RemakeChip messageId={m.id} />}
         {m.kind === "image" && !m.pending && m.media_url && !m.id.startsWith("local-") && <ImageTools source={m.media_url} />}
+
+        {m.kind === "text" && !m.pending && typeof m.meta?.confirmMedia === "string" && <ConfirmMedia id={m.id} mode={m.meta.confirmMedia as "video" | "music"} />}
+
+        {m.kind === "audio" &&
+          (m.pending ? (
+            <MediaProgress kind="audio" since={m.created_at} onStop={() => window.dispatchEvent(new CustomEvent("flex:media-stop", { detail: { id: m.id } }))} />
+          ) : (
+            m.media_url && <MusicCard m={m} onDownload={() => void saveMediaFile(m.media_url!, `${String(m.meta?.title || "flex-song").replace(/[\\/:*?"<>|]+/g, "").slice(0, 60) || "flex-song"}.mp3`)} />
+          ))}
 
         {m.kind === "video" &&
           (m.pending ? (

@@ -10,7 +10,7 @@ import { useApp } from "./state";
 import { api } from "./lib-api";
 import { copyText } from "./lib-ux";
 import { FlexMark } from "./ui-Logo";
-import { IconBookmark, IconArrowUp, IconStar, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
+import { IconBookmark, IconArrowUp, IconStar, IconChat, IconCode, IconFile, IconFolder, IconGrid, IconImage, IconMic, IconMusic, IconSparkle, IconVideo, IconZap } from "./ui-Icons";
 import { FeatureToggle, reloadShowcase, useShowcase } from "./ui-Showcase";
 import { InlineVideo } from "./ui-InlineVideo";
 import { cachedLibrary, loadLibrary } from "./lib-chatcache";
@@ -202,6 +202,7 @@ export function ExploreHome({
     ["video", IconVideo, "exModeVideo", ""],
     ["image", IconImage, "exModeImage", ""],
     ["code", IconCode, "exModeCode", ""],
+    ["music", IconMusic, "exMusic", "/?mode=music"],
     ["voice", IconMic, "exVoice", "voice"],
     ["docs", IconFile, "exDocs", "/templates"],
     ["tools", IconGrid, "exTools", "/tools"],

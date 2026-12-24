@@ -28,6 +28,7 @@ import { gatewaysRouter } from "./server-gateways.ts";
 import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
 import { growthRouter, startGrowthJobs } from "./server-growth.ts";
 import { castRouter } from "./server-cast.ts";
+import { musicRouter, recoverMusicJobs } from "./server-music.ts";
 import { startAdminNotifyJobs } from "./server-adminnotify.ts";
 import { servicesRouter } from "./server-services.ts";
 import { financeRouter } from "./server-finance.ts";
@@ -84,6 +85,7 @@ async function main() {
   // running during a Railway deploy and may still finish them — only jobs older than this boot are touched).
   const bootAt = new Date();
   setTimeout(() => void recoverVideoJobs(bootAt), 3 * 60_000);
+  setTimeout(() => void recoverMusicJobs(bootAt), 2 * 60_000);
   startFeedModeration();
   startStorageGuard();
   startRewards();
@@ -161,6 +163,7 @@ async function main() {
   app.use("/api/billing", gatewaysRouter());
   app.use("/api", growthRouter());
   app.use("/api", castRouter());
+  app.use("/api", musicRouter());
   app.use("/api", servicesRouter());
   app.use("/api/billing", billingRouter());
   app.use("/api/showcase", showcaseRouter());

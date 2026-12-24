@@ -11,7 +11,7 @@ import { one, q } from "./server-db.ts";
 import { revenueThisMonth } from "./server-billing.ts";
 import { CHAT_MODELS } from "./server-ai.ts";
 
-export type UsageKind = "chat" | "api" | "image" | "image_studio" | "image_openai" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_claude_fable" | "chat_claude_haiku" | "chat_openai";
+export type UsageKind = "chat" | "api" | "image" | "image_studio" | "image_openai" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_claude_fable" | "chat_claude_haiku" | "chat_openai" | "music";
 
 export function recordAiUsage(e: {
   kind: UsageKind;
@@ -47,6 +47,7 @@ export interface Prices {
   imageStudio: number; // $ per image (fal.ai)
   imageOpenAI: number; // $ per image (OpenAI GPT Image, medium quality)
   videoVeoPerSec: number;
+  musicPerSong: number;
   videoFalPerSec: number;
   videoRunwayPerSec: number;
   voicePerMin: number;
@@ -97,6 +98,7 @@ const DEFAULT_PRICES: Prices = {
   videoVeoPerSec: 0.4,
   videoFalPerSec: 0.08, // Meta Muse Video 2 on fal (2026-12-22; Seedance 2.5 was 0.47)
   videoRunwayPerSec: 0.12,
+  musicPerSong: 0.15, // MiniMax Music 2.6 on fal (2026-12-25)
   voicePerMin: 0.05,
   ttsPerMin: 0.02,
   claudeInPerM: 2,
@@ -252,6 +254,7 @@ const LABELS: Record<UsageKind, string> = {
   chat_claude_fable: "Söhbət (Claude Fable)",
   chat_claude_haiku: "Söhbət (Claude Haiku)",
   chat_openai: "Söhbət (OpenAI GPT)",
+  music: "Mahnı (fal.ai)",
 };
 
 const UNIT: Record<UsageKind, string> = {
@@ -271,6 +274,7 @@ const UNIT: Record<UsageKind, string> = {
   chat_claude_fable: "tokens",
   chat_claude_haiku: "tokens",
   chat_openai: "tokens",
+  music: "mahnı",
 };
 
 function costOf(kind: UsageKind, r: { input: number; output: number; units: number }, p: Prices): number {
@@ -290,6 +294,8 @@ function costOf(kind: UsageKind, r: { input: number; output: number; units: numb
       return r.units * p.videoFalPerSec;
     case "video_runway":
       return r.units * p.videoRunwayPerSec;
+    case "music":
+      return r.units * (p.musicPerSong ?? 0.15);
     case "voice":
     case "api_voice":
       return r.units * p.voicePerMin;

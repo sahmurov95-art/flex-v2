@@ -22,9 +22,16 @@ const DRAW = new RegExp(`(?<!\\p{L})(çiz${L}|draw${L}|paint${L}|нарису${L
 // "Turn this into a video" only makes sense with a photo attached.
 const CONVERT = new RegExp(`(?<!\\p{L})(çevir${L}|turn into|convert${L}|превра${L})`, "iu");
 
-export function detectMediaIntent(text: string, hasImage = false): "image" | "video" | null {
+// Songs (2026-12-25): a song word + make/write/sing verb → "music" (Chat asks to confirm before spending credits).
+const SONG = new RegExp(`(?<!\\p{L})(mahnı${L}|mahni${L}|şərqi${L}|şarkı${L}|sarki${L}|song${L}|песн${L}|песен${L}|rep mahn${L}|rap song${L}|jingle${L}|lay-lay${L}|laylay${L}|lullaby${L}|колыбельн${L})`, "iu");
+const SING = new RegExp(`(?<!\\p{L})(yaz${L}|oxu${L}|bəstələ${L}|söylə${L}|write${L}|sing${L}|compose${L}|напиш${L}|сочин${L}|спой${L}|исполн${L}|besteleyin|bestele${L})`, "iu");
+const LYRICS_ONLY = new RegExp(`(?<!\\p{L})(sözlərini|sözləri|söz|lyrics|sözlerini|sözleri|текст)(?!\\p{L})`, "iu");
+
+export function detectMediaIntent(text: string, hasImage = false): "image" | "video" | "music" | null {
   const s = text.trim();
-  if (!s || s.length > 1500 || NOT.test(s) || QUESTION.test(s) || !MAKE.test(s)) return null;
+  if (!s || s.length > 1500 || NOT.test(s) || QUESTION.test(s)) return null;
+  if (SONG.test(s) && (MAKE.test(s) || SING.test(s)) && !VIDEO.test(s) && !(LYRICS_ONLY.test(s) && !/oxu|sing|спой|söyle/iu.test(s))) return "music";
+  if (!MAKE.test(s)) return null;
   if (!hasImage && CONVERT.test(s) && !/\s\S+\s\S+\s\S+\s\S+/.test(s)) return null;
   if (VIDEO.test(s)) return "video";
   if (IMAGE.test(s) || DRAW.test(s)) return "image";

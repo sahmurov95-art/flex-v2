@@ -17,7 +17,7 @@ interface AdminUser {
   chats: number;
 }
 interface Settings {
-  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost: number };
+  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost: number; musicCreditCost?: number };
   engines: Record<string, boolean>;
   announcement: { enabled: boolean; text: string };
 }
@@ -37,6 +37,7 @@ const ENGINE_LABELS: Record<string, string> = {
   videoFast: "Video Fast 720p",
   videoRunway: "Video Runway Gen-4.5 (RUNWAY_API_KEY)",
   voice: "Səsli söhbət",
+  music: "Mahnı (fal · MiniMax Music)",
   chatClaude: "Claude modelləri (ANTHROPIC_API_KEY)",
   chatOpenAI: "OpenAI GPT (OPENAI_API_KEY)",
   googleConnectors: "Google Drive / Gmail / Təqvim qoşulması — Google yoxlaması bitəndən sonra aç (admin həmişə görür)",
@@ -218,6 +219,7 @@ export function AdminPanel({ embedded = false, onNavigate }: { embedded?: boolea
                 ["imageCreditCost", "1 şəkil"],
                 ["videoCreditCost", "1 video (5 san)"],
                 ["runwayVideoCreditCost", "1 Runway video (5 san)"],
+                ["musicCreditCost", "1 mahnı"],
               ] as const
             ).map(([k, label]) => (
               <label key={k} className="field" style={{ marginTop: 0, width: 150 }}>

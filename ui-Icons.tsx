@@ -37,6 +37,13 @@ export const IconMicOff = make(
     <path d="M5 11a7 7 0 0 0 11.7 5.2M19 11a7 7 0 0 1-.6 2.8M12 18v3" />
   </>
 );
+export const IconMusic = make(
+  <>
+    <path d="M9 18V5l11-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="17" cy="16" r="3" />
+  </>
+);
 export const IconWave = make(<path d="M4 10v4M8 6v12M12 9v6M16 5v14M20 10v4" />);
 export const IconImage = make(
   <>

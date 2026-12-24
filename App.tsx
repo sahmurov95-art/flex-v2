@@ -60,7 +60,7 @@ const needsOnboarding = () => {
 };
 
 type Route =
-  | { name: "chat"; id: string | null; projectId?: string | null; mode?: "image" | "video" | null }
+  | { name: "chat"; id: string | null; projectId?: string | null; mode?: "image" | "video" | "music" | null }
   | { name: "settings"; section: SettingsSection | null }
   | { name: "projects" }
   | { name: "library" }
@@ -102,7 +102,7 @@ function parseRoute(): Route {
     name: "chat",
     id: m ? m[1] : null,
     projectId: projectId && /^[0-9a-f-]{36}$/i.test(projectId) ? projectId : null,
-    mode: mode === "image" || mode === "video" ? mode : null,
+    mode: mode === "image" || mode === "video" || mode === "music" ? mode : null,
   };
 }
 
@@ -230,7 +230,7 @@ export function App() {
       job = null;
     }
     if (job) {
-      if (job.mode === "image" || job.mode === "video") {
+      if (job.mode === "image" || job.mode === "video" || job.mode === "music") {
         history.replaceState(null, "", `#/?mode=${job.mode}`);
         setRoute(parseRoute());
       }

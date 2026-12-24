@@ -9,7 +9,7 @@ import { api } from "./lib-api";
 import { jumpToMessage } from "./lib-saved";
 import { useApp } from "./state";
 import { CastRow } from "./ui-Cast";
-import { IconImage, IconMic, IconSparkle, IconVideo, IconWand } from "./ui-Icons";
+import { IconImage, IconMic, IconMusic, IconSparkle, IconVideo, IconWand } from "./ui-Icons";
 
 type Item = { id: string; kind: "image" | "video"; media_url: string; created_at: string; conversation_id: string; prompt: string };
 
@@ -54,6 +54,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (path: string) => void 
   const tiles: Array<{ id: string; icon: JSX.Element; title: string; sub: string; run: () => void; paid?: boolean }> = [
     { id: "video", icon: <IconVideo size={22} />, title: t("crVideo"), sub: t("crVideoSub"), run: () => onNavigate("/?mode=video"), paid: true },
     { id: "image", icon: <IconImage size={22} />, title: t("crImage"), sub: t("crImageSub"), run: () => onNavigate("/?mode=image"), paid: true },
+    { id: "music", icon: <IconMusic size={22} />, title: t("crMusic"), sub: t("crMusicSub"), run: () => onNavigate("/?mode=music"), paid: true },
     { id: "voice", icon: <IconMic size={22} />, title: t("crVoice"), sub: t("crVoiceSub"), run: () => setPick(pick === "voice" ? null : "voice"), paid: true },
     { id: "tools", icon: <IconWand size={22} />, title: t("crTools"), sub: t("crToolsSub"), run: () => setPick(pick === "tools" ? null : "tools"), paid: true },
     { id: "ideas", icon: <IconSparkle size={22} />, title: t("crIdeas"), sub: t("crIdeasSub"), run: () => onNavigate("/explore") },

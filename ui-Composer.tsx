@@ -5,15 +5,17 @@ import { getStyle, setStyle } from "./lib-ux";
 import { CastRow } from "./ui-Cast";
 import { NarrPanel, NarrToggle } from "./ui-Narration";
 import { PlusSheet } from "./ui-PlusSheet";
+import { MusicPanel } from "./ui-Music";
+import { STYLE_KEY, useMusic, VOICE_KEY } from "./lib-music";
 import { isCompact } from "./lib-device";
 import type { AnswerStyle } from "./lib-ux";
 import { startDictation } from "./lib-dictation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FILE_ACCEPT, fileToAttachment } from "./lib-api";
 import { useApp, useDismiss } from "./state";
-import { IconArrowUp, IconChart, IconCheck, IconChevronDown, IconCode, IconGlobe, IconImage, IconMic, IconPaperclip, IconPencil, IconPlus, IconStop, IconVideo, IconWave, IconX } from "./ui-Icons";
+import { IconArrowUp, IconChart, IconCheck, IconChevronDown, IconCode, IconGlobe, IconImage, IconMic, IconMusic, IconPaperclip, IconPencil, IconPlus, IconStop, IconVideo, IconWave, IconX } from "./ui-Icons";
 
-export type Mode = "chat" | "image" | "video";
+export type Mode = "chat" | "image" | "video" | "music";
 /** "flex-flash" | "flex-pro" | a partner model key from /api/config (e.g. "claude-sonnet"). */
 export type ModelKey = string;
 export type Effort = "fast" | "balanced" | "deep" | "max";
@@ -96,7 +98,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
   useEffect(() => {
     if (modeSeen.current === opts.mode) return;
     modeSeen.current = opts.mode;
-    if (opts.mode === "image" || opts.mode === "video") setExtras(true);
+    if (opts.mode === "image" || opts.mode === "video" || opts.mode === "music") setExtras(true);
   }, [opts.mode]);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -133,7 +135,8 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
     }
   };
 
-  const canSend = !busy && (text.trim().length > 0 || (opts.mode === "chat" && !!attachment));
+  const music = useMusic();
+  const canSend = !busy && (text.trim().length > 0 || (opts.mode === "chat" && !!attachment) || (opts.mode === "music" && !music.instrumental && music.lyrics.trim().length > 0));
 
   // Dictation: speak instead of typing; words land in the message box (user still presses send).
   const [dictation, setDictation] = useState<"idle" | "listening" | "processing">("idle");
@@ -158,7 +161,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
   const submit = () => {
     if (!canSend) return;
     if (attachment?.kind === "file" && opts.mode !== "chat") return toast(t("fileChatOnly"));
-    onSend(text.trim(), attachment);
+    onSend(text.trim() || (opts.mode === "music" ? music.title || t("musicOwnLyrics") : ""), attachment);
     setExtras(false);
     setText("");
     setAttachment(null);
@@ -166,7 +169,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
 
   const set = (patch: Partial<ComposerOptions>) => setOpts((o) => ({ ...o, ...patch }));
   const placeholder =
-    opts.mode === "image" ? t("placeholderImage") : opts.mode === "video" ? t("placeholderVideo") : hasMessages ? t("placeholderReply") : t("placeholder");
+    opts.mode === "image" ? t("placeholderImage") : opts.mode === "video" ? t("placeholderVideo") : opts.mode === "music" ? t("placeholderMusic") : hasMessages ? t("placeholderReply") : t("placeholder");
 
   const pricing = config?.pricing;
   const videoCost = pricing ? (opts.videoEngine === "runway" ? pricing.runwayVideoCreditCost ?? pricing.videoCreditCost : pricing.videoCreditCost) : 0;
@@ -203,6 +206,17 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
                   </span>
                   {opts.mode === "video" && <IconCheck size={16} className="check" />}
                 </button>
+                {config?.engines?.music !== false && (
+                  <button className="menu-item" onClick={() => (paidOnly ? toPlans() : set({ mode: "music" }), setPlusOpen(false))}>
+                    <IconMusic size={17} />
+                    <span>
+                      {t("createMusic")}
+                      {paidOnly && <span className="plan-pill">{t("plusBadge")}</span>}
+                      {pricing?.musicCreditCost ? <span className="desc">{t("imageCost", { n: pricing.musicCreditCost })}</span> : null}
+                    </span>
+                    {opts.mode === "music" && <IconCheck size={16} className="check" />}
+                  </button>
+                )}
                 <div className="menu-sep" />
                 <div className="menu-label">{t("tools")}</div>
                 {(
@@ -249,6 +263,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
       >
         {extras && (opts.mode === "image" || opts.mode === "video") && <CastRow />}
         {extras && opts.mode === "video" && <NarrPanel inComposer />}
+        {extras && opts.mode === "music" && <MusicPanel topic={text} inComposer />}
         {attachment && (
           <div className="composer-attachments">
             <div className={`attachment${attachment.kind === "file" ? " file" : ""}`}>
@@ -354,6 +369,17 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
                   <option value="motion">Motion</option>
                   <option value="fast">Fast 720p</option>
                 </select>
+                <button onClick={() => set({ mode: "chat" })} aria-label={t("close")}>
+                  <IconX size={14} />
+                </button>
+              </span>
+            )}
+            {opts.mode === "music" && (
+              <span className="tag">
+                <IconMusic size={14} /> <span className="tag-label">{t("createMusic")}</span>
+                <button type="button" className="tag-tog" onClick={() => setExtras((x) => !x)} aria-label={t("musicStyle")}>
+                  {t(STYLE_KEY[music.style])} · {music.instrumental ? t("mvInstrumental") : t(VOICE_KEY[music.voice])}
+                </button>
                 <button onClick={() => set({ mode: "chat" })} aria-label={t("close")}>
                   <IconX size={14} />
                 </button>
