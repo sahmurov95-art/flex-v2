@@ -14,6 +14,7 @@ import { createSession, requireUser } from "./server-auth.ts";
 import { detectMediaIntent } from "./lib-intent.ts";
 import type { AuthedRequest, UserRow } from "./server-auth.ts";
 import { assertDailyMessages } from "./server-billing.ts";
+import { isAdminEmail } from "./server-config.ts";
 import { config } from "./server-config.ts";
 import { recordAiUsage } from "./server-costs.ts";
 import { one, q } from "./server-db.ts";
@@ -230,8 +231,8 @@ async function makeMedia(user: UserRow, chatId: number, kind: "image" | "video",
     if (kind === "image") {
       void tg("sendChatAction", { chat_id: chatId, action: "upload_photo" });
       await send(chatId, "🎨 Şəkil hazırlanır (~30 s)… / Creating your image…");
-      const r = await inner<{ message?: { mediaUrl?: string } }>(user, "/image", { prompt, conversationId: convId });
-      const url = r.message?.mediaUrl;
+      const r = await inner<{ message?: { media_url?: string | null; mediaUrl?: string } }>(user, "/image", { prompt, conversationId: convId });
+      const url = r.message?.media_url ?? r.message?.mediaUrl; // the API returns the saved row (media_url)
       if (!url) throw new Error("no media");
       const ok = await tg("sendPhoto", { chat_id: chatId, photo: absUrl(url), caption: prompt.slice(0, 900) });
       if (!ok) await send(chatId, `✅ ${absUrl(url)}`);
@@ -244,7 +245,9 @@ async function makeMedia(user: UserRow, chatId: number, kind: "image" | "video",
     await send(chatId, "🎬 Video hazırlanır, adətən 1–3 dəqiqə. Hazır olanda buraya göndərəcəm.\n🎬 Your video is being made (1–3 min) — I'll send it here.");
   } catch (e) {
     if (!(e instanceof HttpError)) recordError("telegram-media", e);
-    await send(chatId, e instanceof HttpError ? e.message : toUserError(e).message);
+    let t = e instanceof HttpError ? e.message : toUserError(e).message;
+    if (isAdminEmail(user.email)) t += ` [${errorText(e).slice(0, 300)}]`; // the owner sees the real reason
+    await send(chatId, t);
   }
 }
 
