@@ -501,6 +501,17 @@ export function feedRouter(): Router {
     "/collection",
     requireUser,
     ah(async (req: AuthedRequest, res) => {
+      // my own shared videos for the profile page (owner 2026-12-24 'öz profilində') — every state but rejected, with status
+      if (req.query.kind === "mine") {
+        const rows = await q(
+          `select ${LIST_COLS}, s.status from showcase s left join users u on u.id = s.owner_id
+           where s.owner_id = $1 and s.kind = 'video' and s.status <> 'rejected' and exists (select 1 from messages m where m.id = s.message_id)
+           order by s.created_at desc limit 90`,
+          [uid(req)]
+        );
+        res.json({ items: shape(rows) });
+        return;
+      }
       const table = req.query.kind === "liked" ? "feed_likes" : "feed_saves";
       const rows = await q(
         `select ${LIST_COLS} from ${table} c join showcase s on s.message_id = c.message_id left join users u on u.id = s.owner_id

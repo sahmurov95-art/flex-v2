@@ -18,7 +18,7 @@ import { Viewer, type LibraryItem } from "./ui-Library";
 import { Feed, ShareFeedChip, type FeedPost } from "./ui-Feed";
 import { prefetchLent } from "./ui-Lent";
 import { CastRow } from "./ui-Cast";
-import { IconChat as IconCm, IconHeart, IconPlay } from "./ui-Icons";
+import { IconChat as IconCm, IconChevronRight, IconHeart, IconPlay } from "./ui-Icons";
 
 export type ExploreMode = "chat" | "image" | "video" | "code";
 
@@ -395,6 +395,16 @@ export function ExploreHome({
             ))}
           </div>
         </section>
+      )}
+      {tab === "mine" && loggedIn && (
+        <button type="button" className="ex-me" onClick={() => onNavigate("/profile")}>
+          <span className="ex-me-av">{user?.avatarUrl ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" /> : (user?.name || user?.email || "?").trim().charAt(0).toUpperCase()}</span>
+          <span className="ex-me-txt">
+            <strong>{t("prTitle")}</strong>
+            <span>{t("prCardSub")}</span>
+          </span>
+          <IconChevronRight size={18} />
+        </button>
       )}
       {tab === "mine" && loggedIn && <EarnCard />}
       {/* Videos on top, images below — never mixed (owner 2026-12-22 'şəkil video ayrı, alt-üst olsun') */}

@@ -89,7 +89,7 @@ export function CreatePage({ onNavigate }: { onNavigate: (path: string) => void 
             ) : list.length === 0 ? (
               <div className="cr-empty">
                 <p className="faint">{pick === "voice" ? t("crNoVideos") : t("crNoImages")}</p>
-                <button type="button" className="btn-primary" onClick={() => onNavigate(pick === "voice" ? "/?mode=video" : "/?mode=image")}>
+                <button type="button" className="btn btn-primary" onClick={() => onNavigate(pick === "voice" ? "/?mode=video" : "/?mode=image")}>
                   {pick === "voice" ? t("crVideo") : t("crImage")}
                 </button>
               </div>

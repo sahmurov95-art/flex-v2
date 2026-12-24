@@ -11,7 +11,7 @@ import { useApp, useDismiss } from "./state";
 import { playSound } from "./lib-sound";
 import { isIosApp } from "./lib-native";
 import { FlexMark } from "./ui-Logo";
-import { IconPlay as IconPlayNav, IconWand } from "./ui-Icons";
+import { IconPlay as IconPlayNav, IconUser as IconUserNav, IconWand } from "./ui-Icons";
 import { IconArchive, IconBookmark, IconCheck, IconChevronDown, IconClock, IconDownload, IconFile, IconFolder, IconGlobe, IconHelp, IconImage, IconLogout, IconPencil, IconPin, IconPlus, IconSearch, IconServer, IconSettings, IconShield, IconSidebar, IconTrash, IconVideo, IconX, IconZap, IconSparkle } from "./ui-Icons";
 import { SORTED_LANGUAGES } from "./lib-i18n";
 
@@ -429,6 +429,15 @@ export function Sidebar({ activeId, onNavigate, onClose, onOpenSettings, onLogou
               {user?.email}
               <span className={`plan-chip p-${user?.plan ?? "free"}`}>{planName}</span>
             </div>
+            <button
+              className="menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                onNavigate("/profile");
+              }}
+            >
+              <IconUserNav size={17} /> {t("prTitle")}
+            </button>
             <button
               className="menu-item"
               onClick={() => {
