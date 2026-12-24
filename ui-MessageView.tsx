@@ -183,6 +183,16 @@ function onMarkdownClick(e: MouseEvent<HTMLDivElement>) {
     downloadFile(dl);
     return;
   }
+  const ex = (e.target as HTMLElement).closest("[data-expand]") as HTMLElement | null;
+  if (ex) {
+    const block = ex.closest(".code-block");
+    const open = !!block?.classList.toggle("open");
+    const label = ex.querySelector("span");
+    if (label) label.textContent = tNow(open ? "codeCollapse" : "codeShowAll");
+    // folding back: keep the block's head on screen instead of leaving the reader far below it
+    if (!open) block?.scrollIntoView({ block: "nearest" });
+    return;
+  }
   const pv = (e.target as HTMLElement).closest("[data-preview]") as HTMLElement | null;
   if (pv) {
     openPreview(pv.closest(".code-block")?.querySelector("code")?.textContent ?? "");

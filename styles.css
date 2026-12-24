@@ -3507,3 +3507,7 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .media-under .dl-chip, .media-under .feature-btn, .media-under .feature-cat { height: 34px; padding: 0 14px; font-size: 14px; border-radius: 999px; }
 .media-under .dl-chip { color: var(--text); }
 .media-card video { touch-action: manipulation; } /* no double-tap zoom: double tap = full screen */
+
+/* Long code folds to ~12 lines with a fade; 'Tam göstər' in the head opens it (owner 2026-12-25). */
+.code-block.long:not(.open) pre { max-height: 300px; overflow-y: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.code-block.long.open [data-expand] svg { transform: rotate(180deg); }

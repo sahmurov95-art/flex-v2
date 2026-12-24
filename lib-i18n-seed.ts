@@ -5,6 +5,8 @@
  */
 export const I18N_SEED: Record<string, Record<string, string>> = {
   tr: {
+    codeShowAll: "Tamamını göster",
+    codeCollapse: "Küçült",
     videoSound: "Ses",
     extendVideo: "Uzat",
     remakeMedia: "Yeniden oluştur",
@@ -372,6 +374,8 @@ export const I18N_SEED: Record<string, Record<string, string>> = {
     blRefund: "İade politikası",
   },
   ru: {
+    codeShowAll: "Показать всё",
+    codeCollapse: "Свернуть",
     videoSound: "Звук",
     extendVideo: "Продлить",
     remakeMedia: "Создать заново",

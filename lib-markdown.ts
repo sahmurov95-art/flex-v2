@@ -35,6 +35,11 @@ const COPY_ICON =
 const PLAY_ICON =
   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>';
 
+const EXPAND_ICON =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+/** Code longer than this many lines is shown folded (owner 2026-12-25 'kodu bütöv ekranda göstərməsin'). */
+const CODE_FOLD_LINES = 14;
+
 const FILE_META: Record<string, { label: string; color: string }> = {
   docx: { label: "Word", color: "#2b579a" },
   pdf: { label: "PDF", color: "#d93f2b" },
@@ -136,7 +141,9 @@ const marked = new Marked({
       }
       const previewable = language === "html" || language === "svg" || (language === "xml" && /<svg[\s>]/i.test(text));
       const preview = previewable ? `<button class="code-copy" data-preview>${PLAY_ICON}<span>${tNow("previewBtn")}</span></button>` : "";
-      return `<div class="code-block"><div class="code-head"><span>${escape(language || "code")}</span><span class="code-actions">${preview}<button class="code-copy" data-copy>${COPY_ICON}<span>Kopyala</span></button></span></div><pre><code class="hljs">${html}</code></pre></div>`;
+      const long = text.split("\n").length > CODE_FOLD_LINES;
+      const expand = long ? `<button class="code-copy" data-expand>${EXPAND_ICON}<span>${tNow("codeShowAll")}</span></button>` : "";
+      return `<div class="code-block${long ? " long" : ""}"><div class="code-head"><span>${escape(language || "code")}</span><span class="code-actions">${expand}${preview}<button class="code-copy" data-copy>${COPY_ICON}<span>Kopyala</span></button></span></div><pre><code class="hljs">${html}</code></pre></div>`;
     },
     link({ href, text }) {
       const safe = /^(https?:|mailto:)/i.test(href) ? href : "#";
@@ -216,7 +223,7 @@ function renderMarkdownRaw(src: string): string {
     // Document alignment markers ({right} / {center}, used in official letters) → classes.
     .replace(/<(p|h[1-6])>\{(right|center)\}\s*/g, '<$1 class="al-$2">')
     .replace(/(<br>|\n)\{(?:right|center)\}\s*/g, "$1");
-  return DOMPurify.sanitize(html, { ADD_ATTR: ["target", "data-copy", "data-preview", "data-tex", "data-display", "data-src", "data-file", "data-download"] });
+  return DOMPurify.sanitize(html, { ADD_ATTR: ["target", "data-copy", "data-preview", "data-expand", "data-tex", "data-display", "data-src", "data-file", "data-download"] });
 }
 
 let katexP: Promise<typeof import("katex")> | null = null;
