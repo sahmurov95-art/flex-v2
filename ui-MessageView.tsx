@@ -13,7 +13,7 @@ import { enhanceRendered, renderMarkdown, splitBlocks } from "./lib-markdown";
 import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconMic, IconPencil, IconPlus, IconSparkle, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo, IconMusic } from "./ui-Icons";
+import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconMic, IconPencil, IconPlus, IconSparkle, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo, IconMusic, IconGamepad } from "./ui-Icons";
 import { canSpeak, copyText, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
@@ -445,14 +445,15 @@ async function saveMediaFile(url: string, name: string) {
 }
 
 /** Auto-detected paid video / song: one tap to confirm (owner 2026-12-25 — no surprise credit spends). */
-function ConfirmMedia({ id, mode }: { id: string; mode: "video" | "music" }) {
+function ConfirmMedia({ id, mode }: { id: string; mode: "video" | "music" | "game" }) {
   const { t, config } = useApp();
-  const cost = mode === "music" ? config?.pricing?.musicCreditCost : config?.pricing?.videoCreditCost;
+  const cost = mode === "music" ? config?.pricing?.musicCreditCost : mode === "game" ? config?.pricing?.gameCreditCost : config?.pricing?.videoCreditCost;
   const fire = (go: boolean) => window.dispatchEvent(new CustomEvent("flex:confirm-media", { detail: { id, go } }));
   return (
     <div className="confirm-media">
       <div className="cm-title">
-        {mode === "music" ? <IconMusic size={18} /> : <IconVideo size={18} />} {mode === "music" ? t("confirmMusic") : t("confirmVideo")}
+        {mode === "music" ? <IconMusic size={18} /> : mode === "game" ? <IconGamepad size={18} /> : <IconVideo size={18} />}{" "}
+        {mode === "music" ? t("confirmMusic") : mode === "game" ? t("confirmGame") : t("confirmVideo")}
       </div>
       <div className="cm-btns">
         <button type="button" className="btn btn-primary" onClick={() => fire(true)}>
@@ -782,7 +783,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
         {m.kind === "image" && !m.pending && m.media_url && !m.id.startsWith("local-") && <RemakeChip messageId={m.id} />}
         {m.kind === "image" && !m.pending && m.media_url && !m.id.startsWith("local-") && <ImageTools source={m.media_url} />}
 
-        {m.kind === "text" && !m.pending && typeof m.meta?.confirmMedia === "string" && <ConfirmMedia id={m.id} mode={m.meta.confirmMedia as "video" | "music"} />}
+        {m.kind === "text" && !m.pending && typeof m.meta?.confirmMedia === "string" && <ConfirmMedia id={m.id} mode={m.meta.confirmMedia as "video" | "music" | "game"} />}
 
         {m.kind === "audio" &&
           (m.pending ? (

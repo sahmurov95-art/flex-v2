@@ -37,6 +37,12 @@ export const IconMicOff = make(
     <path d="M5 11a7 7 0 0 0 11.7 5.2M19 11a7 7 0 0 1-.6 2.8M12 18v3" />
   </>
 );
+export const IconGamepad = make(
+  <>
+    <path d="M6 9h12a4 4 0 0 1 3.9 4.9l-.8 3.3a2.4 2.4 0 0 1-4 1.1L14.8 16H9.2l-2.3 2.3a2.4 2.4 0 0 1-4-1.1l-.8-3.3A4 4 0 0 1 6 9z" />
+    <path d="M8 11.5v3M6.5 13h3M15.5 12.5h.01M17.5 14h.01" />
+  </>
+);
 export const IconMusic = make(
   <>
     <path d="M9 18V5l11-2v13" />

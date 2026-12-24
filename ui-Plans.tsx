@@ -244,6 +244,13 @@ export function PlansSection() {
             <span className="cost-val">{p.musicCreditCost}</span>
           </div>
         )}
+        {p?.gameCreditCost !== undefined && (
+          <div className="cost-row">
+            <span className="cost-name">{t("stPerGame")}</span>
+            <span />
+            <span className="cost-val">{p.gameCreditCost} / {p.gameEditCreditCost ?? 5}</span>
+          </div>
+        )}
       </div>
     </div>
   );

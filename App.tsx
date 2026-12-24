@@ -45,6 +45,8 @@ const ToolsPage = lazy(() => import("./ui-Tools").then((m) => ({ default: m.Tool
 const TemplatesPage = lazy(() => import("./ui-Templates").then((m) => ({ default: m.TemplatesPage })));
 const BasePage = lazy(() => import("./ui-Base").then((m) => ({ default: m.BasePage })));
 const SavedPage = lazy(() => import("./ui-Saved").then((m) => ({ default: m.SavedPage })));
+const GamesPage = lazy(() => import("./ui-Games").then((m) => ({ default: m.GamesPage })));
+const GamePage = lazy(() => import("./ui-Games").then((m) => ({ default: m.GamePage })));
 const ProfilePage = lazy(() => import("./ui-Profile").then((m) => ({ default: m.ProfilePage })));
 const CreatePage = lazy(() => import("./ui-Create").then((m) => ({ default: m.CreatePage })));
 const AllFilesPage = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.AllFilesPage })));
@@ -73,6 +75,8 @@ type Route =
   | { name: "tools" }
   | { name: "explore" }
   | { name: "lent" }
+  | { name: "games" }
+  | { name: "game"; id: string }
   | { name: "project"; id: string };
 
 function parseRoute(): Route {
@@ -88,6 +92,9 @@ function parseRoute(): Route {
   if (h === "/tools") return { name: "tools" };
   if (h === "/explore") return { name: "explore" };
   if (h === "/lent") return { name: "lent" };
+  if (h === "/games") return { name: "games" };
+  const gm = h.match(/^\/game\/([0-9a-f-]{36})$/i);
+  if (gm) return { name: "game", id: gm[1] };
   const pm = h.match(/^\/p\/([0-9a-f-]{36})$/i);
   if (pm) return { name: "project", id: pm[1] };
   if (h === "/admin") return { name: "settings", section: "admin" };
@@ -262,7 +269,7 @@ export function App() {
   useEffect(() => {
     if (route.name !== "lent") lastNonLent.current = (location.hash || "#/").replace(/^#/, "").replace(/^\/$/, "");
   }, [route]);
-  const routeKey = route.name === "chat" ? `chat:${route.id}` : route.name;
+  const routeKey = route.name === "chat" ? `chat:${route.id}` : route.name === "game" ? `game:${route.id}` : route.name;
   useEffect(() => setTool(null), [routeKey]);
   useEffect(() => setUsageTick((n) => n + 1), [user?.credits]);
   const [sidebarOpen, setSidebarOpen] = useState(() => !isMobile());
@@ -382,7 +389,7 @@ export function App() {
   const prevNav = useRef<{ key: string; depth: number; chat: boolean } | null>(null);
   const navKey = `${routeKey}|${route.name === "settings" ? route.section ?? "" : ""}`;
   useLayoutEffect(() => {
-    const depth = route.name === "chat" ? 0 : (route.name === "settings" && route.section) || route.name === "project" ? 2 : 1;
+    const depth = route.name === "chat" ? 0 : (route.name === "settings" && route.section) || route.name === "project" || route.name === "game" ? 2 : 1;
     const cur = { key: navKey, depth, chat: route.name === "chat" };
     const prev = prevNav.current;
     prevNav.current = cur;
@@ -442,6 +449,8 @@ export function App() {
       : r.name === "saved" ? ""
       : r.name === "create" ? ""
       : r.name === "profile" ? ""
+      : r.name === "games" ? ""
+      : r.name === "game" ? "/games"
       : r.name === "templates" ? ""
       : r.name === "base" ? ""
       : r.name === "tools" ? ""
@@ -495,6 +504,7 @@ export function App() {
       import("./ui-Saved");
       import("./ui-Create");
       import("./ui-Profile");
+      import("./ui-Games");
       import("./ui-Share");
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
@@ -699,7 +709,7 @@ export function App() {
           ) : (
             <span style={{ width: 36 }} />
           )}
-          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "create" || route.name === "profile" || route.name === "tools" || route.name === "explore" || route.name === "lent" ? "" : title}</div>
+          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "create" || route.name === "games" || route.name === "game" || route.name === "profile" || route.name === "tools" || route.name === "explore" || route.name === "lent" ? "" : title}</div>
           {route.name === "chat" && (
             // computers have no swipe: the Lent sits in the top bar (phones/tablets swipe left)
             <button className="icon-btn lent-top" onClick={() => navigate("/lent")} aria-label={t("lentTitle")} title={t("lentTitle")}>
@@ -879,6 +889,14 @@ export function App() {
         ) : route.name === "profile" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
             <ProfilePage onNavigate={navigate} />
+          </Suspense>
+        ) : route.name === "games" ? (
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <GamesPage onNavigate={navigate} />
+          </Suspense>
+        ) : route.name === "game" ? (
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <GamePage key={route.id} id={route.id} onNavigate={navigate} />
           </Suspense>
         ) : route.name === "create" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>

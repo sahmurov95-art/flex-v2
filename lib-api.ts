@@ -54,7 +54,7 @@ export interface AppConfig {
   /** Outgoing e-mail configured (password reset, confirmation). */
   email?: boolean;
   partnerModels?: Array<{ key: string; label: string; provider: "anthropic" | "openai"; desc: { az: string; en: string }; proOnly?: boolean }>;
-  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost?: number; musicCreditCost?: number };
+  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost?: number; musicCreditCost?: number; gameCreditCost?: number; gameEditCreditCost?: number };
   engines: Record<string, boolean>;
   announcement: string | null;
   version?: string;

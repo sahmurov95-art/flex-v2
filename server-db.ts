@@ -606,6 +606,34 @@ create table if not exists music_jobs (
   created_at      timestamptz not null default now()
 );
 create index if not exists music_jobs_user_idx on music_jobs (user_id, status);
+-- games (2026-12-25): one HTML file per game + its last 20 versions
+create table if not exists games (
+  id           uuid primary key,
+  user_id      uuid not null references users(id) on delete cascade,
+  title        text not null default '',
+  prompt       text not null default '',
+  html         text not null default '',
+  version      int not null default 0,
+  status       text not null default 'working',
+  error        text,
+  share_id     text unique,
+  pending_cost int not null default 0,
+  pending_via  text,
+  fixes        int not null default 0,
+  fixes_day    date,
+  plays        int not null default 0,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+create index if not exists games_user_idx on games (user_id, updated_at desc);
+create table if not exists game_versions (
+  game_id    uuid not null references games(id) on delete cascade,
+  version    int not null,
+  html       text not null,
+  note       text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (game_id, version)
+);
 do $$ begin
   if exists (select 1 from pg_constraint where conname = 'messages_kind_check' and pg_get_constraintdef(oid) not like '%audio%') then
     alter table messages drop constraint messages_kind_check;

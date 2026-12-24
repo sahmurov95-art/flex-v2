@@ -8,6 +8,9 @@ export interface AppSettings {
     runwayVideoCreditCost: number;
     /** credits per generated song (MiniMax Music ≈ $0.15) */
     musicCreditCost: number;
+    /** credits per new game (Claude Opus ≈ $0.21) and per change (Claude Sonnet patch ≈ $0.05) */
+    gameCreditCost: number;
+    gameEditCreditCost: number;
     /** one-time pricing migrations already applied (1 = video 150 → 75, 2026-12-25) */
     pricingRev: number;
   };
@@ -25,6 +28,8 @@ export interface AppSettings {
     voice: boolean;
     /** Songs (MiniMax Music on fal) */
     music: boolean;
+    /** Games (Claude Opus/Sonnet, Gemini Pro fallback) */
+    games: boolean;
     chatClaude: boolean;
     chatOpenAI: boolean;
     /** Google Drive / Gmail / Calendar connector for everyone (admins always see it). Turn on after Google's verification. */
@@ -34,7 +39,7 @@ export interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 75, runwayVideoCreditCost: 60, musicCreditCost: 20, pricingRev: 0 },
+  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 75, runwayVideoCreditCost: 60, musicCreditCost: 20, gameCreditCost: 15, gameEditCreditCost: 5, pricingRev: 0 },
   engines: {
     imagePrimary: true,
     imageStudio: true,
@@ -46,6 +51,7 @@ const DEFAULTS: AppSettings = {
     videoRunway: true,
     voice: true,
     music: true,
+    games: true,
     // Partner chat models: off until the admin turns them on (and the API key is set).
     chatClaude: false,
     chatOpenAI: false,

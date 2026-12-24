@@ -27,9 +27,14 @@ const SONG = new RegExp(`(?<!\\p{L})(mahnı${L}|mahni${L}|şərqi${L}|şarkı${L
 const SING = new RegExp(`(?<!\\p{L})(yaz${L}|oxu${L}|bəstələ${L}|söylə${L}|write${L}|sing${L}|compose${L}|напиш${L}|сочин${L}|спой${L}|исполн${L}|besteleyin|bestele${L})`, "iu");
 const LYRICS_ONLY = new RegExp(`(?<!\\p{L})(sözlərini|sözləri|söz|lyrics|sözlerini|sözleri|текст)(?!\\p{L})`, "iu");
 
-export function detectMediaIntent(text: string, hasImage = false): "image" | "video" | "music" | null {
+// Games (2026-12-25): a game word + make/write verb → "game" (Chat asks, then opens the Games section).
+const GAME = new RegExp(`(?<!\\p{L})(oyun${L}|game${L}|игр${L})`, "iu");
+
+export function detectMediaIntent(text: string, hasImage = false): "image" | "video" | "music" | "game" | null {
   const s = text.trim();
-  if (!s || s.length > 1500 || NOT.test(s) || QUESTION.test(s)) return null;
+  if (!s || s.length > 1500 || QUESTION.test(s)) return null;
+  if (GAME.test(s) && (MAKE.test(s) || SING.test(s)) && !VIDEO.test(s) && !IMAGE.test(s) && !/(?<!\p{L})(html|css|javascript|python|react|unity|godot)(?!\p{L})/iu.test(s)) return "game";
+  if (NOT.test(s)) return null;
   if (SONG.test(s) && (MAKE.test(s) || SING.test(s)) && !VIDEO.test(s) && !(LYRICS_ONLY.test(s) && !/oxu|sing|спой|söyle/iu.test(s))) return "music";
   if (!MAKE.test(s)) return null;
   if (!hasImage && CONVERT.test(s) && !/\s\S+\s\S+\s\S+\s\S+/.test(s)) return null;

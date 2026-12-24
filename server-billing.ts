@@ -667,7 +667,7 @@ export function billingRouter(): Router {
                 count(*) filter (where kind = 'image')::int as images,
                 count(*) filter (where kind in ('video', 'extend'))::int as videos
            from usage_events where user_id = $1 and created_at >= date_trunc('month', now())
-            and kind in ('image', 'video', 'extend', 'music', 'image_refund', 'video_refund', 'extend_refund', 'music_refund')`,
+            and kind in ('image', 'video', 'extend', 'music', 'game', 'image_refund', 'video_refund', 'extend_refund', 'music_refund', 'game_refund')`,
         [req.user!.id]
       );
       const payments = await q<{ at: string; kind: string; item: string; cents: number; currency: string; auto: boolean }>(
@@ -677,7 +677,7 @@ export function billingRouter(): Router {
       );
       const activity = await q<{ at: string; kind: string; credits: number }>(
         `(select created_at as at, kind, -credits as credits from usage_events
-            where user_id = $1 and credits <> 0 and kind in ('image', 'video', 'extend', 'music', 'image_refund', 'video_refund', 'extend_refund', 'music_refund'))
+            where user_id = $1 and credits <> 0 and kind in ('image', 'video', 'extend', 'music', 'game', 'image_refund', 'video_refund', 'extend_refund', 'music_refund', 'game_refund'))
          union all
          (select created_at as at, 'reward_' || kind as kind, credits from reward_events where user_id = $1)
          order by at desc limit 40`,

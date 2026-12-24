@@ -913,7 +913,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         : null;
     // Paid video / song asked for in a normal chat: one tap to confirm first (owner 2026-12-25 — no surprise spends);
     // pictures stay direct (cheap, and what people mean almost every time).
-    if (auto === "video" || auto === "music") {
+    if (auto === "video" || auto === "music" || auto === "game") {
       setMessages((list) => [
         ...list,
         { id: localId(), role: "user", kind: "text", content: text, media_url: null, meta: {}, localAttachment: attachment?.kind === "image" ? attachment.preview : undefined },
@@ -925,7 +925,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
       playSound("send");
       return;
     }
-    const mode = auto ?? opts.mode;
+    const mode = (auto as Exclude<typeof auto, "game">) ?? opts.mode;
     const userMsg: Message = {
       id: localId(),
       role: "user",
@@ -972,7 +972,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const confirmRef = useRef<(d: { id: string; go: boolean }) => void>(() => {});
   confirmRef.current = ({ id, go }) => {
     const card = messages.find((x) => x.id === id);
-    const mode = card?.meta?.confirmMedia as "video" | "music" | undefined;
+    const mode = card?.meta?.confirmMedia as "video" | "music" | "game" | undefined;
     if (!card || !mode) return;
     if (busy) return toast(t("waitAnswer"));
     const text = String(card.meta?.confirmText ?? "");
@@ -986,6 +986,17 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
         /* ignore */
       }
       location.hash = "#/settings/credits";
+      return;
+    }
+    if (go && mode === "game") {
+      // the Games section builds it (play screen, versions, sharing) — it starts by itself there
+      setMessages((list) => list.filter((x) => x.id !== id));
+      try {
+        sessionStorage.setItem("flex.gamePrompt", text);
+      } catch {
+        /* ignore */
+      }
+      location.hash = "#/games";
       return;
     }
     const kind: Message["kind"] = !go ? "text" : mode === "music" ? "audio" : "video";

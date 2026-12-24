@@ -238,7 +238,7 @@ export async function refreshCreemBalance(userId: string): Promise<number | null
 export async function spendGeneration(
   userId: string,
   cost: number,
-  kind: "image" | "video" | "music",
+  kind: "image" | "video" | "music" | "game",
   prompt: string,
   local: { charge: (modId: string | null) => Promise<number>; refund: () => Promise<void> }
 ): Promise<{ credits: number; refund: () => Promise<void>; via: "creem" | "local" }> {
