@@ -11,7 +11,7 @@ import { requireAdmin, requireUser, userFromToken } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, rateLimit, UUID_RE } from "./server-http.ts";
-import { actionMail, sendEmail } from "./server-email.ts";
+import { actionMail, mailShell, sendEmail } from "./server-email.ts";
 import { config } from "./server-config.ts";
 import { ai, CHAT_MODELS, errorText } from "./server-ai.ts";
 import { recordAiUsage } from "./server-costs.ts";
@@ -201,12 +201,13 @@ async function makeDraft(id: string): Promise<{ analysis: string; reply: string 
 function replyMail(reply: string, original: string, lang: string, brandName = "Flex") {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   const label = lang === "az" ? "Sizin mesajınız" : lang === "tr" ? "Mesajınız" : lang === "ru" ? "Ваше сообщение" : "Your message";
-  const html = `<!doctype html><html lang="${esc(lang)}"><body style="margin:0;background:#f4f3ee;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f1e1d">
-<div style="max-width:560px;margin:0 auto;padding:32px 20px">
-<div translate="no" class="notranslate" style="font-size:22px;font-weight:700;letter-spacing:-.3px;margin-bottom:24px">${esc(brandName)}</div>
-<div style="background:#fff;border-radius:18px;padding:26px 24px;border:1px solid #e8e6df;font-size:15px;line-height:1.6;white-space:pre-wrap">${esc(reply)}</div>
-<div style="margin:18px 4px 0;font-size:13px;color:#8a8780"><b>${label}:</b><div style="white-space:pre-wrap;margin-top:6px;border-left:3px solid #e8e6df;padding-left:10px">${esc(original.slice(0, 2000))}</div></div>
-</div></body></html>`;
+  const html = mailShell({
+    lang,
+    wide: true,
+    brand: brandName === "Flex" ? undefined : brandName,
+    inner: `<div style="font-size:15px;line-height:1.6;white-space:pre-wrap;color:#1c1c1e">${esc(reply)}</div>
+<div style="margin:22px 0 0;padding-top:16px;border-top:1px solid #f0f0f3;font-size:13px;color:#8e8e93"><b>${label}:</b><div style="white-space:pre-wrap;margin-top:6px;border-left:3px solid #e5e5ea;padding-left:10px">${esc(original.slice(0, 2000))}</div></div>`,
+  });
   const text = `${reply}\n\n— ${label}:\n${original.slice(0, 2000)}`;
   return { html, text };
 }

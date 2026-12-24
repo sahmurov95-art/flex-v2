@@ -21,7 +21,7 @@ import { one, q } from "./server-db.ts";
 import { ah, HttpError, UUID_RE } from "./server-http.ts";
 import { requireAdmin, requireUser, userFromToken } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
-import { actionMail, emailConfigured, sendEmail } from "./server-email.ts";
+import { actionMail, emailConfigured, noticeMail, sendEmail } from "./server-email.ts";
 import { buildChatBackup, emailChatBackup } from "./server-chatbackup.ts";
 
 // ---- Language the user's app is in (for e-mails) ------------------------------------------------
@@ -132,9 +132,16 @@ async function emailBackup() {
   if (!emailConfigured() || config.adminEmails.length === 0) return;
   const { file, name, counts } = await buildBackup();
   if (file.length > 20 * 1024 * 1024) return console.warn("[backup] too large for e-mail; download it from Admin");
-  const summary = Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(", ");
+  const LABELS: Record<string, string> = { users: "İstifadəçilər", payments: "Ödənişlər", gateway_orders: "Kart sifarişləri (₼)", crypto_orders: "Kripto sifarişləri (köhnə)", teams: "Komandalar", team_members: "Komanda üzvləri", memories: "Yaddaş qeydləri", finance_entries: "Maliyyə qeydləri", settings: "Ayarlar" };
+  const day = name.slice(12, 22); // flex-backup-YYYY-MM-DD.json.gz
+  const mail = noticeMail({
+    title: `Gecə nüsxəsi — ${day}`,
+    body: "Flex-in gündəlik ehtiyat nüsxəsi əlavədədir: hesablar, planlar, ödənişlər, komandalar və ayarlar.",
+    rows: Object.entries(counts).map(([k, v]) => [LABELS[k] ?? k, v] as [string, number]),
+    note: "Söhbətlər, şəkil/videolar və parollar bu nüsxədə yoxdur. Faylı açmaq lazım deyil — yalnız nəsə itərsə bərpa üçün istifadə olunur. Məktubu silmə.",
+  });
   for (const to of config.adminEmails) {
-    await sendEmail(to, `Flex backup ${name.slice(13, 23)}`, `Nightly Flex backup attached (${summary}).`, `<p>Nightly Flex backup attached.</p><p style="color:#73726c;font-size:13px">${summary}</p>`, [
+    await sendEmail(to, `Flex — gecə nüsxəsi ${day}`, mail.text, mail.html, [
       { filename: name, content: file.toString("base64") },
     ]);
   }

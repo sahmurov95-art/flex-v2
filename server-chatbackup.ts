@@ -16,7 +16,7 @@ import crypto from "node:crypto";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { config } from "./server-config.ts";
 import { q } from "./server-db.ts";
-import { emailConfigured, sendEmail } from "./server-email.ts";
+import { emailConfigured, noticeMail, sendEmail } from "./server-email.ts";
 
 const MAGIC = Buffer.from("FLEXBK1");
 
@@ -97,17 +97,22 @@ export async function emailChatBackup() {
   const { file, name, counts } = await buildChatBackup();
   const summary = Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(", ");
   const mb = (file.length / 1024 / 1024).toFixed(1);
+  const big = noticeMail({
+    title: `Həftəlik söhbət nüsxəsi çox böyükdür (${mb} MB)`,
+    body: "E-poçtla göndərmək üçün çox böyükdür. Admin → Bu gün → “Söhbət nüsxəsini yüklə” ilə endirin.",
+  });
+  const day = name.slice(11, 21); // flex-chats-YYYY-MM-DD.flexbk
+  const ok = noticeMail({
+    title: `Həftəlik söhbət nüsxəsi — ${day}`,
+    body: `Bütün söhbətlərin şifrələnmiş nüsxəsi əlavədədir (${mb} MB).`,
+    rows: Object.entries(counts).map(([k, v]) => [({ projects: "Layihələr", project_files: "Layihə faylları", conversations: "Söhbətlər", messages: "Mesajlar", saved_items: "Yadda saxlananlar", kb_files: "Baza faylları" } as Record<string, string>)[k] ?? k, v] as [string, number]),
+    note: "Faylı yalnız Railway-dəki BACKUP_KEY (yoxdursa AUTH_SESSION_SECRET) ilə açmaq olar. Yalnız nəsə itərsə bərpa üçündür. Məktubu silmə.",
+  });
   for (const to of config.adminEmails) {
     if (file.length > MAIL_LIMIT) {
-      await sendEmail(to, `Flex söhbət nüsxəsi — çox böyükdür (${mb} MB)`, `The weekly chat backup is ${mb} MB, too large for e-mail. Download it from Admin → Sistem.`, `<p>Həftəlik söhbət nüsxəsi ${mb} MB-dır — e-poçt üçün çox böyükdür.</p><p>Admin → Sistem → "Söhbət nüsxəsini yüklə" ilə endir.</p>`);
+      await sendEmail(to, `Flex — söhbət nüsxəsi çox böyükdür (${mb} MB)`, big.text, big.html);
       continue;
     }
-    await sendEmail(
-      to,
-      `Flex söhbət nüsxəsi ${name.slice(11, 21)}`,
-      `Weekly encrypted chat backup (${summary}, ${mb} MB).`,
-      `<p>Həftəlik <b>şifrələnmiş</b> söhbət nüsxəsi əlavədədir (${mb} MB).</p><p style="color:#73726c;font-size:13px">${summary}</p><p style="color:#73726c;font-size:13px">Faylı yalnız Railway-dəki BACKUP_KEY (yoxdursa AUTH_SESSION_SECRET) ilə açmaq olar. Bu məktubu silmə.</p>`,
-      [{ filename: name, content: file.toString("base64") }]
-    );
+    await sendEmail(to, `Flex — həftəlik söhbət nüsxəsi ${day}`, ok.text, ok.html, [{ filename: name, content: file.toString("base64") }]);
   }
 }
