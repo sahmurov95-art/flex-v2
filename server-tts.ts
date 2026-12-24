@@ -32,6 +32,10 @@ const VOICES = {
   male: process.env.FLEX_TTS_VOICE_MALE?.trim() || "Charon",
 } as const;
 export type TtsVoice = keyof typeof VOICES;
+/** The 8 Flex voices (shown as Mia, Nora, Lily, Ella, Leo, Adam, Max, Noah in the app — lib-voice VOICES). */
+export const VOICE_NAMES = ["Zephyr", "Kore", "Aoede", "Leda", "Puck", "Charon", "Fenrir", "Orus"] as const;
+export type VoiceName = (typeof VOICE_NAMES)[number];
+export const isVoiceName = (v: unknown): v is VoiceName => VOICE_NAMES.includes(v as VoiceName);
 
 /** BCP-47 codes for the languages we promise; others are auto-detected by the model. */
 const LANG_CODES: Record<string, string> = {
@@ -98,7 +102,7 @@ interface Pcm {
   rate: number;
 }
 
-async function synthChunk(text: string, lang: string, voice: TtsVoice, signal: AbortSignal): Promise<Pcm> {
+async function synthChunk(text: string, lang: string, voice: TtsVoice | VoiceName, signal: AbortSignal): Promise<Pcm> {
   let lastErr: unknown;
   for (let n = 0; n < TTS_MODELS.length; n++) {
     const idx = (preferredModel + n) % TTS_MODELS.length;
@@ -112,7 +116,7 @@ async function synthChunk(text: string, lang: string, voice: TtsVoice, signal: A
         config: {
           responseModalities: ["AUDIO"],
           speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES[voice] } },
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: voice in VOICES ? VOICES[voice as TtsVoice] : voice } },
             ...(useLang ? { languageCode: code } : {}),
           },
           abortSignal: signal,
@@ -186,3 +190,26 @@ export async function synthesize(text: string, lang: string, voice: TtsVoice, si
 }
 
 export const isTtsVoice = (v: unknown): v is TtsVoice => v === "female" || v === "male";
+
+/**
+ * NARRATOR (owner 2026-12-24 'diktor səsi'): each subtitle line is spoken on its own, so we know exactly when every
+ * line starts and ends — the subtitles then match the voice to the frame. Lines are joined with a 0.25 s pause.
+ */
+export async function synthLines(lines: string[], lang: string, voice: VoiceName, signal: AbortSignal): Promise<{ pcm: Buffer; rate: number; cues: Array<{ start: number; end: number; text: string }> }> {
+  const parts: Pcm[] = [];
+  // 3 at a time: fast, but gentle on the provider's per-minute quota
+  for (let i = 0; i < lines.length; i += 3) parts.push(...(await Promise.all(lines.slice(i, i + 3).map((l) => synthChunk(l, lang, voice, signal)))));
+  const rate = parts[0]?.rate ?? 24000;
+  const gap = Buffer.alloc(Math.round(rate * 0.25) * 2);
+  const cues: Array<{ start: number; end: number; text: string }> = [];
+  const bufs: Buffer[] = [];
+  let t = 0;
+  parts.forEach((p, i) => {
+    if (i) bufs.push(gap), (t += 0.25);
+    const d = p.data.length / 2 / p.rate;
+    cues.push({ start: t, end: t + d, text: lines[i] });
+    bufs.push(p.rate === rate ? p.data : p.data); // Gemini TTS answers at one rate; kept as is
+    t += d;
+  });
+  return { pcm: Buffer.concat(bufs), rate, cues };
+}

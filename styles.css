@@ -3355,3 +3355,41 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .ps-img.on .ps-check { background: #8b5cf6; border-color: #fff; }
 .ps-add, :root[data-theme="light"] .ps-add { background: linear-gradient(135deg, #8b5cf6, #6d5dfc); color: #fff; box-shadow: 0 6px 24px rgba(139,92,246,.45); }
 .ps-add::before { content: attr(data-n); display: inline-grid; place-items: center; min-width: 26px; height: 26px; margin-right: 10px; border-radius: 13px; background: #fff; color: #6d5dfc; font-size: 15px; font-weight: 700; vertical-align: middle; }
+
+/* NARRATOR panel (owner 2026-12-24 'diktor səsi') — same calm card as Extend */
+.vo-panel { gap: 10px; }
+.vo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vo-head strong { font-size: 14.5px; }
+.vo-ai { gap: 6px; color: #8b5cf6; }
+.vo-panel textarea { width: 100%; min-height: 78px; resize: vertical; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 10px 12px; font: inherit; font-size: 15px; line-height: 1.4; }
+.vo-voices { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 2px; }
+.vo-voices::-webkit-scrollbar { display: none; }
+.vo-panel .chip.on { background: rgba(139,92,246,.22); color: var(--text); box-shadow: inset 0 0 0 1px rgba(139,92,246,.55); }
+.vo-go { height: 38px; padding: 0 18px; border-radius: 999px; font-weight: 600; }
+.vo-note { font-size: 12px; line-height: 1.35; }
+
+/* CREATE screen (#/create) — universal: 1 column on phones, 2–3 on tablets/computers */
+.cr-page { height: 100%; overflow-y: auto; background: var(--bg); -webkit-overflow-scrolling: touch; }
+.cr { max-width: 920px; margin: 0 auto; padding: calc(64px + var(--safe-top, 0px)) 16px calc(40px + var(--safe-bottom, 0px)); display: flex; flex-direction: column; gap: 22px; }
+.cr-title { font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -.02em; }
+.cr-lead { margin: -14px 0 0; font-size: 15px; }
+.cr h2 { font-size: 17px; font-weight: 650; margin: 0 0 10px; }
+.cr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.cr-tile { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 18px; border: 1px solid var(--border); background: var(--bg-elev); color: var(--text); text-align: left; min-height: 74px; }
+.cr-tile.on { box-shadow: inset 0 0 0 1.5px #8b5cf6; }
+.cr-tile.locked { opacity: .75; }
+.cr-ico { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #8b5cf6, #6d5dfc); }
+.cr-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cr-txt strong { font-size: 15.5px; }
+.cr-txt span { font-size: 13px; color: var(--text-2); }
+.cr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.cr-cell { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 0; padding: 0; background: var(--ios-fill, rgba(120,120,128,.24)); }
+.cr-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cr-cell.sk { display: block; }
+.cr-badge { position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 11px; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; }
+.cr-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.cr-empty .btn-primary { height: 40px; padding: 0 18px; border-radius: 999px; }
+.media-actions .vx.open { flex: 1 1 100%; min-width: 0; }
+.vo-panel { min-width: 0; max-width: min(460px, 100%); box-sizing: border-box; }
+.vo-voices { min-width: 0; max-width: 100%; }
+.vx-panel.vo-panel .chip.on, .vx-panel.vo-panel .chip[aria-pressed="true"] { background: rgba(139,92,246,.28) !important; color: var(--text) !important; box-shadow: inset 0 0 0 1.5px #8b5cf6 !important; }

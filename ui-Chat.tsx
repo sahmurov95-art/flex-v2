@@ -762,6 +762,40 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     return () => window.removeEventListener("flex:image-tool", on);
   }, []);
 
+  // Narrator + subtitles on a finished video of this chat (flex:voiceover → POST /video/voiceover → a new video card).
+  const voRef = useRef<(d: { messageId: string; text: string; voice: string; lang: string; subtitles: boolean; keepAudio: boolean }) => void>(() => {});
+  voRef.current = async (d) => {
+    if (busy) return toast(t("waitAnswer"));
+    const src = messages.find((x) => x.id === d.messageId);
+    const cardId = localId();
+    setMessages((list) => [
+      ...list,
+      { id: localId(), role: "user", kind: "text", content: d.text, media_url: null, meta: { mode: "video", voiceOf: d.messageId } },
+      { id: cardId, role: "assistant", kind: "video", content: "", media_url: null, meta: { aspectRatio: src?.meta?.aspectRatio, voiceover: true }, pending: true, created_at: new Date().toISOString() },
+    ]);
+    anchorRef.current = true;
+    stickRef.current = false;
+    playSound("send");
+    setBusy(true);
+    try {
+      const r = await api<{ conversationId: string; message: Message; credits: number }>("/video/voiceover", { body: d });
+      setCredits(r.credits);
+      patchById(cardId, () => r.message);
+      playSound("mediaReady");
+    } catch (e) {
+      playSound("error");
+      patchById(cardId, (m) => ({ ...m, kind: "text", pending: false, error: errorText(e) }));
+    } finally {
+      setBusy(false);
+      touchConversation();
+    }
+  };
+  useEffect(() => {
+    const on = (e: Event) => void voRef.current((e as CustomEvent).detail);
+    window.addEventListener("flex:voiceover", on);
+    return () => window.removeEventListener("flex:voiceover", on);
+  }, []);
+
   // ---- Entry points ------------------------------------------------------------
 
   const send = (text: string, attachment: Attachment | null, extra?: Record<string, unknown>) => {

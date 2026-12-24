@@ -12,7 +12,7 @@ import { enhanceRendered, renderMarkdown, splitBlocks } from "./lib-markdown";
 import { session } from "./lib-api";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
-import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconPencil, IconPlus, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
+import { IconAlert, IconBookmark, IconBulb, IconChevronDown, IconSwap, IconCheck, IconCopy, IconDownload, IconGlobe, IconImage, IconMic, IconPencil, IconPlus, IconSparkle, IconRefresh, IconShare, IconSpeaker, IconStop, IconTextSelect, IconThumbDown, IconThumbUp, IconVideo } from "./ui-Icons";
 import { canSpeak, copyText, currentlySpeaking, haptic, plainForSpeech, speak } from "./lib-ux";
 import { FileChip } from "./ui-Composer";
 import { ProposalCard } from "./ui-Proposal";
@@ -20,6 +20,7 @@ import { FeatureToggle } from "./ui-Showcase";
 import { InlineVideo } from "./ui-InlineVideo";
 import { ShareFeedChip } from "./ui-Feed";
 import { toJpeg } from "./ui-Cast";
+import { api } from "./lib-api";
 import type { Proposal } from "./ui-Proposal";
 
 
@@ -554,6 +555,115 @@ function ExtendVideo({ messageId, length }: { messageId: string; length: number 
   );
 }
 
+// ---- NARRATOR (owner 2026-12-24 'diktor səsi — problemsiz, universal') ----------------------------------------------
+// The 8 Flex voices (same ids/names as lib-voice VOICES — kept here so the chat chunk doesn't load the voice-mode code).
+const VO_VOICES = [
+  ["Zephyr", "Mia"], ["Kore", "Nora"], ["Aoede", "Lily"], ["Leda", "Ella"],
+  ["Puck", "Leo"], ["Charon", "Adam"], ["Fenrir", "Max"], ["Orus", "Noah"],
+] as const;
+const VO_CREDITS = 2;
+/** Narration language from the text itself (Gemini reads it anyway; this only helps the accent). */
+function voLang(text: string, fallback: string): string {
+  if (/[\u0400-\u04FF]/.test(text)) return "ru";
+  if (/[əƏ]/.test(text)) return "az";
+  if (/[ğıİşŞ]/.test(text)) return fallback === "az" ? "az" : "tr";
+  if (/^[\x00-\x7F\s]+$/.test(text) && /[a-z]{3}/i.test(text)) return fallback === "az" || fallback === "tr" || fallback === "ru" ? "en" : fallback;
+  return fallback;
+}
+const lsGet = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+
+function VoiceOver({ messageId }: { messageId: string }) {
+  const { t, user, lang, toast } = useApp();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [voice, setVoice] = useState(() => lsGet("flex.voVoice", "Zephyr"));
+  const [subs, setSubs] = useState(() => lsGet("flex.voSubs", "1") === "1");
+  const [keep, setKeep] = useState(() => lsGet("flex.voKeep", "1") === "1");
+  const [writing, setWriting] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // opened from the Create screen ('Diktor səsi' → pick a video)
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("flex.openTool") === `voice:${messageId}`) {
+        sessionStorage.removeItem("flex.openTool");
+        setOpen(true);
+        window.setTimeout(() => box.current?.scrollIntoView({ block: "center", behavior: "smooth" }), 450);
+      }
+    } catch { /* ignore */ }
+  }, [messageId]);
+  if (!user || (user.plan === "free" && !user.isAdmin)) return null;
+  const write = async () => {
+    setWriting(true);
+    try {
+      const r = await api<{ text: string }>("/video/voiceover/script", { body: { messageId, lang: voLang(text, lang), style: text.trim() && text.trim().length < 80 ? text.trim() : "" } });
+      setText(r.text);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setWriting(false);
+    }
+  };
+  const go = () => {
+    const words = text.trim();
+    if (!words) return toast(t("voNeedText"));
+    lsSet("flex.voVoice", voice);
+    lsSet("flex.voSubs", subs ? "1" : "0");
+    lsSet("flex.voKeep", keep ? "1" : "0");
+    const ae = document.activeElement as HTMLElement | null;
+    const kb = !!ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName);
+    if (kb) ae!.blur();
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("flex:voiceover", { detail: { messageId, text: words, voice, lang: voLang(words, lang), subtitles: subs, keepAudio: keep } }));
+      setOpen(false);
+      setText("");
+    }, kb ? 380 : 0);
+  };
+  return (
+    <div className={`vx vo${open ? " open" : ""}`} ref={box}>
+      {!open ? (
+        <button type="button" className="chip vx-btn" onClick={() => setOpen(true)}>
+          <IconMic size={14} /> {t("voChip")}
+        </button>
+      ) : (
+        <div className="vx-panel vo-panel">
+          <div className="vo-head">
+            <strong>{t("voTitle")}</strong>
+            <button type="button" className="chip vo-ai" disabled={writing} onClick={() => void write()}>
+              <IconSparkle size={14} /> {writing ? t("voWriting") : t("voWrite")}
+            </button>
+          </div>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t("voPlaceholder")} maxLength={1200} rows={3} />
+          <div className="vo-voices no-sheet-drag">
+            {VO_VOICES.map(([id, name]) => (
+              <button key={id} type="button" className={`chip${voice === id ? " on" : ""}`} aria-pressed={voice === id} onClick={() => setVoice(id)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <div className="vx-row">
+            <button type="button" className={`chip${subs ? " on" : ""}`} aria-pressed={subs} onClick={() => setSubs(!subs)}>
+              {subs ? <IconCheck size={13} /> : null} {t("voSubs")}
+            </button>
+            <button type="button" className={`chip${keep ? " on" : ""}`} aria-pressed={keep} onClick={() => setKeep(!keep)}>
+              {keep ? <IconCheck size={13} /> : null} {t("voKeep")}
+            </button>
+          </div>
+          <div className="vx-row">
+            <button type="button" className="btn-primary vo-go" disabled={!text.trim()} onClick={go}>
+              {t("voGo")} · {t("itCost", { n: VO_CREDITS })}
+            </button>
+            <button type="button" className="chip ghost" onClick={() => setOpen(false)}>
+              {t("cancel")}
+            </button>
+          </div>
+          <span className="faint vo-note">{t("voNote")}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: Props) {
   const { t, lang } = useApp();
   const [copied, setCopied] = useState(false);
@@ -646,7 +756,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
 
         {m.kind === "video" &&
           (m.pending ? (
-            <MediaProgress kind="video" since={m.created_at} aspect={m.meta?.aspectRatio} onStop={() => window.dispatchEvent(new CustomEvent("flex:media-stop", { detail: { id: m.id } }))} />
+            <MediaProgress kind="video" since={m.created_at} aspect={m.meta?.aspectRatio} onStop={m.meta?.voiceover ? undefined : () => window.dispatchEvent(new CustomEvent("flex:media-stop", { detail: { id: m.id } }))} />
           ) : (
             m.media_url && (
               <>
@@ -668,6 +778,7 @@ function MessageViewImpl({ m, isLast, streaming, onRetry, onEdit, onFeedback }: 
                 {!m.id.startsWith("local-") && (
                   <div className="media-actions">
                     {vidLen > 0 && vidLen < 25.5 && <ExtendVideo messageId={m.id} length={vidLen} />}
+                    <VoiceOver messageId={m.id} />
                     <RemakeChip messageId={m.id} />
                     <ShareFeedChip messageId={m.id} />
                   </div>

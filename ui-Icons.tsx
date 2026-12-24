@@ -144,6 +144,7 @@ export const IconMonitor = make(
     <path d="M8 20h8M12 16v4" />
   </>
 );
+export const IconWand = make(<path d="M15 4V2M15 10V8M11 6H9M21 6h-2M18.5 3.5 17 5M18.5 8.5 17 7M3 21l12-12M13 7l4 4" />);
 export const IconSparkle = make(<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16z" />);
 export const IconAlert = make(
   <>

@@ -44,6 +44,7 @@ const ToolsPage = lazy(() => import("./ui-Tools").then((m) => ({ default: m.Tool
 const TemplatesPage = lazy(() => import("./ui-Templates").then((m) => ({ default: m.TemplatesPage })));
 const BasePage = lazy(() => import("./ui-Base").then((m) => ({ default: m.BasePage })));
 const SavedPage = lazy(() => import("./ui-Saved").then((m) => ({ default: m.SavedPage })));
+const CreatePage = lazy(() => import("./ui-Create").then((m) => ({ default: m.CreatePage })));
 const AllFilesPage = lazy(() => import("./ui-ChatTools").then((m) => ({ default: m.AllFilesPage })));
 const LibraryPage = lazy(() => import("./ui-Library").then((m) => ({ default: m.LibraryPage })));
 const JoinTeam = lazy(() => import("./ui-Teams").then((m) => ({ default: m.JoinTeam })));
@@ -63,6 +64,7 @@ type Route =
   | { name: "library" }
   | { name: "files" }
   | { name: "saved" }
+  | { name: "create" }
   | { name: "templates" }
   | { name: "base" }
   | { name: "tools" }
@@ -76,6 +78,7 @@ function parseRoute(): Route {
   if (h === "/library") return { name: "library" };
   if (h === "/files") return { name: "files" };
   if (h === "/saved") return { name: "saved" };
+  if (h === "/create") return { name: "create" };
   if (h === "/templates") return { name: "templates" };
   if (h === "/base") return { name: "base" };
   if (h === "/tools") return { name: "tools" };
@@ -413,6 +416,7 @@ export function App() {
       : r.name === "library" ? libFrom.current
       : r.name === "files" ? ""
       : r.name === "saved" ? ""
+      : r.name === "create" ? ""
       : r.name === "templates" ? ""
       : r.name === "base" ? ""
       : r.name === "tools" ? ""
@@ -464,6 +468,7 @@ export function App() {
       import("./ui-Templates");
       import("./ui-Base");
       import("./ui-Saved");
+      import("./ui-Create");
       import("./ui-Share");
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
@@ -668,7 +673,7 @@ export function App() {
           ) : (
             <span style={{ width: 36 }} />
           )}
-          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "tools" || route.name === "explore" || route.name === "lent" ? "" : title}</div>
+          <div className="title">{route.name === "settings" || route.name === "projects" || route.name === "library" || route.name === "files" || route.name === "saved" || route.name === "create" || route.name === "tools" || route.name === "explore" || route.name === "lent" ? "" : title}</div>
           {route.name === "chat" && (
             // computers have no swipe: the Lent sits in the top bar (phones/tablets swipe left)
             <button className="icon-btn lent-top" onClick={() => navigate("/lent")} aria-label={t("lentTitle")} title={t("lentTitle")}>
@@ -844,6 +849,10 @@ export function App() {
         ) : route.name === "templates" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>
             <TemplatesPage onNavigate={navigate} />
+          </Suspense>
+        ) : route.name === "create" ? (
+          <Suspense fallback={<div className="lazy-fallback" />}>
+            <CreatePage onNavigate={navigate} />
           </Suspense>
         ) : route.name === "saved" ? (
           <Suspense fallback={<div className="lazy-fallback" />}>

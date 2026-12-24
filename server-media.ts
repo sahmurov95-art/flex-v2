@@ -2,11 +2,11 @@ import crypto from "crypto";
 import { markAiGenerated } from "./lib-aimark.ts";
 import express from "express";
 import type { Router } from "express";
-import { ai, errorText, IMAGE_MODEL, isRetryable, sleep, toUserError, VIDEO_MODEL } from "./server-ai.ts";
+import { ai, CHAT_MODELS, errorText, IMAGE_MODEL, isRetryable, LANGUAGE_NAMES, modelAttempts, sleep, toUserError, VIDEO_MODEL } from "./server-ai.ts";
 import { requireAdmin, requireUser } from "./server-auth.ts";
 import type { AuthedRequest } from "./server-auth.ts";
 import { config, isAdminEmail } from "./server-config.ts";
-import { planOf } from "./server-billing.ts";
+import { assertDailyMessages, planOf } from "./server-billing.ts";
 import { one, q } from "./server-db.ts";
 import { ah, HttpError, isValidAttachment, rateLimit, UUID_RE, isImageAttachment } from "./server-http.ts";
 import type { AttachmentPayload } from "./server-http.ts";
@@ -20,7 +20,9 @@ import { guessCategory } from "./lib-showcase.ts";
 import { ensurePoster } from "./server-growth.ts";
 import { rewardRemix } from "./server-rewards.ts";
 import { castPrompt, castRefs } from "./server-cast.ts";
-import { concatClips, faststart, lastFrame, needsFaststart, probeClip } from "./server-videotools.ts";
+import { concatClips, faststart, lastFrame, needsFaststart, probeClip, subtitleLines, voiceOver } from "./server-videotools.ts";
+import { isVoiceName, synthLines } from "./server-tts.ts";
+import nodePath from "node:path";
 
 const IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 const VIDEO_ASPECTS = new Set(["16:9", "9:16"]);
@@ -776,6 +778,111 @@ export function mediaRouter(): Router {
 
   // Extend a finished video (owner 2026-12-22 'videonun arxasına əlavə'): its last frame starts a new Motion clip
   // (Muse Video 2 image-to-video) that continues the scene; the two parts are joined into one video (≤ 30 s in total).
+  // ---- NARRATOR + SUBTITLES (owner 2026-12-24 'diktor səsi — problemsiz, universal') -------------------------------
+  // A finished video of THIS user + the words to say → a NEW video message with the spoken voice (one of the 8 Flex
+  // voices) laid over it, the clip's own sound kept softly underneath (or replaced) and burned-in subtitles timed per
+  // line. The original stays. Text is screened by Creem moderation and costs VOICEOVER_CREDITS (refunded on failure).
+  const VOICEOVER_CREDITS = 2;
+  const ownVideo = async (userId: string, messageId: string) => {
+    if (!UUID_RE.test(messageId)) throw new HttpError(400, "Yanlış sorğu.");
+    const src = await one<{ media_url: string | null; conversation_id: string; created_at: string }>(
+      `select m.media_url, m.conversation_id, m.created_at from messages m join conversations c on c.id = m.conversation_id
+        where m.id = $1 and c.user_id = $2 and m.role = 'assistant' and m.kind = 'video'`,
+      [messageId, userId]
+    );
+    const srcId = src?.media_url ? mediaIdOf(src.media_url) : null;
+    const bytes = srcId ? await mediaBytes(srcId) : null;
+    if (!src || !bytes) throw new HttpError(404, "Video tapılmadı.");
+    return { ...src, bytes };
+  };
+  const promptBefore = async (convId: string, at: string) =>
+    (await one<{ content: string }>(`select content from messages where conversation_id = $1 and role = 'user' and created_at <= $2 order by created_at desc limit 1`, [convId, at]))?.content ?? "";
+
+  r.post(
+    "/video/voiceover/script",
+    requireUser,
+    mediaLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      const user = req.user!;
+      await assertDailyMessages(user);
+      const src = await ownVideo(user.id, String(req.body?.messageId ?? ""));
+      const info = await probeClip(src.bytes);
+      const lang = /^[a-z]{2}$/.test(String(req.body?.lang ?? "")) ? String(req.body.lang) : "az";
+      const langName = (LANGUAGE_NAMES as Record<string, string>)[lang] ?? lang;
+      const words = Math.max(6, Math.round(Math.min(info.duration, 30) * 2.3));
+      const scene = (await promptBefore(src.conversation_id, src.created_at)).slice(0, 1200);
+      const style = String(req.body?.style ?? "").trim().slice(0, 200);
+      const prompt =
+        `Write a voice-over narration in ${langName} for a ${Math.round(info.duration)}-second video.\n` +
+        `The video shows: ${scene || "(no description)"}\n` +
+        (style ? `Style the user wants: ${style}\n` : "") +
+        `About ${words} words so it fits the video when read at a natural pace. Short, natural spoken sentences that fit what is on screen. ` +
+        `No stage directions, no speaker names, no quotes, no emoji, no hashtags. Output ONLY the narration text.`;
+      let text = "";
+      for (const model of modelAttempts(CHAT_MODELS["flex-flash"].id)) {
+        try {
+          const g = await ai().models.generateContent({ model, contents: [{ role: "user", parts: [{ text: prompt }] }], config: { temperature: 0.8, abortSignal: AbortSignal.timeout(30_000) } });
+          const u = g.usageMetadata;
+          recordAiUsage({ kind: "chat", model, input: u?.promptTokenCount ?? 0, output: u?.candidatesTokenCount ?? 0, userId: user.id });
+          text = String(g.text ?? "").replace(/^["'«»\s]+|["'«»\s]+$/g, "").trim();
+          if (text) break;
+        } catch (err) {
+          if (!isRetryable(err)) {
+            recordError("diktor-mətn", err);
+            break;
+          }
+        }
+      }
+      if (!text) throw new HttpError(502, "Mətn yazıla bilmədi. Bir az sonra yenidən cəhd edin.");
+      res.json({ text: text.slice(0, 1200), seconds: info.duration });
+    })
+  );
+
+  r.post(
+    "/video/voiceover",
+    requireUser,
+    mediaLimiter,
+    ah(async (req: AuthedRequest, res) => {
+      const user = req.user!;
+      if (!isAdminEmail(user.email) && (await planOf(user)).id === "free") throw new HttpError(403, "Şəkil və video yaratmaq ödənişli planlardadır. Planı yüksəldin: Ayarlar → Abunəlik.", "PAID_ONLY");
+      const messageId = String(req.body?.messageId ?? "");
+      const src = await ownVideo(user.id, messageId);
+      const text = String(req.body?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 1200);
+      if (!text) throw new HttpError(400, "Diktorun deyəcəyi mətni yazın.");
+      const lines = subtitleLines(text);
+      if (lines.length > 18) throw new HttpError(400, "Mətn çox uzundur — qısaldın (təxminən 1 dəqiqəlik).");
+      const voice = isVoiceName(req.body?.voice) ? req.body.voice : "Zephyr";
+      const lang = /^[a-z]{2}$/.test(String(req.body?.lang ?? "")) ? String(req.body.lang) : "az";
+      const subtitles = req.body?.subtitles !== false;
+      const keepAudio = req.body?.keepAudio !== false;
+      const spend = await spendGeneration(user.id, VOICEOVER_CREDITS, "video", text, {
+        charge: (modId) => chargeCredits(user.id, VOICEOVER_CREDITS, "video", modId),
+        refund: () => refundCredits(user.id, VOICEOVER_CREDITS, "video"),
+      });
+      try {
+        const tts = await synthLines(lines, lang, voice, AbortSignal.timeout(120_000));
+        recordAiUsage({ kind: "voice", model: "gemini-tts", units: tts.pcm.length / 2 / tts.rate / 60, userId: user.id });
+        const out = await voiceOver(src.bytes, tts, { subtitles, keepAudio, fontsDir: nodePath.join(process.cwd(), "fonts") });
+        const mediaUrl = await saveMedia(user.id, "video/mp4", out.data.toString("base64"));
+        warmMedia(mediaUrl);
+        await addMessage(src.conversation_id, { role: "user", content: text.slice(0, 300), meta: { mode: "video", voiceOf: messageId, voice, subtitles } });
+        const msg = await addMessage(src.conversation_id, {
+          role: "assistant",
+          kind: "video",
+          content: "",
+          mediaUrl,
+          meta: { aspectRatio: out.height > out.width ? "9:16" : out.height === out.width ? "1:1" : "16:9", voiceover: true, duration: Math.round(out.duration * 10) / 10 },
+        });
+        res.json({ conversationId: src.conversation_id, message: msg, credits: spend.credits });
+      } catch (err) {
+        recordError("diktor-səsi", err);
+        await spend.refund().catch((e) => recordError("diktor-kredit", e));
+        const e = toUserError(err);
+        throw new HttpError(e.status, e.code ? e.message : "Səsləndirmə alınmadı, kreditlər geri qaytarıldı. Bir az sonra yenidən cəhd edin.", e.code);
+      }
+    })
+  );
+
   r.post(
     "/video/extend",
     requireUser,

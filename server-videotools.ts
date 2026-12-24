@@ -211,3 +211,80 @@ export const liteClip = (clip: Buffer, smooth?: Buffer | null) =>
     const buf = await fs.readFile(out);
     return buf.length < clip.length * 0.9 ? buf : null; // not worth it → keep the original
   });
+
+/** Short subtitle lines (≤ ~70 chars) at sentence, then comma, then space boundaries. */
+export function subtitleLines(text: string, max = 70): string[] {
+  const out: string[] = [];
+  for (let s of text.replace(/\s+/g, " ").trim().split(/(?<=[.!?…])\s+/)) {
+    while (s.length > max) {
+      const cut = Math.max(s.lastIndexOf(", ", max), s.lastIndexOf(" ", max));
+      const at = cut > max * 0.4 ? cut + 1 : max;
+      out.push(s.slice(0, at).trim());
+      s = s.slice(at).trim();
+    }
+    if (s.trim()) out.push(s.trim());
+  }
+  return out;
+}
+
+const assTime = (t: number) => {
+  const cs = Math.max(0, Math.round(t * 100));
+  const h = Math.floor(cs / 360000), m = Math.floor((cs % 360000) / 6000), s = Math.floor((cs % 6000) / 100), c = cs % 100;
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(c).padStart(2, "0")}`;
+};
+
+/**
+ * NARRATOR + SUBTITLES (owner 2026-12-24 'diktor səsi, altyazı — problemsiz, universal'): the spoken voice (16-bit mono
+ * PCM) is laid over the clip 0.3 s in; the clip's own sound stays underneath at ~25 % (or is replaced); white bold
+ * subtitles with a black outline (Liberation Sans — has ə ş ğ ı ö ü ç and Cyrillic) are burned in, timed per line. A voice
+ * longer than the clip holds the last frame until it finishes. Same size and frame rate as the original.
+ */
+export const voiceOver = (
+  clip: Buffer,
+  voice: { pcm: Buffer; rate: number; cues: Array<{ start: number; end: number; text: string }> },
+  opts: { subtitles: boolean; keepAudio: boolean; fontsDir: string }
+) =>
+  withDir(async (dir) => {
+    const fin = path.join(dir, "in.mp4");
+    const fvo = path.join(dir, "voice.pcm");
+    const fass = path.join(dir, "subs.ass");
+    const out = path.join(dir, "out.mp4");
+    await fs.writeFile(fin, clip);
+    await fs.writeFile(fvo, voice.pcm);
+    const info = await probeFile(fin);
+    const lead = 0.3;
+    const voiceLen = voice.pcm.length / 2 / voice.rate;
+    const total = Math.max(info.duration, lead + voiceLen + 0.5);
+    const hold = Math.max(0, total - info.duration);
+    const vf: string[] = [];
+    if (hold > 0.05) vf.push(`tpad=stop_mode=clone:stop_duration=${hold.toFixed(2)}`);
+    if (opts.subtitles && voice.cues.length) {
+      const W = info.width, H = info.height;
+      const size = Math.round(Math.min(W, H) * 0.065);
+      const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/[{}]/g, "").replace(/\n/g, " ");
+      const ass =
+        `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n` +
+        `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
+        `Style: Flex,Liberation Sans,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(size / 11))},1,2,${Math.round(W * 0.07)},${Math.round(W * 0.07)},${Math.round(H * 0.09)},1\n\n` +
+        `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n` +
+        voice.cues.map((c) => `Dialogue: 0,${assTime(c.start + lead)},${assTime(c.end + lead + 0.15)},Flex,,0,0,0,,${esc(c.text)}`).join("\n") + "\n";
+      await fs.writeFile(fass, ass);
+      vf.push(`subtitles=${fass}:fontsdir=${opts.fontsDir}`);
+    }
+    const delayMs = Math.round(lead * 1000);
+    const af = opts.keepAudio && info.audio
+      ? `[0:a]volume=0.25,apad[a0];[1:a]adelay=${delayMs}:all=1,volume=1.15,apad[a1];[a0][a1]amix=inputs=2:duration=longest:normalize=0[ax]`
+      : `[1:a]adelay=${delayMs}:all=1,apad[ax]`;
+    const filter = (vf.length ? `[0:v]${vf.join(",")}[vx];` : `[0:v]null[vx];`) + af;
+    await run(
+      "ffmpeg",
+      [
+        "-v", "error", "-i", fin, "-f", "s16le", "-ar", String(voice.rate), "-ac", "1", "-i", fvo,
+        "-filter_complex", filter, "-map", "[vx]", "-map", "[ax]", "-t", total.toFixed(2),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-movflags", "+faststart", "-y", out,
+      ],
+      240_000
+    );
+    return { data: await fs.readFile(out), duration: total, width: info.width, height: info.height };
+  });
