@@ -1,3 +1,4 @@
+import { takeNarr } from "./lib-voiceover";
 import { detectMediaIntent } from "./lib-intent";
 import { getCastSelection } from "./ui-Cast";
 import { localizeServer } from "./lib-i18n";
@@ -222,7 +223,7 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
   const takeNarration = () => {
     const n = narrRef.current;
     narrRef.current = null;
-    return n ?? undefined;
+    return n ?? takeNarr(lang);
   };
   // Templates / voice-to-document open a new chat that sends a ready message (sessionStorage flex.compose).
   useEffect(() => {

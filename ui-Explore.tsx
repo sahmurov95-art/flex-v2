@@ -19,7 +19,8 @@ import { Feed, ShareFeedChip, type FeedPost } from "./ui-Feed";
 import { prefetchLent } from "./ui-Lent";
 import { CastRow } from "./ui-Cast";
 import { IconChat as IconCm, IconCheck, IconChevronRight, IconCopy, IconHeart, IconPlay } from "./ui-Icons";
-import { VO_CREDITS, VO_VOICES, voLang } from "./lib-voiceover";
+import { VO_CREDITS } from "./lib-voiceover";
+import { NarrPanel, NarrToggle, useNarr } from "./ui-Narration";
 
 export type ExploreMode = "chat" | "image" | "video" | "code";
 
@@ -105,32 +106,8 @@ export function ExploreHome({
   });
   // Narrator with the prompt (owner 2026-12-24 'videoda nə danışacaq — yer qoy, səs seçimi də olsun'):
   // empty text = Flex writes it from the prompt after the clip is made; voice / subtitles remembered like the video card's.
-  const ls = (k: string, d: string) => {
-    try {
-      return localStorage.getItem(k) ?? d;
-    } catch {
-      return d;
-    }
-  };
-  const lsSet = (k: string, v: string) => {
-    try {
-      localStorage.setItem(k, v);
-    } catch {
-      /* ignore */
-    }
-  };
-  const [narrOn, setNarrOn] = useState(false);
-  const [narrText, setNarrText] = useState("");
-  const [narrVoice, setNarrVoice] = useState(() => ls("flex.voVoice", "Zephyr"));
-  const [narrSubs, setNarrSubs] = useState(() => ls("flex.voSubs", "1") !== "0");
-  const videoOpts = (): Record<string, string> => {
-    const o: Record<string, string> = { videoAspect: vidAspect, duration: vidLen, videoSound: vidSound };
-    if (narrOn) {
-      const words = narrText.trim();
-      o.narration = JSON.stringify({ text: words, auto: !words, voice: narrVoice, lang: words ? voLang(words, lang) : lang, subtitles: narrSubs, keepAudio: true });
-    }
-    return o;
-  };
+  const narrOn = useNarr().on;
+  const videoOpts = (): Record<string, string> => ({ videoAspect: vidAspect, duration: vidLen, videoSound: vidSound });
   const paste = async () => {
     try {
       const v = await navigator.clipboard.readText();
@@ -332,51 +309,9 @@ export function ExploreHome({
                 </>
               )}
               {mode === "video" && loggedIn && (
-                <div className={`ex-narr${narrOn ? " on" : ""}`}>
-                  <button type="button" className={`chip ex-narr-toggle${narrOn ? " on" : ""}`} aria-pressed={narrOn} onClick={() => setNarrOn(!narrOn)}>
-                    {narrOn ? <IconCheck size={13} /> : <IconMic size={14} />} {t("exNarr")}
-                    <span className="ex-narr-cost">+{VO_CREDITS}</span>
-                  </button>
-                  {narrOn && (
-                    <>
-                      <textarea
-                        className="ex-narr-text"
-                        rows={3}
-                        maxLength={1200}
-                        value={narrText}
-                        placeholder={t("exNarrPh")}
-                        onChange={(e) => setNarrText(e.target.value)}
-                      />
-                      <div className="vo-voices">
-                        {VO_VOICES.map(([id, name]) => (
-                          <button
-                            key={id}
-                            type="button"
-                            className={`chip${narrVoice === id ? " on" : ""}`}
-                            aria-pressed={narrVoice === id}
-                            onClick={() => {
-                              setNarrVoice(id);
-                              lsSet("flex.voVoice", id);
-                            }}
-                          >
-                            {name}
-                          </button>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        className={`chip${narrSubs ? " on" : ""}`}
-                        aria-pressed={narrSubs}
-                        onClick={() => {
-                          setNarrSubs(!narrSubs);
-                          lsSet("flex.voSubs", narrSubs ? "0" : "1");
-                        }}
-                      >
-                        {narrSubs ? <IconCheck size={13} /> : null} {t("voSubs")}
-                      </button>
-                      <p className="ex-narr-note">{t("exNarrNote")}</p>
-                    </>
-                  )}
+                <div className="ex-narr-wrap">
+                  <NarrToggle />
+                  <NarrPanel />
                 </div>
               )}
               {/* My people right here too (owner 2026-12-23 'şəkil əlavə etmək görmədim') — the pick is saved and used by the chat. */}

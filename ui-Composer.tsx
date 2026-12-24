@@ -3,6 +3,7 @@ import { fromEn } from "./lib-i18n";
 import type { TKey } from "./lib-i18n";
 import { getStyle, setStyle } from "./lib-ux";
 import { CastRow } from "./ui-Cast";
+import { NarrPanel, NarrToggle } from "./ui-Narration";
 import { PlusSheet } from "./ui-PlusSheet";
 import { isCompact } from "./lib-device";
 import type { AnswerStyle } from "./lib-ux";
@@ -226,6 +227,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
         }}
       >
         {(opts.mode === "image" || opts.mode === "video") && <CastRow />}
+        {opts.mode === "video" && <NarrPanel inComposer />}
         {attachment && (
           <div className="composer-attachments">
             <div className={`attachment${attachment.kind === "file" ? " file" : ""}`}>
@@ -320,6 +322,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, onSend, onStop, onV
                   <span className="tog-long">{opts.videoSound === "music" ? t("soundMusic") : t("soundAmbient")}</span>
                   <span className="tog-short">{opts.videoSound === "music" ? t("soundShortMusic") : t("soundShortAmbient")}</span>
                 </button>
+                <NarrToggle short />
                 <select className="engine-sel" value={opts.videoEngine} onChange={(e) => set({ videoEngine: e.target.value })} aria-label={t("engine")}>
                   <option value="auto">{t("engineAuto")}{pricing ? ` · ${pricing.videoCreditCost}` : ""}</option>
                   {config?.runwayVideo && (
