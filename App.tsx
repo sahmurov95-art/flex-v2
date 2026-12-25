@@ -2,9 +2,10 @@ import { clearCache } from "./lib-swr";
 import { Canvas } from "./ui-Canvas";
 import { isCompact } from "./lib-device";
 import { FileViewer } from "./ui-FileViewer";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, useBadge, watchBadge } from "./lib-badge";
 import { enterPage, swipedRecently, useSwipeNavigation } from "./lib-swipe";
+const TAP_GLIDE = false;
 import { cachedChat, loadChat, loadLibrary, recentChats } from "./lib-chatcache";
 import { api, session } from "./lib-api";
 import type { User } from "./lib-api";
@@ -359,7 +360,10 @@ export function App() {
   }, [setUser]);
 
   useEffect(() => {
-    const onHash = () => setRoute(parseRoute());
+    // Route changes are transitions (owner 2026-12-25 'keçiddə titrəmə'): when the next screen's lazy code isn't
+    // ready yet React keeps the OLD screen on view instead of hiding it behind an empty Suspense fallback
+    // (measured: 3 blank frames on the first tap into Settings at 4× CPU → now 0).
+    const onHash = () => startTransition(() => setRoute(parseRoute()));
     const onLogout = () => setUser(null);
     window.addEventListener("hashchange", onHash);
     window.addEventListener("flex:logout", onLogout);
@@ -375,7 +379,7 @@ export function App() {
     keepFwd.current = false;
     if (path) location.hash = path;
     else history.pushState(null, "", location.pathname);
-    setRoute(parseRoute());
+    startTransition(() => setRoute(parseRoute()));
     // Phone: let the new screen paint first (still behind the menu), THEN slide the menu away — doing both in
     // the same frame dropped frames and the screen looked like it shook (owner 2026-12-21).
     if (isMobile()) requestAnimationFrame(() => requestAnimationFrame(() => setSidebarOpen(false)));
@@ -397,7 +401,10 @@ export function App() {
     if (prev.chat && cur.chat) return;
     if (sidebarOpenRef.current || swipedRecently()) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    enterPage(depth < prev.depth ? "back" : "forward");
+    // TAP GLIDE OFF (owner 2026-12-25 'keçiddə titrəmə — ümumiyyətlə ləğv et'): on a first visit the new screen
+    // painted in place for 3–4 frames (lazy code / data), then the glide threw it 8 % right and back = 49→0→37→16 px
+    // shake. Screens opened by a tap now appear in place in one frame; finger swipes keep their own motion.
+    if (TAP_GLIDE) enterPage(depth < prev.depth ? "back" : "forward");
   }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // While the menu slides (open or close) glass blur is switched off everywhere — it is the costliest thing
