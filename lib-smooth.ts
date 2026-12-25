@@ -19,7 +19,7 @@ const WATCH = [
   ["sidebar", ".sidebar"],
 ] as const;
 
-type Box = { x: number; y: number; h: number };
+type Box = { x: number; y: number; h: number; t: number; el: Element };
 let sent = 0;
 let watching = 0;
 
@@ -33,6 +33,8 @@ function watch(from: string, to: string) {
   const t0 = performance.now();
   const swipe = swipedRecently();
   const series: Record<string, Box[]> = {};
+  // planned motion = the menu sliding (html.sb-moving) or a finger swipe: reported, but not counted as a shake
+  let planned = swipe;
   const vp: number[] = [];
   let last = t0;
   let maxFrame = 0;
@@ -49,32 +51,54 @@ function watch(from: string, to: string) {
     }
     frames++;
     vp.push(Math.round(window.visualViewport?.height ?? window.innerHeight));
+    if (document.documentElement.classList.contains("sb-moving")) planned = true;
     for (const [name, sel] of WATCH) {
       const el = document.querySelector(sel) as HTMLElement | null;
       if (!el) continue;
       const r = el.getBoundingClientRect();
       if (!r.width && !r.height) continue;
-      (series[name] ??= []).push({ x: Math.round(r.left), y: Math.round(r.top), h: Math.round(r.height) });
+      const list = (series[name] ??= []);
+      // a different element (old screen kept by the route transition → new screen) is not a move: start over
+      if (list.length && list[list.length - 1].el !== el) list.length = 0;
+      list.push({ x: Math.round(r.left), y: Math.round(r.top), h: Math.round(r.height), t: Math.round(now - t0), el });
     }
     if (now - t0 < 1100) requestAnimationFrame(step);
     else finish();
   };
   const finish = () => {
     const moves: Record<string, number> = {};
+    const axis: Record<string, string> = {};
     let maxShift = 0;
+    let worstName = "";
     for (const [name, list] of Object.entries(series)) {
       if (list.length < 3) continue;
       const end = list[list.length - 1];
       // how far it was from where it finally settled (ignoring its very first frame: a new screen may appear anywhere)
-      let worst = 0;
-      for (const b of list.slice(1)) worst = Math.max(worst, Math.abs(b.x - end.x), Math.abs(b.y - end.y));
+      let wx = 0;
+      let wy = 0;
+      for (const b of list.slice(1)) {
+        wx = Math.max(wx, Math.abs(b.x - end.x));
+        wy = Math.max(wy, Math.abs(b.y - end.y));
+      }
+      const worst = Math.max(wx, wy);
       if (worst > 2) {
         moves[name] = worst;
+        axis[name] = wx >= wy ? "x" : "y";
+        if (worst > maxShift) worstName = name;
         maxShift = Math.max(maxShift, worst);
       }
     }
+    // first frames of the part that moved most (offset from its resting place), so the cause can be read
+    const trace = worstName
+      ? (() => {
+          const l = series[worstName];
+          const end = l[l.length - 1];
+          return l.slice(0, 24).map((b) => `${b.t}:${axis[worstName] === "x" ? b.x - end.x : b.y - end.y}`).join(" ");
+        })()
+      : "";
     const vpChange = vp.length ? Math.max(...vp) - Math.min(...vp) : 0;
-    const bad = maxShift > 4 || maxFrame > 120 || vpChange > 8;
+    const shake = maxShift > 4 && !planned;
+    const bad = shake || maxFrame > 120 || vpChange > 8;
     if (!bad || sent >= 15 || document.visibilityState !== "visible") return;
     sent++;
     const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
@@ -91,6 +115,10 @@ function watch(from: string, to: string) {
       frames,
       vpChange,
       moves,
+      axis,
+      trace,
+      planned,
+      v: 2,
     };
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };

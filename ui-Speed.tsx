@@ -25,7 +25,7 @@ interface Ev {
   max_shift: number;
   max_frame: number;
   vp_change: number;
-  detail: { moves?: Record<string, number>; w?: number; h?: number; slow?: number; admin?: boolean };
+  detail: { moves?: Record<string, number>; axis?: Record<string, string>; trace?: string; planned?: boolean; v?: number; w?: number; h?: number; slow?: number; admin?: boolean };
 }
 interface Data {
   groups: Group[];
@@ -57,7 +57,9 @@ const ago = (iso: string) => {
 function what(e: Ev) {
   const out: string[] = [];
   const moves = Object.entries(e.detail?.moves ?? {}).sort((a, b) => b[1] - a[1]);
-  if (e.max_shift > 4) out.push(`tərpəndi: ${moves.slice(0, 3).map(([k, v]) => `${PART[k] ?? k} ${v}px`).join(", ")}`);
+  const dir = (k: string) => (e.detail?.axis?.[k] === "x" ? " sağa-sola" : e.detail?.axis?.[k] === "y" ? " yuxarı-aşağı" : "");
+  if (e.max_shift > 4)
+    out.push(`${e.detail?.planned ? "planlı hərəkət (menyu)" : "tərpəndi"}: ${moves.slice(0, 3).map(([k, v]) => `${PART[k] ?? k}${dir(k)} ${v}px`).join(", ")}`);
   if (e.max_frame > 120) out.push(`dondu ${e.max_frame} ms`);
   if (e.vp_change > 8) out.push(`ekran hündürlüyü ${e.vp_change}px dəyişdi (Safari paneli)`);
   return out.join(" · ");
@@ -79,7 +81,7 @@ export function SpeedPanel() {
   const copyAll = () => {
     if (!data) return;
     const g = data.groups.map((x) => `- ${x.route} · ${x.device}: ${x.n}× (titrəmə ${x.shakes}, donma ${x.freezes}, Safari paneli ${x.vp}; ən pis ${x.worst_shift}px / ${x.worst_frame} ms)`);
-    const r = data.recent.slice(0, 20).map((e) => `- ${e.from_route} → ${e.route} · ${e.device}${e.swipe ? " · barmaqla" : ""} · ${what(e)} · ekran ${e.detail?.w}×${e.detail?.h}`);
+    const r = data.recent.slice(0, 20).map((e) => `- ${e.from_route} → ${e.route} · ${e.device}${e.swipe ? " · barmaqla" : ""} · ${what(e)} · ekran ${e.detail?.w}×${e.detail?.h}${e.detail?.trace ? ` · kadrlar ${e.detail.trace}` : ""}`);
     copyText(`Flex — real telefonlarda keçid ölçmələri (${days === 1 ? "24 saat" : "7 gün"}):\n\nEkranlar:\n${g.join("\n")}\n\nSon hadisələr:\n${r.join("\n")}`);
     toast("Kopyalandı — Claude-a yapışdır");
   };

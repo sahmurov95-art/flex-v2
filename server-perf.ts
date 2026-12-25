@@ -41,6 +41,9 @@ export function perfRouter(): Router {
       const moves: Record<string, number> = {};
       if (b.moves && typeof b.moves === "object")
         for (const [k, v] of Object.entries(b.moves as Record<string, unknown>).slice(0, 10)) moves[String(k).slice(0, 20)] = int(v, 5000);
+      const axis: Record<string, string> = {};
+      if (b.axis && typeof b.axis === "object")
+        for (const [k, v] of Object.entries(b.axis as Record<string, unknown>).slice(0, 10)) axis[String(k).slice(0, 20)] = v === "x" ? "x" : "y";
       const standalone = b.standalone === true;
       await q(
         `insert into perf_events (user_id, route, from_route, device, standalone, swipe, max_shift, max_frame, vp_change, detail)
@@ -55,7 +58,7 @@ export function perfRouter(): Router {
           int(b.maxShift, 5000),
           int(b.maxFrame, 60000),
           int(b.vpChange, 3000),
-          JSON.stringify({ moves, w: int(b.w, 5000), h: int(b.h, 5000), slow: int(b.slow, 500), frames: int(b.frames, 1000), admin: user ? isAdminEmail(user.email) : false }),
+          JSON.stringify({ moves, axis, trace: String(b.trace ?? "").slice(0, 300), planned: b.planned === true, v: int(b.v, 9), w: int(b.w, 5000), h: int(b.h, 5000), slow: int(b.slow, 500), frames: int(b.frames, 1000), admin: user ? isAdminEmail(user.email) : false }),
         ]
       );
       if (Date.now() - cleaned > 6 * 3600_000) {
@@ -74,7 +77,7 @@ export function perfRouter(): Router {
       const days = req.query.days === "1" ? 1 : 7;
       const groups = await q(
         `select route, device, count(*)::int as n,
-                count(*) filter (where max_shift > 4 and not swipe)::int as shakes,
+                count(*) filter (where max_shift > 4 and not swipe and coalesce((detail->>'planned')::boolean, false) = false)::int as shakes,
                 count(*) filter (where max_frame > 120)::int as freezes,
                 count(*) filter (where vp_change > 8)::int as vp,
                 max(max_shift)::int as worst_shift, max(max_frame)::int as worst_frame, max(at) as last
