@@ -939,7 +939,8 @@ export function Chat({ conversationId, onCreated, onVoice, setTitle, projectId =
     const pending: Message = {
       id: localId(),
       role: "assistant",
-      kind: mode === "chat" ? "text" : mode,
+      // songs are drawn by the "audio" card (owner 2026-12-25 'mahnı düzəltməyi bilinmir': kind "music" drew nothing)
+      kind: mode === "chat" ? "text" : mode === "music" ? "audio" : mode,
       content: "",
       media_url: null,
       // the progress box already has the final picture/video shape (no jump when it arrives)
