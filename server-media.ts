@@ -1207,7 +1207,7 @@ async function narrateClip(userId: string, clip: Buffer, n: Narration, scene: st
   } catch (err) {
     recordError("diktor-avto", err);
     if (spend) await spend.refund().catch((e) => recordError("diktor-kredit", e));
-    return { error: errorText(err).replace(/AIza[\w-]{20,}/g, "***").slice(0, 300) };
+    return { error: errorText(err).replace(/AIza[\w-]{20,}/g, "***").slice(0, 700) };
   }
 }
 
@@ -1292,7 +1292,7 @@ function failText(err: unknown, email: string): string {
   recordError("video", err);
   let t = toUserError(err).message;
   // Admins see the provider's own reason so a failure can be diagnosed from the phone (no secrets in it).
-  if (isAdminEmail(email)) t += ` [${errorText(err).replace(/AIza[\w-]{20,}/g, "***").replace(/Key [\w:-]{16,}/g, "Key ***").slice(0, 400)}]`;
+  if (isAdminEmail(email)) t += ` [${errorText(err).replace(/AIza[\w-]{20,}/g, "***").replace(/Key [\w:-]{16,}/g, "Key ***").slice(0, 700)}]`;
   return t;
 }
 

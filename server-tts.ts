@@ -103,47 +103,57 @@ interface Pcm {
 }
 
 async function synthChunk(text: string, lang: string, voice: TtsVoice | VoiceName, signal: AbortSignal): Promise<Pcm> {
-  let lastErr: unknown;
+  // Every model's own failure is kept: the old code threw only the LAST model's error, so a non-TTS fallback name
+  // ('Unknown name speechConfig') hid the real reason of the documented TTS model (owner 2026-12-25 'diktor yoxdu').
+  const errs: string[] = [];
   for (let n = 0; n < TTS_MODELS.length; n++) {
     const idx = (preferredModel + n) % TTS_MODELS.length;
     const model = TTS_MODELS[idx];
-    const code = LANG_CODES[lang];
-    const useLang = code && !unsupportedLang.has(`${model}|${code}`);
-    try {
-      const res = await ai().models.generateContent({
-        model,
-        contents: [{ role: "user", parts: [{ text }] }],
-        config: {
-          responseModalities: ["AUDIO"],
-          speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: voice in VOICES ? VOICES[voice as TtsVoice] : voice } },
-            ...(useLang ? { languageCode: code } : {}),
+    // The documented TTS preview models sometimes answer 500/INTERNAL or with text instead of audio for a moment:
+    // try them up to 3 times (short pauses); the 2nd+ try asks explicitly to read the line aloud.
+    const tries = n < 2 ? 3 : 1;
+    for (let attempt = 0; attempt < tries; attempt++) {
+      if (signal.aborted) throw new Error("tts_timeout");
+      const code = LANG_CODES[lang];
+      const useLang = code && !unsupportedLang.has(`${model}|${code}`);
+      try {
+        const res = await ai().models.generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ text: attempt ? `Read aloud exactly, nothing else: ${text}` : text }] }],
+          config: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: voice in VOICES ? VOICES[voice as TtsVoice] : voice } },
+              ...(useLang ? { languageCode: code } : {}),
+            },
+            abortSignal: signal,
           },
-          abortSignal: signal,
-        },
-      });
-      const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-      if (!part?.inlineData?.data) throw new Error("tts_empty_audio");
-      const rate = Number(/rate=(\d+)/.exec(part.inlineData.mimeType ?? "")?.[1]) || 24000;
-      preferredModel = idx;
-      return { data: Buffer.from(part.inlineData.data, "base64"), rate };
-    } catch (err) {
-      if (signal.aborted) throw err;
-      const t = errorText(err);
-      // Language code not accepted by this model → remember and retry the same model without it.
-      if (useLang && /INVALID_ARGUMENT|\b400\b/.test(t) && /lang|locale|language/i.test(t)) {
-        unsupportedLang.add(`${model}|${code}`);
-        n--;
-        continue;
+        });
+        const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+        if (!part?.inlineData?.data) throw new Error(`tts_empty_audio (${res.candidates?.[0]?.finishReason ?? "no candidate"})`);
+        const rate = Number(/rate=(\d+)/.exec(part.inlineData.mimeType ?? "")?.[1]) || 24000;
+        preferredModel = idx;
+        return { data: Buffer.from(part.inlineData.data, "base64"), rate };
+      } catch (err) {
+        if (signal.aborted) throw err;
+        const t = errorText(err);
+        // Language code not accepted by this model → remember and retry the same model without it.
+        if (useLang && /INVALID_ARGUMENT|\b400\b/.test(t) && /lang|locale|language/i.test(t) && !/speechConfig/.test(t)) {
+          unsupportedLang.add(`${model}|${code}`);
+          attempt--;
+          continue;
+        }
+        if (/RESOURCE_EXHAUSTED|\b429\b/.test(t)) throw new TtsError("rate_limit", "provider_quota");
+        errs.push(`${model}: ${t.slice(0, 160)}`);
+        // not a TTS model / unknown model → next model at once; passing glitches → same model again
+        const glitch = /\b500\b|INTERNAL|\b503\b|UNAVAILABLE|tts_empty_audio|generate text|RESOURCE_EXHAUSTED|\b429\b/i.test(t);
+        if (!glitch) break;
+        if (attempt < tries - 1) await new Promise((r) => setTimeout(r, attempt ? 1200 : 400));
       }
-      if (/RESOURCE_EXHAUSTED|\b429\b/.test(t)) throw new TtsError("rate_limit", "provider_quota");
-      lastErr = err;
-      // Unknown model / overloaded → try the next model; anything else is a real failure.
-      // (a model that rejects speechConfig is not a TTS model → also try the next one)
-      if (!/NOT_FOUND|\b404\b|\b503\b|UNAVAILABLE|INTERNAL|\b500\b|tts_empty_audio|not supported|speechConfig|Cannot find field|response modalit/i.test(t)) break;
     }
   }
-  throw lastErr instanceof Error ? lastErr : new Error("tts_failed");
+  // the documented models' reasons come first, so the useful one is visible in Admin → Xətalar
+  throw new Error(`tts_failed — ${errs.join(" | ")}`.slice(0, 900));
 }
 
 /** 16-bit mono PCM → MP3 (64 kbit/s is plenty for speech and small for the wire). */

@@ -8,6 +8,7 @@
  * Each key runs once (settings 'error_fixes'), so if the error comes back later it stays open as 'Yenidən çıxdı'.
  */
 export const ERROR_FIXES: { key: string; match: string; note: string }[] = [
+  { key: "2026-12-25-tts-retries", match: "speechConfig", note: "Diktor/səsli oxu: əsas TTS modeli qısa xətada 3 dəfə yenidən yoxlanır, hər modelin öz səbəbi Xətalarda görünür." },
   { key: "2026-12-25-voiceover-credits", match: "VOICEOVER_CREDITS is not defined", note: "Avtomatik diktorun qiyməti düzgün yerə köçürüldü — diktorlu videolar səslə gəlir." },
   { key: "2026-12-25-disk-full", match: "No space left on device", note: "Şəkil/videolar ayrıca fayl anbarına köçürüldü, baza böyüdüldü və 75 %-də xəbərdarlıq qoyuldu." },
   { key: "2026-12-25-rewards-done", match: "column v.done does not exist", note: "Baxış mükafatı sorğusu düzgün sütuna (completed) keçirildi." },

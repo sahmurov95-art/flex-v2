@@ -45,7 +45,7 @@ export function readAloudRouter(): Router {
       } catch (err) {
         recordError("səsli-oxu", err);
         // admins see the provider's reason (diagnosis from the phone); users just get the phone voice
-        throw new HttpError(502, admin ? `TTS: ${errorText(err).replace(/AIza[\w-]{20,}/g, "***").slice(0, 300)}` : "Səs hazırlanmadı.");
+        throw new HttpError(502, admin ? `TTS: ${errorText(err).replace(/AIza[\w-]{20,}/g, "***").slice(0, 700)}` : "Səs hazırlanmadı.");
       } finally {
         clearTimeout(timer);
       }
