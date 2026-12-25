@@ -207,10 +207,14 @@ function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
   const hoursGone = Math.max(1, new Date().getUTCHours() + new Date().getUTCMinutes() / 60);
   const hoursLeft = (new Date(u.daily.resetAt).getTime() - Date.now()) / 3_600_000;
   const projected = u.daily.used + (u.daily.used / hoursGone) * hoursLeft;
+  // limits are 5-hour / weekly cost windows now — say which one is full and when it resets
+  // (owner 2026-12-25: the old 'today's message limit' text showed for a full WEEKLY limit)
   const warn = u.windows
-    ? u.windows.session.pct >= 100 || u.windows.week.pct >= 100
-      ? t("usageOut")
-      : null
+    ? u.windows.week.pct >= 100
+      ? t("usageWeekOut", { t: resetIn(u.windows.week.resetAt || new Date().toISOString()) })
+      : u.windows.session.pct >= 100
+        ? t("usageSessionOut", { t: resetIn(u.windows.session.resetAt || new Date().toISOString()) })
+        : null
     : dailyP >= 100
       ? t("usageOut")
       : projected >= u.daily.limit && u.daily.used >= 3
