@@ -11,6 +11,7 @@ import { one, q } from "./server-db.ts";
 import { ah, HttpError, rateLimit } from "./server-http.ts";
 import { requireAdmin, requireUser, userFromToken } from "./server-auth.ts";
 import { notify } from "./server-push.ts";
+import { ERROR_FIXES } from "./server-fixes.ts";
 
 
 export function redact(s: string, max: number): string {
@@ -44,6 +45,7 @@ export async function storeError(e: { source: "server" | "client"; message: stri
     const message = redact(e.message || "Unknown error", 400);
     const stack = redact(e.stack ?? "", 2000);
     const fp = fingerprintOf(e.source, message, stack);
+    const prev = await one<{ resolved: boolean }>("select resolved from error_reports where fingerprint = $1", [fp]);
     const row = await one<{ count: number; resolved: boolean; inserted: boolean }>(
       `insert into error_reports (fingerprint, source, message, stack, url, user_agent, user_id)
        values ($1, $2, $3, $4, $5, $6, $7)
@@ -51,13 +53,15 @@ export async function storeError(e: { source: "server" | "client"; message: stri
          count = error_reports.count + 1,
          users = error_reports.users + case when excluded.user_id is distinct from error_reports.user_id then 1 else 0 end,
          last_seen = now(), url = excluded.url, user_agent = excluded.user_agent, user_id = excluded.user_id,
-         resolved = false
+         reopened = error_reports.reopened + case when error_reports.resolved then 1 else 0 end,
+         resolved = false, resolved_by = null, resolved_at = null
        returning count, (xmax = 0) as inserted, resolved`,
       [fp, e.source, message, stack, redact((e.url ?? "").replace(/[?#].*$/, ""), 300), (e.ua ?? "").slice(0, 200), e.userId ?? null]
     );
     // First time we see this kind of error (or it came back after "resolved"): tell the admin.
-    if (row && (row.inserted || row.count === 10 || row.count === 100)) {
-      const title = row.inserted ? `Yeni xəta (${e.source === "client" ? "sayt" : "server"})` : `Xəta təkrarlanır: ${row.count} dəfə`;
+    const back = Boolean(prev?.resolved);
+    if (row && (row.inserted || back || row.count === 10 || row.count === 100)) {
+      const title = row.inserted ? `Yeni xəta (${e.source === "client" ? "sayt" : "server"})` : back ? "Düzəlmiş xəta yenidən çıxdı" : `Xəta təkrarlanır: ${row.count} dəfə`;
       for (const id of await admins()) void notify(id, title, message.slice(0, 140), "/#/settings/errors");
     }
   } catch {
@@ -94,8 +98,9 @@ export function errorsRouter(): Router {
     ah(async (req, res) => {
       const showResolved = req.query.resolved === "1";
       const rows = await q(
-        `select id, source, message, stack, url, user_agent, count, users, resolved, first_seen, last_seen
-         from error_reports where resolved = $1 order by last_seen desc limit 200`,
+        `select id, source, message, stack, url, user_agent, count, users, resolved, first_seen, last_seen,
+                resolved_by, resolved_at, fix_note, reopened
+         from error_reports where resolved = $1 order by ${showResolved ? "coalesce(resolved_at, last_seen)" : "last_seen"} desc limit 200`,
         [showResolved]
       );
       const [{ open, today }] = await q<{ open: number; today: number }>(
@@ -110,7 +115,11 @@ export function errorsRouter(): Router {
     requireUser,
     requireAdmin,
     ah(async (req, res) => {
-      await q("update error_reports set resolved = $1 where id = $2", [Boolean(req.body?.resolved), req.params.id]);
+      const on = Boolean(req.body?.resolved);
+      await q(
+        "update error_reports set resolved = $1, resolved_by = case when $1 then 'admin' end, resolved_at = case when $1 then now() end where id = $2",
+        [on, req.params.id]
+      );
       res.json({ ok: true });
     })
   );
@@ -126,4 +135,36 @@ export function errorsRouter(): Router {
     })
   );
   return r;
+}
+
+/**
+ * Auto-close (owner 2026-12-25): (1) ERROR_FIXES rules — each key once, open errors seen before this boot whose
+ * message contains the match turn green 'fix'; (2) quiet — open errors not seen for 3 days AND not since this
+ * deploy turn green 'quiet'. Any new occurrence reopens them (storeError) with 'Yenidən çıxdı' + a push.
+ */
+export async function autoResolveErrors(bootAt: Date): Promise<void> {
+  try {
+    const row = await one<{ value: Record<string, string> }>("select value from settings where key = 'error_fixes'");
+    const done = row?.value ?? {};
+    let changed = false;
+    for (const f of ERROR_FIXES) {
+      if (done[f.key]) continue;
+      await q(
+        `update error_reports set resolved = true, resolved_by = 'fix', resolved_at = now(), fix_note = $2
+         where not resolved and last_seen < $3 and strpos(lower(message), lower($1)) > 0`,
+        [f.match, f.note, bootAt]
+      );
+      done[f.key] = new Date().toISOString();
+      changed = true;
+    }
+    if (changed)
+      await q(`insert into settings (key, value) values ('error_fixes', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify(done)]);
+    await q(
+      `update error_reports set resolved = true, resolved_by = 'quiet', resolved_at = now()
+       where not resolved and last_seen < now() - interval '3 days' and last_seen < $1`,
+      [bootAt]
+    );
+  } catch {
+    /* never break boot */
+  }
 }

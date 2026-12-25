@@ -334,6 +334,11 @@ create table if not exists error_reports (
   last_seen   timestamptz not null default now()
 );
 create index if not exists error_reports_last_idx on error_reports (resolved, last_seen desc);
+-- Auto 'fixed' marks (owner 2026-12-25): who closed it (admin | fix | quiet), when, the fix note, how often it came back.
+alter table error_reports add column if not exists resolved_by text;
+alter table error_reports add column if not exists resolved_at timestamptz;
+alter table error_reports add column if not exists fix_note text;
+alter table error_reports add column if not exists reopened integer not null default 0;
 
 create table if not exists teams (
   id         uuid primary key default gen_random_uuid(),

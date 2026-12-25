@@ -3622,3 +3622,11 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 /* + menu rows (owner 2026-12-25 screenshot): a long description squeezed the icon and the ✓ (flex-shrink) — keep them full size; on touch the tapped row must not stay grey (sticky :hover) */
 .menu-item > svg { flex-shrink: 0; }
 @media (hover: none) { .menu-item:hover { background: transparent; } .menu-item:active { background: var(--bg-active); } }
+
+/* Admin → Xətalar auto marks (2026-12-25) */
+.err-copy { margin: 0 0 12px; display: inline-flex; align-items: center; gap: 6px; }
+.badge.err-fixed { display: inline-flex; align-items: center; gap: 4px; background: rgba(52,199,89,.16); color: #34c759; }
+.badge.err-fixed.strong { background: rgba(52,199,89,.24); font-weight: 600; }
+.badge.err-back { background: rgba(255,159,10,.18); color: #ff9f0a; }
+.err-note { margin: 6px 0 0; font-size: 13px; color: #34c759; }
+.err-item.done .err-msg { opacity: .75; }

@@ -22,7 +22,7 @@ import { attachLive } from "./server-live.ts";
 import { HttpError } from "./server-http.ts";
 import { v1Router } from "./server-v1.ts";
 import { recordError } from "./server-system.ts";
-import { errorsRouter } from "./server-errors.ts";
+import { autoResolveErrors, errorsRouter } from "./server-errors.ts";
 import { teamsRouter } from "./server-teams.ts";
 import { gatewaysRouter } from "./server-gateways.ts";
 import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
@@ -88,6 +88,9 @@ async function main() {
   setTimeout(() => void recoverVideoJobs(bootAt), 3 * 60_000);
   setTimeout(() => void recoverMusicJobs(bootAt), 2 * 60_000);
   setTimeout(() => void recoverGames(bootAt), 10 * 60_000);
+  // Fixed errors turn green by themselves (server-fixes.ts) + quiet ones after 3 days; re-checked every 6 h.
+  setTimeout(() => void autoResolveErrors(bootAt), 60_000);
+  setInterval(() => void autoResolveErrors(bootAt), 6 * 3600_000).unref?.();
   startFeedModeration();
   startStorageGuard();
   startRewards();

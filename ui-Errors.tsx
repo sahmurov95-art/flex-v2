@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "./lib-api";
 import { useApp } from "./state";
-import { IconCheck, IconTrash } from "./ui-Icons";
+import { IconCheck, IconCopy, IconTrash } from "./ui-Icons";
+import { copyText } from "./lib-ux";
 
 interface ErrorRow {
   id: string;
@@ -15,6 +16,10 @@ interface ErrorRow {
   resolved: boolean;
   first_seen: string;
   last_seen: string;
+  resolved_by?: "admin" | "fix" | "quiet" | null;
+  resolved_at?: string | null;
+  fix_note?: string | null;
+  reopened?: number;
 }
 
 const ago = (iso: string) => {
@@ -53,6 +58,16 @@ export function ErrorsPanel() {
     await api(`/errors/${e.id}`, { method: "DELETE" }).catch((x) => toast((x as Error).message));
   };
 
+  // One tap → every open error as plain text, to paste into a chat with Claude for fixing (no ids, already redacted).
+  const copyAll = () => {
+    const list = (data?.errors ?? []).map((e, i) => {
+      const frame = (e.stack.split("\n").find((l) => /at |@/.test(l)) ?? "").trim();
+      return `${i + 1}. [${e.source === "server" ? "Server" : "Sayt"}] ${e.count}× · ${e.users} istifadəçi · ${ago(e.last_seen)}${device(e.user_agent) ? " · " + device(e.user_agent) : ""}${e.reopened ? ` · yenidən çıxıb ${e.reopened}×` : ""}\n   ${e.message}${e.url ? `\n   Səhifə: ${e.url}` : ""}${frame ? `\n   ${frame}` : ""}`;
+    });
+    copyText(`Flex — açıq xətalar (${list.length}):\n\n${list.join("\n\n")}`);
+    toast("Kopyalandı — Claude-a yapışdır");
+  };
+
   if (!data) return <div className="spinner" />;
   return (
     <div>
@@ -74,9 +89,14 @@ export function ErrorsPanel() {
           </button>
         </div>
       </div>
-      <p className="faint" style={{ margin: "4px 0 12px", fontSize: 13 }}>
-        Eyni xətalar qruplaşdırılır. Yeni xəta çıxanda telefonuna bildiriş gəlir (Bildirişlər açıq olmalıdır).
+      <p className="faint" style={{ margin: "4px 0 8px", fontSize: 13 }}>
+        Eyni xətalar qruplaşdırılır. Düzəldilən xəta növbəti yeniləmədən sonra özü yaşıl olur; 3 gün təkrarlanmayan da. Yenidən çıxsa geri qayıdır və telefonuna bildiriş gəlir.
       </p>
+      {!showResolved && data.errors.length > 0 && (
+        <button className="chip err-copy" onClick={copyAll}>
+          <IconCopy size={14} /> Hamısını kopyala
+        </button>
+      )}
       {data.errors.length === 0 && <div className="tool-empty">{showResolved ? "Həll olunmuş xəta yoxdur." : "Xəta yoxdur."}</div>}
       {data.errors.map((e) => (
         <div key={e.id} className={`inbox-item err-item${e.resolved ? " done" : ""}`}>
@@ -86,6 +106,12 @@ export function ErrorsPanel() {
               {e.count}× · {e.users} istifadəçi · {ago(e.last_seen)}
             </span>
             {device(e.user_agent) && <span>· {device(e.user_agent)}</span>}
+            {!e.resolved && (e.reopened ?? 0) > 0 && <span className="badge err-back">Yenidən çıxdı</span>}
+            {e.resolved && (
+              <span className={`badge err-fixed${e.resolved_by === "fix" ? " strong" : ""}`}>
+                <IconCheck size={12} /> {e.resolved_by === "fix" ? "Düzəldi" : e.resolved_by === "quiet" ? "Təkrarlanmır" : "Həll olunub"}
+              </span>
+            )}
             <span style={{ flex: 1 }} />
             <button className="icon-btn" title={e.resolved ? "Yenidən aç" : "Həll olundu"} onClick={() => resolve(e)}>
               <IconCheck size={16} />
@@ -97,6 +123,7 @@ export function ErrorsPanel() {
           <button className="err-msg" onClick={() => setOpenId(openId === e.id ? null : e.id)}>
             {e.message}
           </button>
+          {e.resolved && e.fix_note && <div className="err-note">{e.fix_note}</div>}
           {openId === e.id && (
             <>
               {e.url && <div className="inbox-meta">Səhifə: {e.url}</div>}
