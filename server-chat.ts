@@ -28,6 +28,8 @@ import { partnerModel, streamPartner } from "./server-providers.ts";
 import { getSettings } from "./server-settings.ts";
 import { memoryPrompt, updateMemory } from "./server-memory.ts";
 import { knowledgePrompt, learnFromFeedback } from "./server-knowledge.ts";
+import { selfDocPrompt } from "./server-selfdoc.ts";
+import { isAdminEmail } from "./server-config.ts";
 import { projectPrompt, userProjectId } from "./server-projects.ts";
 import { assertDailyMessages, budgetError, planOf, usageBudget } from "./server-billing.ts";
 import type { Proposal } from "./server-connectors.ts";
@@ -660,6 +662,7 @@ export function chatRouter(): Router {
           templatePrompt(body.template) +
           memText +
           knowText +
+          (isAdminEmail(user.email) ? selfDocPrompt(content) : "") +
           projText +
           kbText +
           (toolkit ? `\n\n${toolkit.prompt}` : wantHint ? `\n\n${hintText}` : "") +

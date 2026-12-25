@@ -6,6 +6,7 @@ import { AppProvider } from "./state";
 import { ErrorBoundary } from "./ui-ErrorBoundary";
 import "./styles.css";
 import { installErrorReporting } from "./lib-errors";
+import { installSmoothReporting } from "./lib-smooth";
 import { installGestures } from "./lib-gestures";
 import { installPress } from "./lib-press";
 import { installFileLinks } from "./lib-files";
@@ -158,6 +159,7 @@ if (standalone) {
 
 // No StrictMode: its double-run of effects would open two voice sockets and replay one-time OAuth codes.
 installErrorReporting();
+installSmoothReporting();
 installGestures();
 installPress();
 installFileLinks();

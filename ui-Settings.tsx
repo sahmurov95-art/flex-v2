@@ -12,6 +12,7 @@ import type { User } from "./lib-api";
 import type { TKey } from "./lib-i18n";
 import { SoundsSection } from "./ui-Sounds";
 import { ErrorsPanel } from "./ui-Errors";
+import { SpeedPanel } from "./ui-Speed";
 import { AdminTeams, TeamSection } from "./ui-Teams";
 import { FinancePanel } from "./ui-Finance";
 import { ServicesPanel } from "./ui-Services";
@@ -83,6 +84,7 @@ const SECTIONS: { id: SettingsSection; label: TKey; icon: typeof IconUser; admin
   { id: "plans", label: "stPlansAdmin", icon: IconZap, admin: true, hidden: true },
   { id: "inbox", label: "adminTabInbox", icon: IconChat, admin: true, hidden: true },
   { id: "errors", label: "adminTabErrors", icon: IconServer, admin: true, hidden: true },
+  { id: "speed", label: "adminTabSpeed", icon: IconServer, admin: true, hidden: true },
   { id: "teams", label: "adminTabTeams", icon: IconUsers, admin: true, hidden: true },
   { id: "finance", label: "adminTabFinance", icon: IconWallet, admin: true, hidden: true },
   { id: "services", label: "adminTabServices", icon: IconServer, admin: true, hidden: true },
@@ -116,7 +118,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
   const allowed = SECTIONS.filter((s) => !s.admin || user?.isAdmin);
   const active: SettingsSection | null = section && allowed.some((s) => s.id === section) ? section : mobile ? null : "profile";
   const inboxBadge = useBadge();
-  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors" || active === "teams" || active === "finance" || active === "services" || active === "knowledge";
+  const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors" || active === "speed" || active === "teams" || active === "finance" || active === "services" || active === "knowledge";
   const activeMeta = sections.find((s) => s.id === (adminTab ? "admin" : active));
   // Phones: the list and each section are separate scroll areas (keys above), so a section always opens at
   // its top and the list comes back exactly where it was — before, one scroller was shared and the scroll
@@ -201,6 +203,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
                 {active === "plans" && <AdminPlans />}
                 {active === "inbox" && <SupportInbox />}
                 {active === "errors" && <ErrorsPanel />}
+                {active === "speed" && <SpeedPanel />}
                 {active === "teams" && <AdminTeams />}
                 {active === "finance" && <FinancePanel />}
                 {active === "services" && <ServicesPanel onNavigate={onNavigate} />}
@@ -635,7 +638,7 @@ function AboutSection() {
   );
 }
 
-const ADMIN_TABS = ["admin", "plans", "services", "knowledge", "finance", "costs", "inbox", "teams", "errors", "system"] as const;
+const ADMIN_TABS = ["admin", "plans", "services", "knowledge", "finance", "costs", "inbox", "teams", "errors", "speed", "system"] as const;
 const ADMIN_TAB_LABEL: Record<(typeof ADMIN_TABS)[number], TKey> = {
   admin: "adminTabManage",
   plans: "adminTabPlans",
@@ -646,6 +649,7 @@ const ADMIN_TAB_LABEL: Record<(typeof ADMIN_TABS)[number], TKey> = {
   inbox: "adminTabInbox",
   teams: "adminTabTeams",
   errors: "adminTabErrors",
+  speed: "adminTabSpeed",
   system: "adminTabSystem",
 };
 

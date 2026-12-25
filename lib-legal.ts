@@ -255,6 +255,7 @@ const privacy: LegalDoc = {
 - Ziyarətçi sayı kukisiz sayılır: IP və brauzer məlumatından hər gün dəyişən açarla anonim heş yaradılır (IP özü saxlanılmır), 60 gündən sonra silinir.
 - Hesabların, planların və ödənişlərin gündəlik ehtiyat nüsxəsi (söhbətlər və parollar olmadan) operatorun e-poçtuna göndərilir.
 - Xəta qeydlərində e-poçt, telefon və açarlar gizlədilir.
+- Sürət ölçmələri: ekran dəyişəndə tətbiq 1 saniyə yavaşlama və ya titrəmə olub-olmadığını ölçür; yalnız pis keçidlər (ekran adı, cihaz növü, ölçülər) hesabınızla birlikdə 14 gün saxlanılır və yalnız xətaları düzəltmək üçün istifadə olunur.
 - **Flex-i yaxşılaşdırmaq (yalnız razılıqla, standart olaraq söndürülüb).** Ayarlar → Məxfilik bölməsində bunu açsanız, 👍 bəyəndiyiniz sual və cavablar hesabınızla əlaqəsi olmadan, e-poçt, telefon, kart və açarlar silinərək saxlanılır. Onlardan Flex-in keyfiyyətini artırmaq və gələcəkdə Flex-in öz modelini öyrətmək üçün istifadə oluna bilər. Belə cavablardan ümumi, şəxsi olmayan faktlar çıxarıla bilər; onlar yalnız Flex komandası yoxlayıb təsdiqləyəndən sonra istifadə olunur.
 
 **Cihazınızda saxlananlar**
@@ -371,6 +372,7 @@ Məxfilik sualları üçün: **${E}**`,
 - Visitors are counted without cookies: an anonymous hash of IP and browser with a key that changes daily (the IP itself is not stored), deleted after 60 days.
 - A daily backup of accounts, plans and payments (without chats or passwords) is e-mailed to the operator.
 - Error records, with emails, phone numbers and keys redacted.
+- Smoothness measurements: when the screen changes, the app checks for one second whether it froze or shook; only bad changes (screen name, device type, measurements) are kept with your account for 14 days and used only to fix problems.
 - **Improving Flex (only with your consent, off by default).** If you turn this on in Settings → Privacy, questions and answers you rate 👍 are kept without any link to your account, with e-mails, phone numbers, card details and keys removed. They may be used to improve Flex and, in the future, to train Flex's own model. General, non-personal facts may be drawn from them; these are used only after the Flex team has reviewed and approved them.
 
 **On your device**

@@ -23,6 +23,7 @@ import { HttpError } from "./server-http.ts";
 import { v1Router } from "./server-v1.ts";
 import { recordError } from "./server-system.ts";
 import { autoResolveErrors, errorsRouter } from "./server-errors.ts";
+import { perfRouter } from "./server-perf.ts";
 import { teamsRouter } from "./server-teams.ts";
 import { gatewaysRouter } from "./server-gateways.ts";
 import { jsonLdTag, llmsTxt, structuredData } from "./lib-seo.ts";
@@ -199,6 +200,7 @@ async function main() {
   app.use("/api/push", pushRouter());
   app.use("/api/tasks", tasksRouter());
   app.use("/api/errors", errorsRouter());
+  app.use("/api/perf", perfRouter());
   app.use("/api/teams", teamsRouter());
   app.use("/api/finance", financeRouter());
   app.use("/api", shareRouter());

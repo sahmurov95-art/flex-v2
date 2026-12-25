@@ -334,6 +334,22 @@ create table if not exists error_reports (
   last_seen   timestamptz not null default now()
 );
 create index if not exists error_reports_last_idx on error_reports (resolved, last_seen desc);
+-- real-device smoothness reports (lib-smooth → /api/perf, Admin → Sürət)
+create table if not exists perf_events (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  user_id uuid,
+  route text not null,
+  from_route text not null default '',
+  device text not null default '',
+  standalone boolean not null default false,
+  swipe boolean not null default false,
+  max_shift integer not null default 0,
+  max_frame integer not null default 0,
+  vp_change integer not null default 0,
+  detail jsonb not null default '{}'::jsonb
+);
+create index if not exists perf_events_at_idx on perf_events (at desc);
 -- Auto 'fixed' marks (owner 2026-12-25): who closed it (admin | fix | quiet), when, the fix note, how often it came back.
 alter table error_reports add column if not exists resolved_by text;
 alter table error_reports add column if not exists resolved_at timestamptz;
