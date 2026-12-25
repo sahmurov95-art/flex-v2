@@ -169,6 +169,7 @@ Native push (APNs/FCM).
 Staff roles (owner asked 2026-12-10, build when the first employee is hired): Admin → "İşçilər": invite by e-mail, roles Sahib (all) / Dəstək (Müraciətlər only) / Məzmun (Bilik, Tərcümələr) / Mühasib (Maliyyə, Xərclər read-only), per-brand access Flex / Viviinn / both, audit who replied, one-tap revoke. Today admin = ADMIN_EMAILS = full access.
 
 ## Changelog
+- 2026-12-25: fixed — the automatic narrator (words picked in Explore / the chat's video box) never got added ('VOICEOVER_CREDITS is not defined'; the price lived inside another function); now voiced videos arrive voiced.
 - 2026-12-25: 'write me a Telegram bot' and 'make a mobile app' now also switch to the coding model by themselves (like 'make a website').
 - 2026-12-25: '+' menu — the Deep research icon and tick are normal size again and its description is short.
 - 2026-12-25: when Flex writes a website, app or game it now ends with short 'Next steps' for that project — how to run it, where to publish it (simplest free option first), what to add later and the key safety tips.

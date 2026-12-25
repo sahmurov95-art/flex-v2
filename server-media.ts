@@ -73,6 +73,9 @@ const OPENAI_IMAGE_MODELS = [
   "gpt-image-2.5-sunburst",
   "gpt-image-2",
 ].filter((m, i, a) => a.indexOf(m) === i);
+/** Narrator price (manual 'Diktor səsi' AND the automatic narrator from Explore/composer) — module level so both see it. */
+const VOICEOVER_CREDITS = 2;
+
 export const openaiImageReady = () => Boolean(process.env.OPENAI_API_KEY?.trim()) && getSettings().engines.imageOpenAI !== false;
 
 async function generateOpenAIImage(prompt: string, aspectRatio: string): Promise<{ mimeType: string; base64: string; caption: string; model: string }> {
@@ -784,7 +787,6 @@ export function mediaRouter(): Router {
   // A finished video of THIS user + the words to say → a NEW video message with the spoken voice (one of the 8 Flex
   // voices) laid over it, the clip's own sound kept softly underneath (or replaced) and burned-in subtitles timed per
   // line. The original stays. Text is screened by Creem moderation and costs VOICEOVER_CREDITS (refunded on failure).
-  const VOICEOVER_CREDITS = 2;
   const ownVideo = async (userId: string, messageId: string) => {
     if (!UUID_RE.test(messageId)) throw new HttpError(400, "Yanlış sorğu.");
     const src = await one<{ media_url: string | null; conversation_id: string; created_at: string; plain: string | null }>(
