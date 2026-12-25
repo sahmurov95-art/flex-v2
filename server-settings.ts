@@ -30,6 +30,8 @@ export interface AppSettings {
     music: boolean;
     /** Games (Claude Opus/Sonnet, Gemini Pro fallback) */
     games: boolean;
+    /** Web search / Python chosen automatically from the question (2026-12-25) */
+    autoTools: boolean;
     chatClaude: boolean;
     chatOpenAI: boolean;
     /** Google Drive / Gmail / Calendar connector for everyone (admins always see it). Turn on after Google's verification. */
@@ -52,6 +54,7 @@ const DEFAULTS: AppSettings = {
     voice: true,
     music: true,
     games: true,
+    autoTools: true,
     // Partner chat models: off until the admin turns them on (and the API key is set).
     chatClaude: false,
     chatOpenAI: false,

@@ -15,6 +15,7 @@ interface Prices {
   videoFalPerSec: number;
   videoRunwayPerSec: number;
   musicPerSong?: number;
+  searchPerQuery?: number;
   voicePerMin: number;
   ttsPerMin: number;
   claudeInPerM: number;
@@ -72,6 +73,7 @@ const PRICE_FIELDS: Array<[keyof Prices, string]> = [
   ["videoFalPerSec", "Video fal.ai, 1 saniyə"],
   ["videoRunwayPerSec", "Video Runway, 1 saniyə"],
   ["musicPerSong", "Mahnı (fal · MiniMax), 1 ədəd"],
+  ["searchPerQuery", "Veb axtarışı (Google), 1 sorğu"],
   ["voicePerMin", "Səsli söhbət, 1 dəqiqə"],
   ["ttsPerMin", "Mətndən səsə (TTS), 1 dəqiqə"],
   ["claudeInPerM", "Claude Sonnet — giriş, 1M token"],

@@ -5,6 +5,8 @@
  */
 export const I18N_SEED: Record<string, Record<string, string>> = {
   tr: {
+    researchDeep: "Derin araştırma",
+    researchDeepDesc: "Birçok kaynağı kontrol edip kaynaklı, ayrıntılı bir cevap yazar. Normal sorularda web araması ve hesaplama kendiliğinden çalışır",
     navGames: "Oyunlar",
     crGame: "Oyun oluştur",
     crGameSub: "Yaz ya da söyle — Flex oyunu kodlar, hemen oyna",
@@ -472,6 +474,8 @@ export const I18N_SEED: Record<string, Record<string, string>> = {
     blRefund: "İade politikası",
   },
   ru: {
+    researchDeep: "Глубокое исследование",
+    researchDeepDesc: "Проверяет много источников и пишет подробный ответ со ссылками. В обычных вопросах поиск и расчёты включаются сами",
     navGames: "Игры",
     crGame: "Создать игру",
     crGameSub: "Скажите или напишите — Flex напишет игру, играйте сразу",

@@ -39,6 +39,7 @@ const ENGINE_LABELS: Record<string, string> = {
   voice: "Səsli söhbət",
   music: "Mahnı (fal · MiniMax Music)",
   games: "Oyunlar (Claude Opus/Sonnet, ehtiyat Gemini Pro)",
+  autoTools: "Avto alətlər (veb axtarışı / Python sualdan özü seçilir)",
   chatClaude: "Claude modelləri (ANTHROPIC_API_KEY)",
   chatOpenAI: "OpenAI GPT (OPENAI_API_KEY)",
   googleConnectors: "Google Drive / Gmail / Təqvim qoşulması — Google yoxlaması bitəndən sonra aç (admin həmişə görür)",

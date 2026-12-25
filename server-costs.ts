@@ -11,7 +11,7 @@ import { one, q } from "./server-db.ts";
 import { revenueThisMonth } from "./server-billing.ts";
 import { CHAT_MODELS } from "./server-ai.ts";
 
-export type UsageKind = "chat" | "api" | "image" | "image_studio" | "image_openai" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_claude_fable" | "chat_claude_haiku" | "chat_openai" | "music" | "game_opus" | "game_sonnet" | "game_gemini";
+export type UsageKind = "chat" | "api" | "image" | "image_studio" | "image_openai" | "video_veo" | "video_fal" | "video_runway" | "voice" | "api_voice" | "api_tts" | "chat_claude" | "chat_claude_opus" | "chat_claude_fable" | "chat_claude_haiku" | "chat_openai" | "music" | "game_opus" | "game_sonnet" | "game_gemini" | "search";
 
 export function recordAiUsage(e: {
   kind: UsageKind;
@@ -48,6 +48,7 @@ export interface Prices {
   imageOpenAI: number; // $ per image (OpenAI GPT Image, medium quality)
   videoVeoPerSec: number;
   musicPerSong: number;
+  searchPerQuery: number;
   videoFalPerSec: number;
   videoRunwayPerSec: number;
   voicePerMin: number;
@@ -99,6 +100,7 @@ const DEFAULT_PRICES: Prices = {
   videoFalPerSec: 0.08, // Meta Muse Video 2 on fal (2026-12-22; Seedance 2.5 was 0.47)
   videoRunwayPerSec: 0.12,
   musicPerSong: 0.15, // MiniMax Music 2.6 on fal (2026-12-25)
+  searchPerQuery: 0.014, // Gemini Google Search grounding: $14 / 1000 queries after 5000 free a month (counted from the first, to stay safe)
   voicePerMin: 0.05,
   ttsPerMin: 0.02,
   claudeInPerM: 2,
@@ -258,6 +260,7 @@ const LABELS: Record<UsageKind, string> = {
   game_opus: "Oyun yaratma (Claude Opus)",
   game_sonnet: "Oyun dəyişikliyi (Claude Sonnet)",
   game_gemini: "Oyun (Flex Pro / Gemini)",
+  search: "Veb axtarışı (Google)",
 };
 
 const UNIT: Record<UsageKind, string> = {
@@ -281,6 +284,7 @@ const UNIT: Record<UsageKind, string> = {
   game_opus: "tokens",
   game_sonnet: "tokens",
   game_gemini: "tokens",
+  search: "sorğu",
 };
 
 function costOf(kind: UsageKind, r: { input: number; output: number; units: number }, p: Prices): number {
@@ -306,6 +310,8 @@ function costOf(kind: UsageKind, r: { input: number; output: number; units: numb
       return (r.input / 1e6) * p.claudeOpusInPerM + (r.output / 1e6) * p.claudeOpusOutPerM;
     case "game_sonnet":
       return (r.input / 1e6) * p.claudeInPerM + (r.output / 1e6) * p.claudeOutPerM;
+    case "search":
+      return r.units * (p.searchPerQuery ?? 0.014);
     case "game_gemini":
       return (r.input / 1e6) * (p.textProInPerM ?? 2) + (r.output / 1e6) * (p.textProOutPerM ?? 12);
     case "voice":
@@ -330,7 +336,7 @@ function costOf(kind: UsageKind, r: { input: number; output: number; units: numb
 // Per-user monthly AI cost (chat + voice) — the base of the plan budget guard (Plan.usageCapUsd in server-billing).
 // Images/videos are left out: they are paid with credits, which are budgeted on their own.
 // ---------------------------------------------------------------------------
-const BUDGET_KINDS: UsageKind[] = ["chat", "chat_claude", "chat_claude_opus", "chat_claude_fable", "chat_claude_haiku", "chat_openai", "voice"];
+const BUDGET_KINDS: UsageKind[] = ["chat", "chat_claude", "chat_claude_opus", "chat_claude_fable", "chat_claude_haiku", "chat_openai", "voice", "search"];
 const userCostCache = new Map<string, { at: number; usd: number }>();
 
 export async function userMonthCostUsd(userId: string): Promise<number> {

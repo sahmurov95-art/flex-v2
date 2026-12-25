@@ -227,8 +227,8 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
                 <div className="menu-label">{t("tools")}</div>
                 {(
                   [
-                    ["research", IconGlobe, t("research"), t("researchDesc")],
-                    ["analyze", IconChart, t("analyze"), t("analyzeDesc")],
+                    // web search + Python run by themselves now (server AUTO TOOLS) — only deep research stays a choice
+                    ["research", IconGlobe, t("researchDeep"), t("researchDeepDesc")],
                     ["code", IconCode, t("code"), t("codeDesc")],
                   ] as const
                 ).map(([key, Icon, label, desc]) => (
@@ -399,7 +399,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
             {opts.mode === "chat" &&
               (
                 [
-                  ["research", IconGlobe, t("research")],
+                  ["research", IconGlobe, t("researchDeep")],
                   ["analyze", IconChart, t("analyze")],
                   ["code", IconCode, t("code")],
                 ] as const

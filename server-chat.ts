@@ -89,7 +89,31 @@ const STYLE_RULES: Record<string, string> = {
 
 /** A request for code or a website (az / tr / en) — routed to the strongest coding model on paid plans. */
 const CODE_INTENT =
-  /```|\bkod\w*|\bcode\b|\bcoding\b|\bpro[gq]ram(?:la|ç|ı|i)\w*|\bpro[gq]ram\s+(?:yaz|düzəlt|yarat|qur|yap)\w*|\bscript\b|\bhtml\b|\bcss\b|\bjavascript\b|\btypescript\b|\bpython\b|\breact\b|\bnext\.?js\b|\bnode\.?js\b|\bsql\b|\bdebug\w*|\bbug\b|\balgoritm\w*|\balgorithm\w*|\bapi\b|(?:veb\s*)?sayt\w*\s+(?:düzəlt|yığ|yarat|qur|hazırla|yaz)\w*|(?:web\s*)?site(?:si)?\s+(?:yap|oluştur|kur|hazırla)\w*|(?:build|make|create|code)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:website|web\s*site|landing\s*page|web\s*app|app)\b|\bwebsite\b|\blanding\s*page\b/i;
+  /```|\bkod\w*|\bcode\b|\bcoding\b|\bpro[gq]ram(?:la|ç|ı|i)\w*|\bpro[gq]ram\s+(?:yaz|düzəlt|yarat|qur|yap)\w*|\bscript\b|\bhtml\b|\bcss\b|\bjavascript\b|\btypescript\b|\bpython\b|\breact\b|\bnext\.?js\b|\bnode\.?js\b|\bsql\b|\bdebug\w*|\bbugs?(?![a-zA-ZğüşıöçəĞÜŞİÖÇƏ])|\balgoritm\w*|\balgorithm\w*|\bapi\b|(?:veb\s*)?sayt\w*\s+(?:düzəlt|yığ|yarat|qur|hazırla|yaz)\w*|(?:web\s*)?site(?:si)?\s+(?:yap|oluştur|kur|hazırla)\w*|(?:build|make|create|code)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:website|web\s*site|landing\s*page|web\s*app|app)\b|\bwebsite\b|\blanding\s*page\b/i;
+
+/**
+ * AUTO TOOLS (owner 2026-12-25 'müştəri seçməsin, özü avto işləsin'): the customer no longer has to turn on
+ * 'Veb araması' / 'Analiz' — a question about NOW (news, prices, rates, weather, today, latest, who is the current …)
+ * gets Google Search grounding by itself, and a request to calculate / chart / analyse data (or a spreadsheet/CSV sent
+ * with the message) gets the Python sandbox. Gemini can't mix the two with each other or with connector tools, so
+ * only one is chosen; code/site requests stay with the auto coder; a partner model picked by the user stays as is.
+ */
+const WEB_INTENT = new RegExp(
+  [
+    // az
+    "bu\\s*g[üu]n|bu\\s*g[üu]nk[üu]|indi(?:ki)?\\b|hal-hazırda|hazırda|son\\s+(?:xəbər|vəziyyət|məlumat|qiymət|versiya|nəticə)|xəbər(?:lər)?\\b|məzənnə|kurs(?:u)?\\s+(?:nə|neçə)|hava\\s+(?:necə|neçə|proqnoz)|hava\\s+proqnozu|qiyməti?\\s+(?:nə|neçə|nədir)|neçəyədir|nə\\s+vaxt\\s+(?:çıxır|çıxacaq|başlayır|olacaq)|hesab(?:ı)?\\s+nədir|kim\\s+qazandı|nəticəsi\\s+nə|direktoru\\s+kimdir|prezidenti\\s+kimdir|nazir(?:i)?\\s+kimdir|ən\\s+son|yeni\\s+çıxan|bu\\s+il(?:in)?\\b|bu\\s+həftə|bu\\s+ay\\b",
+    // tr
+    "bugün|şu\\s*an|güncel|son\\s+dakika|haber(?:ler)?|döviz|kur(?:u)?\\s+ne|hava\\s+durumu|fiyatı\\s+ne|kaç\\s+para|kim\\s+kazandı|maç\\s+sonucu|en\\s+son|bu\\s+yıl|bu\\s+hafta",
+    // en
+    "\\btoday\\b|\\bright\\s+now\\b|\\bcurrent(?:ly)?\\b|\\blatest\\b|\\bnews\\b|\\bweather\\b|exchange\\s+rate|\\bprice\\s+of\\b|how\\s+much\\s+(?:is|does|are)|\\bstock\\b|who\\s+won|\\bscore\\b|this\\s+(?:year|week|month)|\\b20(?:2[5-9])\\b|release\\s+date|\\bupcoming\\b",
+    // ru
+    "сегодня|сейчас|последн(?:ие|яя|ий)|новост|курс\\s+(?:доллара|евро|валют|маната)|погода|сколько\\s+стоит|кто\\s+выиграл|в\\s+этом\\s+году",
+  ].join("|"),
+  "iu"
+);
+const CALC_INTENT =
+  /hesabla|hesablama|hesab\s+et|qrafik|diaqram|statistika|ortalama|cəmlə|cəmi\s+nə|faiz(?:i)?\s+(?:hesabla|nə|neçə)|kredit\s+(?:hesabla|faiz)|analiz\s+et|təhlil\s+et|hesapla|grafik|ortalama|istatistik|analiz\s+et|\bcalculate\b|\bcompute\b|\bchart\b|\bgraph\b|\bplot\b|\baverage\b|\bmedian\b|\bstatistic|analy[sz]e\s+(?:the\s+)?(?:data|numbers|file|table|sales)|посчитай|рассчитай|график|диаграмм|статистик|среднее/iu;
+const TOOLISH = /github|\brepo\b|pull request|\bcommit\b|notion|google\s*(?:drive|docs|sheets|calendar)|gmail|təqvim|calendar/i;
 
 export function chatRouter(): Router {
   const r = express.Router();
@@ -369,12 +393,20 @@ export function chatRouter(): Router {
       let effort: Effort = EFFORTS.includes(body.effort) ? body.effort : body.think ? "max" : "balanced";
       if ((effort === "deep" || effort === "max") && (!plan.proModel || economy)) effort = "balanced";
       const think = effort === "deep" || effort === "max";
-      const research = Boolean(body.research);
+      // Picked by the customer (+ menu) or chosen automatically (AUTO TOOLS above).
+      const pickedSearch = Boolean(body.research);
+      const sheetSent = /\.(xlsx|xls|csv|tsv)$/i.test(String(attachment?.name ?? ""));
+      const codeAsk = code || CODE_INTENT.test(content);
+      const autoOk = !pickedSearch && !body.analyze && !body.template && !TOOLISH.test(content) && !codeAsk && getSettings().engines.autoTools !== false;
+      const autoCalc = autoOk && (CALC_INTENT.test(content) || (sheetSent && content.length > 0));
+      const autoWeb = autoOk && !autoCalc && WEB_INTENT.test(content);
+      const research = pickedSearch; // full research mode (deep thinking + search) only when picked
+      const webSearch = pickedSearch || autoWeb;
       // Python sandbox (Gemini code execution). Can't be combined with web search or connector tools.
-      const analyze = Boolean(body.analyze) && !research;
+      const analyze = (Boolean(body.analyze) || autoCalc) && !webSearch;
       const regenerate = Boolean(body.regenerate);
       // Partner model (Claude / GPT): paid plans only, plain chat (search / Python stay on Gemini).
-      const picked = plan.proModel && !research && !analyze && !economy ? partnerModel(body.model) : null;
+      const picked = plan.proModel && !pickedSearch && !body.analyze && !economy ? partnerModel(body.model) : null;
       const chosen = picked && picked.proOnly && plan.id !== "pro" && plan.id !== "max" && plan.id !== "ultra" ? null : picked; // Fable: Pro / Max / Ultra
       // Best tool for the job (owner 2026-12-21): a paid user asks for code / a website and did NOT pick a partner model
       // themselves → the strongest coder answers automatically: Plus → Sonnet, Pro/Max → Opus (Fable only when picked —
@@ -383,7 +415,7 @@ export function chatRouter(): Router {
         !chosen &&
         plan.proModel &&
         !economy &&
-        !research &&
+        !webSearch &&
         !analyze &&
         getSettings().engines.autoCode !== false &&
         (code || CODE_INTENT.test(content)) &&
@@ -579,6 +611,7 @@ export function chatRouter(): Router {
       activeStreams++;
 
       let full = "";
+      let searchQueries = 0; // Google Search grounding is billed per query ($14 / 1000 after the free 5000 a month)
       const sources = new Map<string, string>();
       const toolsUsed: string[] = [];
       // "Thought for 8 s": the model's thought summaries (Gemini includeThoughts) + how long it thought.
@@ -593,9 +626,9 @@ export function chatRouter(): Router {
       const paidConnectors = plan.id !== "free";
       // Everything the system prompt needs is fetched IN PARALLEL (it used to be one after another and
       // delayed the first word): connectors, memory, admin knowledge, project files, company base.
-      const wantHint = !research && !partner && paidConnectors;
+      const wantHint = !webSearch && !partner && paidConnectors;
       const [toolkit, memText, knowText, projText, kbText, hintText] = await Promise.all([
-        research || analyze || partner || !paidConnectors ? null : connectorTools(user.id).catch(() => null),
+        webSearch || analyze || partner || !paidConnectors ? null : connectorTools(user.id).catch(() => null),
         conv.temporary ? "" : memoryPrompt(user.id).catch(() => ""),
         knowledgePrompt(content).catch(() => ""),
         projectPrompt(conv.id, content).catch(() => ""),
@@ -689,7 +722,7 @@ export function chatRouter(): Router {
                           ? { thinkingLevel: ThinkingLevel.LOW }
                           : {}),
                   },
-                  ...(research ? { tools: [{ googleSearch: {} }] } : {}),
+                  ...(webSearch ? { tools: [{ googleSearch: {} }] } : {}),
                   ...(analyze ? { tools: [{ codeExecution: {} }] } : {}),
                   ...(toolkit ? { tools: [{ functionDeclarations: toolkit.declarations as any }] } : {}),
                 },
@@ -733,6 +766,8 @@ export function chatRouter(): Router {
                   }
                   if (p.functionCall?.name) calls.push({ name: p.functionCall.name, args: (p.functionCall.args ?? {}) as Record<string, unknown>, id: p.functionCall.id });
                 }
+                const gq = chunk.candidates?.[0]?.groundingMetadata?.webSearchQueries;
+                if (gq?.length) searchQueries = Math.max(searchQueries, gq.length);
                 for (const g of chunk.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) {
                   if (g.web?.uri && !sources.has(g.web.uri)) sources.set(g.web.uri, g.web.title || g.web.uri);
                 }
@@ -801,6 +836,7 @@ export function chatRouter(): Router {
         }
         await logUsage(user.id, "chat");
         if (!partnerDone) recordAiUsage({ kind: "chat", model: usedModel, input: tokens.input, output: tokens.output, userId: user.id });
+        if (searchQueries) recordAiUsage({ kind: "search", model: "google-search", units: searchQueries, userId: user.id });
       } catch (err) {
         if (abort.signal.aborted) {
           // User pressed stop: keep what was generated so far.
