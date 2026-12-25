@@ -321,7 +321,7 @@ async function main() {
     res.setHeader("Cache-Control", "public, max-age=600");
     res.type("html").send(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · ${LEGAL.product}</title><link rel="icon" href="/favicon.svg"><link rel="canonical" href="${baseUrl(req)}/pricing${en ? "?lang=en" : ""}">
-<meta name="description" content="${en ? "Flex plans and prices: Free, Plus and Pro, plus one-time credit packs." : "Flex planları və qiymətləri: Free, Plus, Pro və birdəfəlik kredit paketləri."}">
+<meta name="description" content="${en ? "Flex plans and prices: Free, Plus, Pro, Max and Ultra, plus one-time credit packs." : "Flex planları və qiymətləri: Free, Plus, Pro, Max, Ultra və birdəfəlik kredit paketləri."}">
 <style>
 :root{color-scheme:light dark;--bg:#fafafa;--text:#1c1c1e;--muted:#6e6e75;--border:#e5e5e8}
 @media(prefers-color-scheme:dark){:root{--bg:#262624;--text:#f5f4ef;--muted:#a6a39a;--border:#3a3936}}
