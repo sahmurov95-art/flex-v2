@@ -111,8 +111,8 @@ const DEFAULT_PRICES: Prices = {
   claudeFableOutPerM: 40,
   claudeHaikuInPerM: 0.1,
   claudeHaikuOutPerM: 0.5,
-  openaiInPerM: 5,
-  openaiOutPerM: 30,
+  openaiInPerM: 8, // GPT-6.3 Astra (OpenAI flagship, Dec 2026)
+  openaiOutPerM: 40,
 };
 
 const DEFAULT_SUBS: Subscription[] = [
@@ -161,6 +161,8 @@ export async function getCostSettings(): Promise<CostSettings> {
       // 2026-12-22: fal video = Muse Video 2 ($0.08/s) — the Seedance 2.5 estimate (0.47) is stale.
       if (pr.videoFalPerSec === 0.47) pr.videoFalPerSec = DEFAULT_PRICES.videoFalPerSec;
       if (pr.imageStudio === 0.05) pr.imageStudio = DEFAULT_PRICES.imageStudio;
+      // 2026-12-25: GPT = GPT-6.3 Astra ($8 / $40) — the old GPT-5.5 estimate (5 / 30) is stale.
+      if (pr.openaiInPerM === 5 && pr.openaiOutPerM === 30) (pr.openaiInPerM = 8), (pr.openaiOutPerM = 40);
       return pr;
     })(),
     subscriptions,

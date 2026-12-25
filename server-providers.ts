@@ -71,13 +71,22 @@ export const PARTNER_MODELS: PartnerModel[] = [
   {
     key: "gpt",
     provider: "openai",
-    id: env("FLEX_MODEL_OPENAI", "gpt-5.5"),
-    label: "GPT",
-    desc: { az: "OpenAI · universal model", en: "OpenAI · all-round model" },
+    id: env("FLEX_MODEL_OPENAI", "gpt-6.3-astra"),
+    label: gptLabel(env("FLEX_MODEL_OPENAI", "gpt-6.3-astra")),
+    desc: { az: "OpenAI-nin ən güclü modeli — kod, sayt dizaynı, mürəkkəb işlər", en: "OpenAI's flagship — code, site design, hard work" },
     kind: "chat_openai",
     engine: "chatOpenAI",
+    // $8 / $40 per 1M tokens — same price class as Fable, so the same plans (Pro / Max / Ultra)
+    proOnly: true,
   },
 ];
+
+/** 'gpt-6.3-astra' → 'GPT-6.3 Astra' (any later id set in FLEX_MODEL_OPENAI gets a readable name too). */
+function gptLabel(id: string): string {
+  const m = id.match(/^gpt-([\d.]+)(?:-(.+))?$/i);
+  if (!m) return "GPT";
+  return `GPT-${m[1]}${m[2] ? " " + m[2].replace(/-\d{6,}$/, "").replace(/\b\w/g, (c) => c.toUpperCase()) : ""}`;
+}
 
 const keyFor = (p: Provider) => (p === "anthropic" ? process.env.ANTHROPIC_API_KEY : process.env.OPENAI_API_KEY)?.trim() || "";
 

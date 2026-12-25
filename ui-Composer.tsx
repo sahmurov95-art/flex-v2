@@ -531,7 +531,7 @@ function ModelSheet({
   ];
   const tierLabel = { free: t("tierFree"), plus: t("tierPlus"), pro: t("tierPro") } as const;
   // One flat list, cheapest → strongest (owner 2026-12-21: "they are all models — no 'More models' group").
-  const ORDER = ["flex-flash", "flex-pro", "claude-haiku", "claude-sonnet", "claude-opus", "claude-fable"];
+  const ORDER = ["flex-flash", "flex-pro", "claude-haiku", "claude-sonnet", "claude-opus", "claude-fable", "gpt"];
   const rank = (k: string) => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length - 0.5);
   const sortedModels = [...models].sort((a, b) => rank(a[0]) - rank(b[0]));
   const modelRow = ([key, label, desc, lock, tier]: (typeof models)[number], sub = false) => (
