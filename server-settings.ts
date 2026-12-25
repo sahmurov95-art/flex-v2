@@ -6,12 +6,14 @@ export interface AppSettings {
     imageCreditCost: number;
     videoCreditCost: number;
     runwayVideoCreditCost: number;
+    /** Google video picked BY HAND (Cinema / Fast; ≈ $2 per 5 s) — auto mode never uses Google when Motion is on */
+    cinemaVideoCreditCost: number;
     /** credits per generated song (MiniMax Music ≈ $0.15) */
     musicCreditCost: number;
     /** credits per new game (Claude Opus ≈ $0.21) and per change (Claude Sonnet patch ≈ $0.05) */
     gameCreditCost: number;
     gameEditCreditCost: number;
-    /** one-time pricing migrations already applied (1 = video 150 → 75, 2026-12-25) */
+    /** one-time pricing migrations already applied (1 = video 150 → 75, 2 = video → 30, both 2026-12-25) */
     pricingRev: number;
   };
   engines: {
@@ -41,7 +43,7 @@ export interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 75, runwayVideoCreditCost: 60, musicCreditCost: 20, gameCreditCost: 15, gameEditCreditCost: 5, pricingRev: 0 },
+  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 30, runwayVideoCreditCost: 60, cinemaVideoCreditCost: 150, musicCreditCost: 20, gameCreditCost: 15, gameEditCreditCost: 5, pricingRev: 0 },
   engines: {
     imagePrimary: true,
     imageStudio: true,
@@ -88,6 +90,14 @@ export async function loadSettings(): Promise<void> {
   if (cache.pricing.pricingRev < 1) {
     if (cache.pricing.videoCreditCost === 150) cache.pricing.videoCreditCost = 75;
     cache.pricing.pricingRev = 1;
+    migrated = true;
+  }
+  // 2026-12-25 later (owner 'çox baha olmasın, qazanaq, münasib qiymət'): 30 credits per 5 s (≈ $1.50 for a pack
+  // customer, ≥ $0.87 on the cheapest credit) — safe because auto mode no longer falls back to Google (≈ $2 / 5 s):
+  // Motion (Muse ≈ $0.40) → Runway (≈ $0.60) → refund. Google only when picked by hand, at cinemaVideoCreditCost.
+  if (cache.pricing.pricingRev < 2) {
+    if (cache.pricing.videoCreditCost === 75 || cache.pricing.videoCreditCost === 150) cache.pricing.videoCreditCost = 30;
+    cache.pricing.pricingRev = 2;
     migrated = true;
   }
   if (migrated) await saveSettings({});

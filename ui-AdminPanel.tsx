@@ -17,7 +17,7 @@ interface AdminUser {
   chats: number;
 }
 interface Settings {
-  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost: number; musicCreditCost?: number; gameCreditCost?: number; gameEditCreditCost?: number };
+  pricing: { starterFreeCredits: number; imageCreditCost: number; videoCreditCost: number; runwayVideoCreditCost: number; cinemaVideoCreditCost?: number; musicCreditCost?: number; gameCreditCost?: number; gameEditCreditCost?: number };
   engines: Record<string, boolean>;
   announcement: { enabled: boolean; text: string };
 }
@@ -221,6 +221,7 @@ export function AdminPanel({ embedded = false, onNavigate }: { embedded?: boolea
                 ["imageCreditCost", "1 şəkil"],
                 ["videoCreditCost", "1 video (5 san)"],
                 ["runwayVideoCreditCost", "1 Runway video (5 san)"],
+                ["cinemaVideoCreditCost", "1 Google video, əl ilə seçiləndə (5 san)"],
                 ["musicCreditCost", "1 mahnı"],
                 ["gameCreditCost", "1 yeni oyun"],
                 ["gameEditCreditCost", "1 oyun dəyişikliyi"],

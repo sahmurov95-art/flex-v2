@@ -182,7 +182,7 @@ export function AdminPlans() {
               {p.id !== "free" && pr && creditValue > 0 && (
                 <div className="faint" style={{ fontSize: 12.5 }}>
                   1 kredit ≈ ${creditValue.toFixed(3)} · şəkil ≈ ${(creditValue * pr.imageCreditCost).toFixed(2)} · video ≈ ${(creditValue * pr.videoCreditCost).toFixed(2)} gəlir
-                  {creditValue * pr.videoCreditCost < 1 && <span style={{ color: "#d4483f" }}> — video xərci bundan çoxdur, video kredit qiymətini artırın</span>}
+                  {creditValue * pr.videoCreditCost < 0.65 && <span style={{ color: "#d4483f" }}> — Runway ehtiyatı (≈ $0.60) bundan çoxdur, video kredit qiymətini artırın</span>}
                 </div>
               )}
             </div>

@@ -686,7 +686,9 @@ export function mediaRouter(): Router {
       const prompt = String(req.body?.prompt ?? "").trim().slice(0, 4000);
       if (!prompt) throw new HttpError(400, "Video üçün təsvir yazın.");
       // "auto" (default): the strongest engine that is switched on; if it fails, the next one takes over (owner 2026-12-21).
-      // Order: Motion (Meta Muse Video 2 via fal — #1 ranked, with sound) → Cinema (Google, 1080p) → Runway Gen-4.5.
+      // Order: Motion (Meta Muse Video 2 via fal — #1 ranked, with sound) → Runway Gen-4.5 → refund. Google (Cinema,
+      // ≈ $2 / 5 s) is in the auto chain ONLY when Motion is off (then auto is charged the Cinema price) — the
+      // 30-credit auto price (owner 2026-12-25) is sized for Muse/Runway; Google stays available when picked by hand.
       const engine: string = VIDEO_ENGINES.has(req.body?.engine) ? req.body.engine : "auto";
       const available = {
         runway: s.engines.videoRunway && Boolean(config.runwayKey),
@@ -694,7 +696,11 @@ export function mediaRouter(): Router {
         motion: s.engines.videoMotion && Boolean(config.falKey),
         fast: s.engines.videoFast,
       };
-      const chain = engine === "auto" ? (["motion", "cinema", "runway"] as const).filter((e) => available[e]) : [engine];
+      const chain =
+        engine === "auto"
+          ? (available.motion ? (["motion", "runway"] as const) : (["cinema", "runway"] as const)).filter((e) => available[e])
+          : [engine];
+      const googleFirst = chain[0] === "cinema" || chain[0] === "fast";
       const enabled = engine === "auto" ? chain.length > 0 : engine === "motion" ? s.engines.videoMotion : available[engine as "cinema"];
       if (!enabled) throw new HttpError(403, "Bu video mühərriki hazırda söndürülüb.");
 
@@ -716,9 +722,11 @@ export function mediaRouter(): Router {
       const cast = await castRefs(user.id, req.body?.cast, prompt);
       const narration = parseNarration(req.body?.narration);
 
-      // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second). Auto = the Cinema price.
+      // Prices are per 5 seconds; a 10-second clip costs double (provider bills per second). Auto = the video price
+      // (Muse/Runway); Google (picked by hand, or auto while Motion is off) = the Cinema price.
       // With people from "Personajlarım" the opening still is one extra picture (image price on top).
-      const cost = (engine === "runway" ? s.pricing.runwayVideoCreditCost : s.pricing.videoCreditCost) * (opts.duration === "10s" ? 2 : 1) + (cast.length ? s.pricing.imageCreditCost : 0);
+      const per5 = engine === "runway" ? s.pricing.runwayVideoCreditCost : googleFirst ? s.pricing.cinemaVideoCreditCost : s.pricing.videoCreditCost;
+      const cost = per5 * (opts.duration === "10s" ? 2 : 1) + (cast.length ? s.pricing.imageCreditCost : 0);
       // Images and video are paid features (owner 2026-12-21: weak free results would put people off Flex).
       if (!isAdminEmail(user.email) && (await planOf(user)).id === "free") throw new HttpError(403, "Şəkil və video yaratmaq ödənişli planlardadır. Planı yüksəldin: Ayarlar → Abunəlik.", "PAID_ONLY");
       const spend = await spendGeneration(user.id, cost, "video", prompt, {

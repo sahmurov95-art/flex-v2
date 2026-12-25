@@ -178,7 +178,13 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
     opts.mode === "image" ? t("placeholderImage") : opts.mode === "video" ? t("placeholderVideo") : opts.mode === "music" ? t("placeholderMusic") : hasMessages ? t("placeholderReply") : t("placeholder");
 
   const pricing = config?.pricing;
-  const videoCost = pricing ? (opts.videoEngine === "runway" ? pricing.runwayVideoCreditCost ?? pricing.videoCreditCost : pricing.videoCreditCost) : 0;
+  const videoCost = pricing
+    ? opts.videoEngine === "runway"
+      ? pricing.runwayVideoCreditCost ?? pricing.videoCreditCost
+      : opts.videoEngine === "cinema" || opts.videoEngine === "fast"
+        ? pricing.cinemaVideoCreditCost ?? pricing.videoCreditCost
+        : pricing.videoCreditCost
+    : 0;
 
   // Phones/tablets: '+' opens a Claude-style bottom sheet (photo tiles + the same menu); computers keep the popover.
   const compactPlus = isCompact();
@@ -376,7 +382,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
                   {config?.runwayVideo && (
                     <option value="runway">Runway Gen-4.5{pricing?.runwayVideoCreditCost ? ` · ${pricing.runwayVideoCreditCost}` : ` · ${t("strongest")}`}</option>
                   )}
-                  <option value="cinema">Cinema 1080p{pricing ? ` · ${pricing.videoCreditCost}` : ""}</option>
+                  <option value="cinema">Cinema 1080p{pricing ? ` · ${pricing.cinemaVideoCreditCost ?? pricing.videoCreditCost}` : ""}</option>
                   <option value="motion">Motion</option>
                   <option value="fast">Fast 720p</option>
                 </select>
