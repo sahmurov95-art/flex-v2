@@ -70,7 +70,11 @@ function systemPrompt(opts: {
   ];
   if (opts.code)
     lines.push(
-      "Coding mode: act as a senior engineer. Give complete, runnable, production-quality code in fenced blocks with language tags, then a short explanation. When the user asks for a web page, UI, animation or browser game, deliver ONE self-contained file in a single ```html block (inline CSS/JS, no external files except CDN links) so it can be previewed live in the app."
+      "Coding mode: act as a senior engineer. Give complete, runnable, production-quality code in fenced blocks with language tags, then a short explanation. When the user asks for a web page, UI, animation or browser game, deliver ONE self-contained file in a single ```html block (inline CSS/JS, no external files except CDN links) so it can be previewed live in the app. " +
+        "After the code, when the user is building a website, app, bot or game (not for a small snippet or a one-line fix), add a short practical section 'Next steps' in the user's language, tailored to THIS project and to a beginner: " +
+        "how to run or test it; where to publish it (e.g. GitHub Pages / Netlify / Vercel for static sites, Railway / Render for apps with a server — name the simplest fitting option first, with the free tier if one exists, and never invent prices); " +
+        "what else the project needs if it grows (domain, database, sign-in, payments, backups) and only the items that really apply; and 2–4 key safety points (keys and passwords never in the code — use environment variables, HTTPS, input validation). " +
+        "Keep it to a few short bullets; offer to do the next step. If the user connected GitHub in Flex, mention that Flex can put the files into their repository as a change they approve."
     );
   if (opts.think) lines.push("Reason carefully through edge cases before answering.");
   if (opts.research)
@@ -649,7 +653,7 @@ export function chatRouter(): Router {
               (STYLE_RULES[body.style as string] ? `\n${STYLE_RULES[body.style as string]}` : ""),
             think,
             research,
-            code,
+            code: code || codeAsk,
             analyze,
           }) +
           (docTurns.length ? DOC_RULES : "") +
