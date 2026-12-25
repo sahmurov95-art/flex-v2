@@ -7,7 +7,7 @@
  *
  * Safety: the game only ever runs inside <iframe sandbox="allow-scripts"> WITHOUT allow-same-origin (opaque origin —
  * no Flex cookies, token or storage) and with a CSP that blocks every network request (`secureGame`).
- * Price (owner 'nə çox baha, nə çox ucuz'): new game 15 credits (Opus ≈ $0.21 avg / $0.37 worst), change 5 credits
+ * Price (owner 'nə çox baha, nə çox ucuz'): new game 18 credits (was 15 until 2026-12-25; Opus ≈ $0.21 avg / $0.37 worst), change 6 credits (was 5)
  * (Sonnet patch ≈ $0.05 avg) — a credit brings ≥ $0.029 (Plus yearly after chat budget) → profit on average for both.
  * Fixing a crash the game itself reported is free (≤ 3 per game per day). Credits go through Creem moderation +
  * wallet exactly like images (spendGeneration), refunded on failure.
@@ -360,7 +360,7 @@ function view(g: GameRow) {
 export function gamesRouter(): Router {
   const r = express.Router();
   const limiter = rateLimit({ windowMs: 60_000, max: 8, key: (req) => `game:${(req as AuthedRequest).user?.id}` });
-  const costs = () => ({ create: Math.max(0, Math.round(getSettings().pricing.gameCreditCost ?? 15)), edit: Math.max(0, Math.round(getSettings().pricing.gameEditCreditCost ?? 5)) });
+  const costs = () => ({ create: Math.max(0, Math.round(getSettings().pricing.gameCreditCost ?? 18)), edit: Math.max(0, Math.round(getSettings().pricing.gameEditCreditCost ?? 6)) });
 
   r.get(
     "/games",

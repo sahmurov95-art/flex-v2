@@ -248,7 +248,7 @@ export function PlansSection() {
           <div className="cost-row">
             <span className="cost-name">{t("stPerGame")}</span>
             <span />
-            <span className="cost-val">{p.gameCreditCost} / {p.gameEditCreditCost ?? 5}</span>
+            <span className="cost-val">{p.gameCreditCost} / {p.gameEditCreditCost ?? 6}</span>
           </div>
         )}
       </div>

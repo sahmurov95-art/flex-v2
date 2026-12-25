@@ -43,7 +43,7 @@ export interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 30, runwayVideoCreditCost: 60, cinemaVideoCreditCost: 150, musicCreditCost: 20, gameCreditCost: 15, gameEditCreditCost: 5, pricingRev: 0 },
+  pricing: { starterFreeCredits: 0, imageCreditCost: 4, videoCreditCost: 30, runwayVideoCreditCost: 60, cinemaVideoCreditCost: 150, musicCreditCost: 20, gameCreditCost: 18, gameEditCreditCost: 6, pricingRev: 0 },
   engines: {
     imagePrimary: true,
     imageStudio: true,
@@ -98,6 +98,14 @@ export async function loadSettings(): Promise<void> {
   if (cache.pricing.pricingRev < 2) {
     if (cache.pricing.videoCreditCost === 75 || cache.pricing.videoCreditCost === 150) cache.pricing.videoCreditCost = 30;
     cache.pricing.pricingRev = 2;
+    migrated = true;
+  }
+  // 2026-12-25 evening (owner 'hansı qalxmalıdı qaldır'): games were the only thin margin (new game worst ≈ $0.37 vs
+  // 15 × $0.0255 = $0.38 on the cheapest credit) → 18 / 6. Once; prices the admin set by hand stay.
+  if (cache.pricing.pricingRev < 3) {
+    if (cache.pricing.gameCreditCost === 15) cache.pricing.gameCreditCost = 18;
+    if (cache.pricing.gameEditCreditCost === 5) cache.pricing.gameEditCreditCost = 6;
+    cache.pricing.pricingRev = 3;
     migrated = true;
   }
   if (migrated) await saveSettings({});
