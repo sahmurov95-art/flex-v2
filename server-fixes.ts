@@ -23,4 +23,6 @@ export const ERROR_FIXES: { key: string; match: string; note: string }[] = [
   { key: "2026-12-25-content-refusal", match: "prohibited content", note: "Xəta deyil: model istifadəçinin promptunu təhlükəsizlik qaydasına görə rədd edib, kreditlər qaytarılır. Artıq qeydə alınmır." },
   { key: "2026-12-25-content-refusal-fal", match: "content_policy_violation", note: "Xəta deyil: model istifadəçinin promptunu təhlükəsizlik qaydasına görə rədd edib, kreditlər qaytarılır. Artıq qeydə alınmır." },
   { key: "2026-12-25-invalid-state", match: "InvalidStateError", note: "iPhone-da səs rejimi dəyişəndə çıxan xəta — bütün dəyişikliklər indi qorunan bir funksiyadan keçir." },
+  { key: "2026-12-25-cast-length-msg", match: "(reading 'length')", note: "Personajlarım siyahısı bazadan düzgün oxunur (castRefs)." },
+  { key: "2026-12-25-lite-ffprobe", match: "lent-yüngül: ffprobe", note: "Disk dolu olanda yarımçıq yazılmış video faylı: indi belə fayl üçün orijinal oynayır və bir daha yoxlanmır." },
 ];

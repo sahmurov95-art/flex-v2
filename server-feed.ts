@@ -135,7 +135,12 @@ async function runLite(): Promise<void> {
           continue;
         }
         const raw = await mediaBytesOfUrl(job.url);
-        if (!raw) continue;
+        // An empty / cut-off file (e.g. written while the DB disk was full on 2026-12-23) can't be read by ffprobe:
+        // keep playing the original and never retry it (was Admin → Xətalar 'lent-yüngül: ffprobe: Command failed').
+        if (!raw || raw.length < 4096) {
+          await q(`update showcase set lite_url = coalesce(lite_url, $2), smooth = 2 where id = $1`, [job.id, job.url]);
+          continue;
+        }
         let smooth: Buffer | null = null;
         if (canSmooth) {
           smooth = await smoothVideo(job.url).catch((err) => {
@@ -164,7 +169,10 @@ async function runLite(): Promise<void> {
         const oldId = prev?.lite_url && prev.lite_url !== liteUrl && prev.lite_url !== job.url ? /\/api\/media\/([0-9a-f-]{36})/.exec(prev.lite_url)?.[1] : null;
         if (oldId) await deleteMedia(oldId, "and not exists (select 1 from showcase where media_url = $2 or lite_url = $2)", [prev!.lite_url]).catch(() => {});
       } catch (err) {
-        recordError("lent-yüngül", err); // the original keeps playing
+        if (/ffprobe|Invalid data found|moov atom not found/i.test(String((err as Error)?.message ?? err))) {
+          // unreadable source file: the original keeps playing, don't try this clip again
+          await q(`update showcase set lite_url = coalesce(lite_url, $2), smooth = 2 where id = $1`, [job.id, job.url]).catch(() => {});
+        } else recordError("lent-yüngül", err); // the original keeps playing
       }
     }
   } finally {
