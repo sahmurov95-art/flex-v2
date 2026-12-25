@@ -9,5 +9,5 @@ export const LEGAL = {
   email: "sahmurov95@gmail.com", // ← dəstək / məxfilik üçün e-poçt
   whatsapp: "+994 55 222 16 86", // ← Flex-in WhatsApp nömrəsi. Boş qoysanız, heç yerdə göstərilmir.
   site: "https://flexmind.app",
-  updated: { az: "8 dekabr 2026", en: "8 December 2026" },
+  updated: { az: "25 dekabr 2026", en: "25 December 2026" },
 };
