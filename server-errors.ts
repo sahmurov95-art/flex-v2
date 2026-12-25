@@ -46,7 +46,7 @@ export async function storeError(e: { source: "server" | "client"; message: stri
     const stack = redact(e.stack ?? "", 2000);
     const fp = fingerprintOf(e.source, message, stack);
     const prev = await one<{ resolved: boolean }>("select resolved from error_reports where fingerprint = $1", [fp]);
-    const row = await one<{ count: number; resolved: boolean; inserted: boolean }>(
+    const row = await one<{ id: string; count: number; resolved: boolean; inserted: boolean; last_notified: string | null }>(
       `insert into error_reports (fingerprint, source, message, stack, url, user_agent, user_id)
        values ($1, $2, $3, $4, $5, $6, $7)
        on conflict (fingerprint) do update set
@@ -55,14 +55,21 @@ export async function storeError(e: { source: "server" | "client"; message: stri
          last_seen = now(), url = excluded.url, user_agent = excluded.user_agent, user_id = excluded.user_id,
          reopened = error_reports.reopened + case when error_reports.resolved then 1 else 0 end,
          resolved = false, resolved_by = null, resolved_at = null
-       returning count, (xmax = 0) as inserted, resolved`,
+       returning id, count, (xmax = 0) as inserted, resolved, last_notified`,
       [fp, e.source, message, stack, redact((e.url ?? "").replace(/[?#].*$/, ""), 300), (e.ua ?? "").slice(0, 200), e.userId ?? null]
     );
     // First time we see this kind of error (or it came back after "resolved"): tell the admin.
     const back = Boolean(prev?.resolved);
-    if (row && (row.inserted || back || row.count === 10 || row.count === 100)) {
-      const title = row.inserted ? `Yeni xəta (${e.source === "client" ? "sayt" : "server"})` : back ? "Düzəlmiş xəta yenidən çıxdı" : `Xəta təkrarlanır: ${row.count} dəfə`;
-      for (const id of await admins()) void notify(id, title, message.slice(0, 140), "/#/settings/errors");
+    // New kind, a fixed one coming back, 10th/100th time — and any repeat once the last notice is ≥ 6 h old
+    // (owner 2026-12-25 'hər hansı bir xətada bildiriş'; every single repeat would flood the phone).
+    const stale = !row?.last_notified || Date.now() - new Date(row.last_notified).getTime() > 6 * 3600_000;
+    if (row && (row.inserted || back || row.count === 10 || row.count === 100 || stale)) {
+      const { notifyOn } = await import("./server-adminnotify.ts");
+      if (await notifyOn("error")) {
+        const title = row.inserted ? `Yeni xəta (${e.source === "client" ? "sayt" : "server"})` : back ? "Düzəlmiş xəta yenidən çıxdı" : `Xəta təkrarlanır: ${row.count} dəfə`;
+        for (const id of await admins()) void notify(id, title, message.slice(0, 140), "/#/settings/errors");
+        await q("update error_reports set last_notified = now() where id = $1", [row.id]);
+      }
     }
   } catch {
     /* never let error tracking break anything */

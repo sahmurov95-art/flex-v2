@@ -448,7 +448,16 @@ export function creemWebhookRouter(h: {
       else if (ev.eventType === "subscription.canceled" || ev.eventType === "subscription.scheduled_cancel") {
         // The plan still runs until plan_until; the billing page now says 'cancelled, ends on …' instead of 'next payment'.
         const subId = String(o.id ?? "");
-        if (subId) await q("update users set plan_canceled = true where plan_sub_id = $1", [subId]);
+        if (subId) {
+          const u = await one<{ email: string; plan: string; plan_until: string | null }>(
+            "update users set plan_canceled = true where plan_sub_id = $1 and not coalesce(plan_canceled, false) returning email, plan, plan_until",
+            [subId]
+          );
+          if (u) {
+            const { notifyAdmins } = await import("./server-adminnotify.ts");
+            void notifyAdmins("🚪 Abunə ləğv edildi", `${u.email} · ${u.plan}${u.plan_until ? ` · ${new Date(u.plan_until).toISOString().slice(0, 10)} tarixinə qədər işləyir` : ""}`, "/#/settings/finance", "cancel");
+          }
+        }
       }
       // subscription.expired: nothing to do now — the plan simply runs until plan_until.
       res.json({ ok: true });

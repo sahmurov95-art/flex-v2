@@ -11,7 +11,7 @@
  *  (Paddle rejected Flex and crypto was dropped — both removed on 2026-12-10.)
  */
 import { enabledPartnerModels } from "./server-providers.ts";
-import { notifySale } from "./server-adminnotify.ts";
+import { notifyAdmins, notifyRefund, notifySale } from "./server-adminnotify.ts";
 import express from "express";
 import type { Request, Response, Router } from "express";
 import { config, isAdminEmail } from "./server-config.ts";
@@ -461,7 +461,8 @@ export async function recordPayment(p: {
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (provider, provider_ref) do nothing returning id`,
     [p.userId, p.provider, p.ref, p.kind, p.item, p.amountCents, p.currency, p.feeCents ?? null, p.taxCents ?? null, p.earningsCents ?? null]
   );
-  if (row && p.amountCents > 0) void notifySale(p); // 💰 phone notification for the owner (refunds/disputes are negative rows)
+  if (row && p.amountCents > 0) void notifySale(p); // 💰 phone notification for the owner
+  if (row && p.amountCents < 0) void notifyRefund(p); // 💸 refund / ⚠️ chargeback
   return Boolean(row); // false = already processed (webhook retry)
 }
 
@@ -530,6 +531,7 @@ export async function maybeAutoTopup(userId: string): Promise<void> {
       const err = r.code || `status ${r.status}`;
       await q("update users set auto_topup = jsonb_set(coalesce(auto_topup, '{}'::jsonb), '{on}', 'false'), auto_topup_err = $2 where id = $1", [userId, err]);
       void notify(userId, "Avtomatik artırma dayandı", "Kartdan ödəniş alınmadı. Ayarlar → Kreditlər bölməsinə baxın.", "/#/settings/credits").catch(() => {});
+      void notifyAdmins("🔁 Avtomatik artırma alınmadı", `Müştərinin kartından ödəniş keçmədi (${err}) — onun üçün söndürüldü.`, "/#/settings/finance", "topup");
       console.warn(`[billing] auto top-up ${userId} → ${err}`);
     }
   } catch (e) {
@@ -792,6 +794,7 @@ export function billingRouter(): Router {
             throw new HttpError(502, "Planı dəyişmək alınmadı. Bir az sonra yenidən cəhd edin və ya dəstəyə yazın.", "UPGRADE_FAILED");
           }
           await grantPlan(req.user!.id, item as PlanId, new Date(me!.plan_until!), { provider: "creem", period, subId: me!.plan_sub_id, addCredits: false });
+          void notifyAdmins(`⬆️ Plan dəyişdi: ${me!.plan} → ${item}`, `${req.user!.email} · ${period === "year" ? "illik" : "aylıq"}`, "/#/settings/finance", "upgrade");
           return void res.json({ upgraded: true });
         }
       }

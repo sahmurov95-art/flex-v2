@@ -469,7 +469,7 @@ export function feedRouter(): Router {
         );
         if (c) {
           if (c.n >= 3) await q(`update showcase set comments = greatest(0, comments - 1) where message_id = $1`, [c.message_id]);
-          void notifyAdmins("Rəy şikayəti", c.text.slice(0, 80), "/#/explore");
+          void notifyAdmins("Rəy şikayəti", c.text.slice(0, 80), "/#/explore", "feed");
         }
       }
       res.json({ ok: true });
@@ -598,7 +598,7 @@ export function feedRouter(): Router {
       if (ok.length) {
         const n = (await one<{ n: number }>(`select count(*)::int as n from feed_video_reports where message_id = $1`, [req.params.messageId]))?.n ?? 0;
         if (n >= 3) await q(`update showcase set status = 'hidden' where message_id = $1 and status = 'live' and owner_id is not null`, [req.params.messageId]);
-        void notifyAdmins(n >= 3 ? "Lent: video gizlədildi (3 şikayət)" : "Lent: video şikayəti", `${n} şikayət`, "/#/explore");
+        void notifyAdmins(n >= 3 ? "Lent: video gizlədildi (3 şikayət)" : "Lent: video şikayəti", `${n} şikayət`, "/#/explore", "feed");
       }
       res.json({ ok: true });
     })

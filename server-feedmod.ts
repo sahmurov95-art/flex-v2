@@ -82,7 +82,7 @@ export async function moderatePost(messageId: string): Promise<{ status: string;
     `update showcase set status = $2, meta = meta || jsonb_build_object('moderation', jsonb_build_object('verdict', $3::text, 'reasons', $4::jsonb, 'at', now())) where message_id = $1`,
     [messageId, status, verdict, JSON.stringify(reasons)]
   );
-  if (status === "pending") void notifyAdmins("Lent: yoxlama lazımdır", reasons.join(", ").slice(0, 90) || post.prompt.slice(0, 80), "/#/explore");
+  if (status === "pending") void notifyAdmins("Lent: yoxlama lazımdır", reasons.join(", ").slice(0, 90) || post.prompt.slice(0, 80), "/#/explore", "feed");
   return { status, verdict, reasons };
 }
 

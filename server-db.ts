@@ -339,6 +339,7 @@ alter table error_reports add column if not exists resolved_by text;
 alter table error_reports add column if not exists resolved_at timestamptz;
 alter table error_reports add column if not exists fix_note text;
 alter table error_reports add column if not exists reopened integer not null default 0;
+alter table error_reports add column if not exists last_notified timestamptz;
 
 create table if not exists teams (
   id         uuid primary key default gen_random_uuid(),

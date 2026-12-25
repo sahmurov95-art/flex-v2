@@ -11,6 +11,8 @@ import { systemReport } from "./server-system.ts";
 import { costReport, freeUsersMonthCostUsd, markPaid, paymentAlerts, saveCostSettings } from "./server-costs.ts";
 import { getBilling } from "./server-billing.ts";
 import { grantTestCredits } from "./server-creem.ts";
+import { notifyPrefs, setNotifyPrefs } from "./server-adminnotify.ts";
+import { notify } from "./server-push.ts";
 
 export function adminRouter(): Router {
   const r = express.Router();
@@ -215,6 +217,30 @@ export function adminRouter(): Router {
       const out = await grantTestCredits(req.user!.id, 20);
       if (!out.ok) throw new HttpError(502, `Creem: ${out.error}`);
       res.json(out);
+    })
+  );
+
+  // Owner phone notices: which kinds are on, how many of the admin's devices get pushes, and a test push.
+  r.get(
+    "/notify-prefs",
+    ah(async (req, res) => {
+      const [{ n }] = await q<{ n: number }>("select count(*)::int as n from push_subscriptions where user_id = $1", [req.user!.id]);
+      res.json({ prefs: await notifyPrefs(), devices: n });
+    })
+  );
+  r.put(
+    "/notify-prefs",
+    ah(async (req, res) => {
+      await setNotifyPrefs((req.body?.prefs ?? {}) as Record<string, boolean>);
+      res.json({ prefs: await notifyPrefs() });
+    })
+  );
+  r.post(
+    "/notify-test",
+    ah(async (req, res) => {
+      await notify(req.user!.id, "✅ Flex bildirişi işləyir", "Satış, qeydiyyat, xəta və digər bildirişlər bu telefona gələcək.", "/#/settings/admin");
+      const [{ n }] = await q<{ n: number }>("select count(*)::int as n from push_subscriptions where user_id = $1", [req.user!.id]);
+      res.json({ devices: n });
     })
   );
 

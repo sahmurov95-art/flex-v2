@@ -17,8 +17,32 @@ async function adminIds(): Promise<string[]> {
   return (await q<{ id: string }>("select id from users where lower(email) = any($1)", [config.adminEmails])).map((r) => r.id);
 }
 
-export async function notifyAdmins(title: string, body: string, url = "/#/settings/admin"): Promise<void> {
+/**
+ * Every owner notice has a type; Admin → Bu gün → 'Bildirişlər' switches each one (settings 'admin_notify_prefs',
+ * all ON by default — owner 2026-12-25 'hər bir şeydə Flex mənə bildiriş göndərsin').
+ */
+export const NOTIFY_TYPES = ["sale", "refund", "cancel", "upgrade", "topup", "signup", "error", "support", "feed", "dues", "summary", "tax"] as const;
+export type NotifyType = (typeof NOTIFY_TYPES)[number];
+let prefsCache: { at: number; v: Partial<Record<NotifyType, boolean>> } | null = null;
+export async function notifyPrefs(): Promise<Record<NotifyType, boolean>> {
+  if (!prefsCache || Date.now() - prefsCache.at > 60_000) {
+    const row = await one<{ value: Partial<Record<NotifyType, boolean>> }>("select value from settings where key = 'admin_notify_prefs'").catch(() => null);
+    prefsCache = { at: Date.now(), v: row?.value ?? {} };
+  }
+  return Object.fromEntries(NOTIFY_TYPES.map((t) => [t, prefsCache!.v[t] !== false])) as Record<NotifyType, boolean>;
+}
+export async function setNotifyPrefs(v: Partial<Record<NotifyType, boolean>>): Promise<void> {
+  const clean = Object.fromEntries(NOTIFY_TYPES.filter((t) => typeof v[t] === "boolean").map((t) => [t, v[t]]));
+  await q(`insert into settings (key, value) values ('admin_notify_prefs', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify(clean)]);
+  prefsCache = null;
+}
+export async function notifyOn(type: NotifyType): Promise<boolean> {
+  return (await notifyPrefs())[type];
+}
+
+export async function notifyAdmins(title: string, body: string, url = "/#/settings/admin", type?: NotifyType): Promise<void> {
   try {
+    if (type && !(await notifyOn(type))) return;
     for (const id of await adminIds()) void notify(id, title, body, url);
   } catch (e) {
     console.warn("[admin-notify]", (e as Error).message);
@@ -38,7 +62,23 @@ export async function notifySale(p: { userId: string | null; provider: string; k
     if (config.adminEmails.length === 0) return;
     const u = p.userId ? await one<{ email: string }>("select email from users where id = $1", [p.userId]) : null;
     const what = p.kind === "pack" ? `${p.item.replace(/^c/, "")} kredit paketi` : ITEM[p.item] ?? p.item;
-    await notifyAdmins(`💰 Yeni satış — ${money(p.amountCents, p.currency)}`, `${what}${u ? ` · ${u.email}` : ""} · ${p.provider}`, "/#/settings/finance");
+    await notifyAdmins(`💰 Yeni satış — ${money(p.amountCents, p.currency)}`, `${what}${u ? ` · ${u.email}` : ""} · ${p.provider}${p.kind === "pack" && /^auto:/.test(String((p as { ref?: string }).ref ?? "")) ? " · avtomatik artırma" : ""}`, "/#/settings/finance", "sale");
+  } catch (e) {
+    console.warn("[admin-notify] sale:", (e as Error).message);
+  }
+}
+
+/** 💸 Refund / ⚠️ chargeback (negative payments row). */
+export async function notifyRefund(p: { userId: string | null; kind: string; item: string; amountCents: number; currency: string }) {
+  try {
+    const u = p.userId ? await one<{ email: string }>("select email from users where id = $1", [p.userId]) : null;
+    const dispute = p.kind === "dispute";
+    await notifyAdmins(
+      `${dispute ? "⚠️ Chargeback" : "💸 Geri ödəmə"} — ${money(Math.abs(p.amountCents), p.currency)}`,
+      `${ITEM[p.item] ?? p.item}${u ? ` · ${u.email}` : ""} · plan bağlandı${dispute ? " · Creem panelində cavab ver" : ""}`,
+      "/#/settings/finance",
+      "refund"
+    );
   } catch (e) {
     console.warn("[admin-notify] sale:", (e as Error).message);
   }
@@ -69,7 +109,8 @@ async function checkTax(s: State) {
   await notifyAdmins(
     `🧾 Vergi bəyannaməsi — ${q}-ci rüb (${when})`,
     `Gəlir ${rep.tax.baseAzn.toFixed(2)} ₼ · vergi ≈ ${rep.tax.totalAzn.toFixed(2)} ₼ · son tarix 20.${String(m).padStart(2, "0")}.${y}`,
-    "/#/settings/finance"
+    "/#/settings/finance",
+    "tax"
   );
 }
 
@@ -96,8 +137,8 @@ async function checkNewUsers(s: State) {
   if (!rows.length) return;
   s.usersSince = new Date(rows[rows.length - 1].created_at).toISOString();
   const today = Number((await one<{ n: string }>("select count(*)::text as n from users where created_at >= (date_trunc('day', now() + interval '4 hours') - interval '4 hours')"))?.n ?? 0);
-  if (rows.length === 1) await notifyAdmins(`👤 Yeni istifadəçi (bu gün ${today})`, rows[0].email, "/#/settings/admin");
-  else await notifyAdmins(`👤 ${rows.length} yeni istifadəçi (bu gün ${today})`, rows.slice(0, 4).map((r) => r.email).join(", ") + (rows.length > 4 ? " …" : ""), "/#/settings/admin");
+  if (rows.length === 1) await notifyAdmins(`👤 Yeni istifadəçi (bu gün ${today})`, rows[0].email, "/#/settings/admin", "signup");
+  else await notifyAdmins(`👤 ${rows.length} yeni istifadəçi (bu gün ${today})`, rows.slice(0, 4).map((r) => r.email).join(", ") + (rows.length > 4 ? " …" : ""), "/#/settings/admin", "signup");
 }
 
 // ---- 🔔 service payments due --------------------------------------------------------------------
@@ -113,7 +154,7 @@ async function checkDue(s: State) {
     if (s.dueSent[a.id] === key) continue;
     s.dueSent[a.id] = key;
     const when = a.days > 1 ? `${a.days} gün sonra` : a.days === 1 ? "sabah" : a.days === 0 ? "bu gün" : `${-a.days} gün gecikib`;
-    await notifyAdmins(`🔔 ${a.name}: $${a.amount} — ${when}`, a.method === "none" ? "Ödəniş üsulu qoşulmayıb — əllə ödə." : "Kartda kifayət qədər pul olsun.", "/#/settings/costs");
+    await notifyAdmins(`🔔 ${a.name}: $${a.amount} — ${when}`, a.method === "none" ? "Ödəniş üsulu qoşulmayıb — əllə ödə." : "Kartda kifayət qədər pul olsun.", "/#/settings/costs", "dues");
   }
 }
 
@@ -149,7 +190,7 @@ async function morningDigest(s: State) {
     `AI xərci: $${cost.total.toFixed(2)}`,
   ];
   if (Number(inbox?.n ?? 0)) parts.push(`Cavabsız müraciət: ${inbox!.n}`);
-  await notifyAdmins("📊 Dünənki xülasə", parts.join(" · "), "/#/settings/admin");
+  await notifyAdmins("📊 Dünənki xülasə", parts.join(" · "), "/#/settings/admin", "summary");
 }
 
 // ---- scheduler ----------------------------------------------------------------------------------

@@ -3633,3 +3633,13 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .err-item .inbox-meta { flex-wrap: nowrap; }
 .err-item .inbox-meta > span:not(.badge) { min-width: 0; white-space: normal; }
 .err-item .inbox-meta > .icon-btn { flex-shrink: 0; }
+
+/* Admin → Bu gün → Bildirişlər */
+.an-card { margin-top: 22px; }
+.an-list { margin-top: 10px; }
+.an-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.an-row:last-child { border-bottom: 0; }
+.an-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.an-text b { font-size: 14px; font-weight: 600; }
+.an-text span { font-size: 12.5px; color: var(--text-3); line-height: 1.35; }
+.an-row .switch { flex-shrink: 0; }

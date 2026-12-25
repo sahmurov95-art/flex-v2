@@ -1,3 +1,4 @@
+import { AdminNotify } from "./ui-AdminNotify";
 import { deliverFile } from "./lib-files";
 import { useEffect, useState } from "react";
 import { api, session } from "./lib-api";
@@ -114,6 +115,7 @@ export function AdminToday({ newToday, users, stats = {}, onNavigate }: { newTod
         {saving ? <span className="spinner xs" /> : "⬇︎"} Söhbət nüsxəsini yüklə
       </button>
       <p className="growth-note">Söhbətlər, layihələr və fayllar — şifrələnmiş (yalnız Railway-dəki BACKUP_KEY ilə açılır). Hər bazar ertəsi ~03:00 admin e-poçtuna da göndərilir. Şəkil və videolar daxil deyil.</p>
+      <AdminNotify />
     </div>
   );
 }

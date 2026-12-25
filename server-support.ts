@@ -23,6 +23,7 @@ import { notify } from "./server-push.ts";
 /** Phone notification to every admin about a new message (opens Admin → Müraciətlər). */
 async function pingAdmins(email: string, message: string, source = "flex") {
   if (!config.adminEmails.length) return;
+  if (!(await (await import("./server-adminnotify.ts")).notifyOn("support"))) return;
   const admins = await q<{ id: string }>("select id from users where lower(email) = any($1)", [config.adminEmails]);
   const unread = await supportUnread();
   const tag = source === "viviinn" ? " — Viviinn" : "";
