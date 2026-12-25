@@ -80,6 +80,7 @@ ${P} səhv, natamam və ya köhnəlmiş məlumat verə bilər. Nəticələr tibb
 
 ## 7. Qadağan olunan istifadə
 ${P}-dən qanunsuz, zərərli və ya başqalarının hüquqlarını pozan məqsədlər üçün istifadə etmək olmaz. Tam siyahı: [Qəbuledilən istifadə qaydaları](/acceptable-use). Həmçinin aşağıdakılar qadağandır:
+- istənilən cinsi açıq-saçıq, pornoqrafik və ya NSFW məzmun (mətn, şəkil, video, səs) yaratmaq;
 - limitləri, təhlükəsizlik və ya ödəniş mexanizmlərini aşmağa cəhd etmək;
 - xidməti avtomatik vasitələrlə kütləvi şəkildə yükləmək (icazəsiz skreypinq);
 - xidməti və ya modelləri tərsinə mühəndislik etmək;
@@ -169,6 +170,7 @@ ${P} can be wrong, incomplete or out of date. Output is not medical, legal, fina
 
 ## 7. Prohibited use
 Do not use ${P} for unlawful or harmful purposes, or in ways that violate others' rights. The full list is in the [Acceptable Use Policy](/acceptable-use). You also must not:
+- generate any sexually explicit, pornographic or NSFW content (text, images, video or audio);
 - try to get around limits, safety measures or payment mechanisms;
 - bulk-download the service with automated tools (unauthorized scraping);
 - reverse engineer the service or its models;
@@ -474,6 +476,10 @@ const acceptableUse: LegalDoc = {
 - Yetkinlik yaşına çatmayanları cinsi xarakterli və ya istismara yönəlmiş şəkildə təsvir edən **istənilən məzmun mütləq qadağandır**.
 - Belə hallar barədə səlahiyyətli orqanlara məlumat verilir.
 
+## Cinsi və yetkinlər üçün (NSFW) məzmun
+- **İstənilən cinsi açıq-saçıq, pornoqrafik və ya NSFW məzmunun yaradılması qadağandır** — mətn, şəkil, video, səs və ya oyun formasında, real və ya uydurma şəxslərlə, istənilən yaşda.
+- Çılpaqlıq, cinsi aktlar və ya cinsi məqsədli təsvirlər istəyən sorğular avtomatik moderasiya ilə rədd edilir; təkrar cəhdlər hesabın bağlanmasına səbəb olur.
+
 ## Başqalarına zərər
 - Təhqir, hədə, təqib, nifrət nitqi, ayrı-seçkilik.
 - Real şəxslərin razılığı olmadan intim, alçaldıcı və ya aldadıcı təsvirlərini (deepfake) yaratmaq.
@@ -511,6 +517,10 @@ Qaydaların pozulduğunu görsəniz, **${E}** ünvanına yazın.`,
 ## Child safety
 - **Any content that sexualizes or exploits minors is strictly prohibited.**
 - We report such cases to the authorities.
+
+## Sexual and adult (NSFW) content
+- **Generating any sexually explicit, pornographic or NSFW content is prohibited** — as text, images, video, audio or games, with real or fictional people, of any age.
+- Prompts asking for nudity, sexual acts or sexualized imagery are refused by automated moderation; repeated attempts lead to account closure.
 
 ## Harming others
 - Harassment, threats, stalking, hate speech and discrimination.
