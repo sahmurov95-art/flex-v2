@@ -3630,3 +3630,6 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .badge.err-back { background: rgba(255,159,10,.18); color: #ff9f0a; }
 .err-note { margin: 6px 0 0; font-size: 13px; color: #34c759; }
 .err-item.done .err-msg { opacity: .75; }
+.err-item .inbox-meta { flex-wrap: nowrap; }
+.err-item .inbox-meta > span:not(.badge) { min-width: 0; white-space: normal; }
+.err-item .inbox-meta > .icon-btn { flex-shrink: 0; }

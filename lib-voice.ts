@@ -1,3 +1,4 @@
+import { setAudioSessionType } from "./lib-sound";
 import { localizeServer } from "./lib-i18n";
 // Real-time voice: mic -> 16 kHz PCM16 -> server WebSocket -> Gemini Live -> 24 kHz PCM16 -> speakers.
 
@@ -474,10 +475,5 @@ export function setVoiceName(v: string) {
 
 /** Safari 17+ page audio session (no-op elsewhere). */
 function setAudioSession(type: "auto" | "ambient") {
-  try {
-    const nav = navigator as unknown as { audioSession?: { type: string } };
-    if (nav.audioSession) nav.audioSession.type = type;
-  } catch {
-    /* not supported */
-  }
+  setAudioSessionType(type);
 }

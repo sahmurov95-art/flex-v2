@@ -59,17 +59,33 @@ export const onSoundChange = (fn: () => void) => (listeners.add(fn), () => void 
 // ---------------------------------------------------------------------------
 
 let ctx: AudioContext | null = null;
+/**
+ * Safari's page audio session. Setting .type can throw InvalidStateError on iPhone (audio/mic busy, page hidden)
+ * — that crashed taps and filled Admin → Xətalar ('InvalidStateError: The object is in an invalid state.').
+ * EVERY change of the session goes through here.
+ */
+export function setAudioSessionType(type: "auto" | "ambient" | "playback" | "play-and-record"): void {
+  try {
+    const nav = navigator as unknown as { audioSession?: { type: string } };
+    if (nav.audioSession && nav.audioSession.type !== type) nav.audioSession.type = type;
+  } catch {
+    /* unsupported or busy — keep the current session */
+  }
+}
 function audio(): AudioContext | null {
   if (typeof window === "undefined") return null;
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
   if (!ctx) {
     // iOS 17+: respect the silent switch and mix with music instead of stopping it.
-    const nav = navigator as unknown as { audioSession?: { type: string } };
-    if (nav.audioSession) nav.audioSession.type = "ambient";
-    ctx = new AC();
+    setAudioSessionType("ambient");
+    try {
+      ctx = new AC();
+    } catch {
+      return null;
+    }
   }
-  if (ctx.state === "suspended") void ctx.resume();
+  if (ctx.state === "suspended") ctx.resume().catch(() => {}); // a rejected resume() was an unhandled InvalidStateError
   return ctx;
 }
 /**
@@ -78,13 +94,7 @@ function audio(): AudioContext | null {
  * (like YouTube/TikTok: plays even in silent mode), and back afterwards.
  */
 export function mediaAudio(on: boolean) {
-  const nav = navigator as unknown as { audioSession?: { type: string } };
-  if (!nav.audioSession) return;
-  try {
-    nav.audioSession.type = on ? "playback" : ctx ? "ambient" : "auto";
-  } catch {
-    /* older Safari */
-  }
+  setAudioSessionType(on ? "playback" : ctx ? "ambient" : "auto");
 }
 // Unlock on the first touch (iOS needs a user gesture).
 if (typeof window !== "undefined") {

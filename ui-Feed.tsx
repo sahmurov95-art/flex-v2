@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./lib-api";
 import { copyText, haptic } from "./lib-ux";
-import { mediaAudio } from "./lib-sound";
+import { mediaAudio, setAudioSessionType } from "./lib-sound";
 import { useApp } from "./state";
 import { FlexMark } from "./ui-Logo";
 import { IconArrowUp, IconBookmark, IconChat, IconMic, IconFlag, IconHeart, IconPencil, IconPlay, IconShare, IconSparkle, IconTrash, IconVolume, IconVolumeOff, IconX } from "./ui-Icons";
@@ -977,13 +977,13 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
   const [arming, setArming] = useState(false);
   const startRec = async () => {
     if (rec || busy || arming) return;
-    const sess0 = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+
     // ROOT CAUSE (owner 2026-12-22 'mikrofona basıram effektsizdi'): the Feed sets Safari's audio session to
     // 'playback' (sound with the silent switch on) — in that mode iPhone does not give the microphone.
     // Switch to play-and-record BEFORE asking for the mic.
-    if (sess0) sess0.type = "play-and-record";
+    setAudioSessionType("play-and-record");
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      if (sess0) sess0.type = "playback";
+      setAudioSessionType("playback");
       return toast(t("feedMicUnsupported"));
     }
     setArming(true);
@@ -994,8 +994,7 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
       const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((x) => MediaRecorder.isTypeSupported?.(x)) ?? "";
       const mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 48000 } : undefined);
       const st = { mr, stream, chunks: [] as Blob[], send: false, timer: 0 };
-      const sess = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-      if (sess) sess.type = "play-and-record";
+      setAudioSessionType("play-and-record");
       recRef.current = st;
       window.dispatchEvent(new CustomEvent("flex:feed-rec", { detail: true })); // the video goes quiet while you speak
       mr.ondataavailable = (e) => e.data.size && st.chunks.push(e.data);
@@ -1003,8 +1002,7 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
         window.clearInterval(st.timer);
         stopTracks();
         window.dispatchEvent(new CustomEvent("flex:feed-rec", { detail: false }));
-        const sess2 = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-        if (sess2) sess2.type = "playback";
+        setAudioSessionType("playback");
         const started = rec?.start ?? Date.now();
         const secs = Math.max(1, Math.min(60, Math.round((Date.now() - (startedAt.current || started)) / 1000)));
         setRec(null);
@@ -1035,7 +1033,7 @@ function Comments({ messageId, onClose, onCount }: { messageId: string; onClose:
     } catch (e) {
       setArming(false);
       stopTracks();
-      if (sess0) sess0.type = "playback";
+      setAudioSessionType("playback");
       const name = (e as { name?: string })?.name ?? "";
       toast(name === "NotAllowedError" || name === "SecurityError" ? t("feedMicDenied") : `${t("feedMicUnsupported")}${name ? ` (${name})` : ""}`);
     }

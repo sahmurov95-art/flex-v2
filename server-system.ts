@@ -15,6 +15,7 @@ const startedAt = Date.now();
 const recentErrors: { t: string; where: string; message: string }[] = [];
 
 /** Keeps the last 20 server errors (redacted) for the admin panel. */
+const CONTENT_REFUSAL = /prohibited content|content_policy_violation|flagged by a content checker|blocked due to (?:safety|content)/i;
 export function recordError(where: string, err: unknown): void {
   const message = errorText(err)
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
@@ -22,6 +23,8 @@ export function recordError(where: string, err: unknown): void {
     .slice(0, 240);
   recentErrors.unshift({ t: new Date().toISOString(), where, message });
   if (recentErrors.length > 20) recentErrors.length = 20;
+  // A model refusing a user's prompt (safety filter) is not a bug — the user already sees the refusal; don't fill Admin → Xətalar.
+  if (CONTENT_REFUSAL.test(message)) return;
   void import("./server-errors.ts").then((m) =>
     m.storeError({ source: "server", message: `${where}: ${message}`, stack: err instanceof Error ? err.stack ?? "" : "" })
   );

@@ -82,7 +82,7 @@ export function errorsRouter(): Router {
       const message = typeof b.message === "string" ? b.message : "";
       if (!message) throw new HttpError(400, "message required");
       // Noise from browser extensions / cancelled requests is not ours.
-      if (/ResizeObserver loop|Script error\.?$|chrome-extension:|moz-extension:|AbortError|Load failed|NetworkError/i.test(`${message} ${b.stack ?? ""}`))
+      if (/ResizeObserver loop|Script error\.?$|chrome-extension:|moz-extension:|AbortError|Load failed|NetworkError|Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(`${message} ${b.stack ?? ""}`))
         return void res.status(204).end();
       const header = req.headers.authorization || "";
       const user = header.startsWith("Bearer ") ? await userFromToken(header.slice(7).trim()).catch(() => null) : null;
