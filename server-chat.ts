@@ -93,7 +93,7 @@ const STYLE_RULES: Record<string, string> = {
 
 /** A request for code or a website (az / tr / en) — routed to the strongest coding model on paid plans. */
 const CODE_INTENT =
-  /```|\bkod\w*|\bcode\b|\bcoding\b|\bpro[gq]ram(?:la|ç|ı|i)\w*|\bpro[gq]ram\s+(?:yaz|düzəlt|yarat|qur|yap)\w*|\bscript\b|\bhtml\b|\bcss\b|\bjavascript\b|\btypescript\b|\bpython\b|\breact\b|\bnext\.?js\b|\bnode\.?js\b|\bsql\b|\bdebug\w*|\bbugs?(?![a-zA-ZğüşıöçəĞÜŞİÖÇƏ])|\balgoritm\w*|\balgorithm\w*|\bapi\b|(?:veb\s*)?sayt\w*\s+(?:düzəlt|yığ|yarat|qur|hazırla|yaz)\w*|(?:web\s*)?site(?:si)?\s+(?:yap|oluştur|kur|hazırla)\w*|(?:build|make|create|code)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:website|web\s*site|landing\s*page|web\s*app|app)\b|\bwebsite\b|\blanding\s*page\b/i;
+  /```|\bkod\w*|\bcode\b|\bcoding\b|\bpro[gq]ram(?:la|ç|ı|i)\w*|\bpro[gq]ram\s+(?:yaz|düzəlt|yarat|qur|yap)\w*|\bscript\b|\bhtml\b|\bcss\b|\bjavascript\b|\btypescript\b|\bpython\b|\breact\b|\bnext\.?js\b|\bnode\.?js\b|\bsql\b|\bdebug\w*|\bbugs?(?![a-zA-ZğüşıöçəĞÜŞİÖÇƏ])|\balgoritm\w*|\balgorithm\w*|\bapi\b|(?:veb\s*)?sayt\w*\s+(?:düzəlt|yığ|yarat|qur|hazırla|yaz)\w*|(?:web\s*)?site(?:si)?\s+(?:yap|oluştur|kur|hazırla)\w*|(?:build|make|create|code)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:website|web\s*site|landing\s*page|web\s*app|app)\b|\bwebsite\b|\blanding\s*page\b|\b(?:telegram\s+|whatsapp\s+|discord\s+|chat\s*)?bot\w*\s+(?:yaz|düzəlt|yarat|qur|hazırla|yığ|yap|oluştur|kur|write|build|make|create)\w*|(?:write|build|make|create)\s+(?:me\s+)?(?:a\s+)?(?:telegram\s+|discord\s+|chat\s*)?bot\b|\b(?:mobil\s+)?(?:tətbiq|uygulama)\s+(?:yaz|düzəlt|yarat|qur|hazırla|yap|oluştur)\w*/i;
 
 /**
  * AUTO TOOLS (owner 2026-12-25 'müştəri seçməsin, özü avto işləsin'): the customer no longer has to turn on
