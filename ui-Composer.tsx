@@ -228,7 +228,7 @@ export function Composer({ opts, setOpts, busy, hasMessages, chatId, onSend, onS
                 {(
                   [
                     // web search + Python run by themselves now (server AUTO TOOLS) — only deep research stays a choice
-                    ["research", IconGlobe, t("researchDeep"), t("researchDeepDesc")],
+                    ["research", IconGlobe, t("researchDeep"), t("researchDeepDesc2")],
                     ["code", IconCode, t("code"), t("codeDesc")],
                   ] as const
                 ).map(([key, Icon, label, desc]) => (

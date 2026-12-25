@@ -3618,3 +3618,7 @@ html[data-theme="light"] .cast-x { background: #3a3a3c; border-color: #fff; }
 .sd-drag > *, .sd-anim > * { transform: translateY(var(--sd, 0px)); }
 .sd-anim > * { transition: transform var(--sd-ms, 300ms) cubic-bezier(0.2, 0.6, 0.35, 1); }
 @media (pointer: fine) { .sd-grip { display: none; } }
+
+/* + menu rows (owner 2026-12-25 screenshot): a long description squeezed the icon and the ✓ (flex-shrink) — keep them full size; on touch the tapped row must not stay grey (sticky :hover) */
+.menu-item > svg { flex-shrink: 0; }
+@media (hover: none) { .menu-item:hover { background: transparent; } .menu-item:active { background: var(--bg-active); } }
