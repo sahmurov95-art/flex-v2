@@ -98,6 +98,8 @@ interface Props {
 
 const isMobile = isCompact;
 
+let listScroll = 0;
+
 export function Settings({ section, onNavigate, onLogout }: Props) {
   const { t, user } = useApp();
   const [mobile, setMobile] = useState(isMobile);
@@ -116,6 +118,15 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
   const inboxBadge = useBadge();
   const adminTab = active === "system" || active === "costs" || active === "plans" || active === "inbox" || active === "errors" || active === "teams" || active === "finance" || active === "services" || active === "knowledge";
   const activeMeta = sections.find((s) => s.id === (adminTab ? "admin" : active));
+  // Phones: the list and each section are separate scroll areas (keys above), so a section always opens at
+  // its top and the list comes back exactly where it was — before, one scroller was shared and the scroll
+  // offset of one screen leaked into the next (back from a scrolled section landed the list half off-screen).
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTop = listScroll;
+  }, [mobile, active]);
 
   const nav = (
     <nav className="settings-nav">
@@ -136,7 +147,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
 
   if (mobile && !active) {
     return (
-      <div className="settings scroll">
+      <div className="settings scroll" key="list" ref={listRef} onScroll={(e) => { listScroll = e.currentTarget.scrollTop; }}>
         <div className="settings-inner">
           <h1 className="settings-title">{t("settings")}</h1>
           <UserCard />
@@ -147,7 +158,7 @@ export function Settings({ section, onNavigate, onLogout }: Props) {
   }
 
   return (
-    <div className="settings scroll">
+    <div className="settings scroll" key={mobile ? `d-${adminTab ? "admin" : active}` : "desk"}>
       <div
         className={`settings-inner${adminTab || active === "admin" ? " full" : active === "credits" ? " wide" : ""}`}
       >
