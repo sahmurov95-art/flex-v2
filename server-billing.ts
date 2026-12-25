@@ -303,6 +303,28 @@ export async function planOf(u: Pick<UserRow, "email"> & Partial<BillingUser>): 
   return (active && b.plans.find((p) => p.id === u.plan)) || free;
 }
 
+/** Credits from packs bought this calendar month (payments kind 'pack', item = pack id). */
+async function boughtThisMonth(userId: string): Promise<number> {
+  const rows = await q<{ item: string; n: number }>(
+    `select item, count(*)::int as n from payments
+      where user_id = $1 and kind = 'pack' and amount_cents > 0 and created_at >= date_trunc('month', now())
+      group by item`,
+    [userId]
+  ).catch(() => []);
+  const packs = (await getBilling()).packs;
+  return rows.reduce((sum, r) => sum + (packs.find((p) => p.id === r.item)?.credits ?? 0) * r.n, 0);
+}
+
+/** Credits spent this calendar month (generation charges minus refunds). */
+async function spentThisMonth(userId: string): Promise<number> {
+  const [r] = await q<{ spent: number }>(
+    `select coalesce(sum(credits), 0)::int as spent from usage_events where user_id = $1 and created_at >= date_trunc('month', now())
+       and kind in ('image', 'video', 'extend', 'music', 'game', 'image_refund', 'video_refund', 'extend_refund', 'music_refund', 'game_refund')`,
+    [userId]
+  ).catch(() => [{ spent: 0 }]);
+  return Math.max(0, r?.spent ?? 0);
+}
+
 /** Monthly credit refill: paid plans add their monthly credits; free tops up to the free amount. */
 export async function refillCredits(u: UserRow & Partial<BillingUser>): Promise<UserRow> {
   const last = u.credits_refill_at ? new Date(u.credits_refill_at).getTime() : 0;
@@ -638,8 +660,20 @@ export function billingRouter(): Router {
         daily: { used: d?.n ?? 0, limit: plan.dailyMessages, resetAt: dayReset.toISOString() },
         week: { used: w?.n ?? 0 },
         windows,
-        // Admin preview: credits are never taken from admins, so show a fresh Pro month instead of an old balance.
-        credits: { left: adminPreview ? plan.monthlyCredits : u.credits + Number((u as { creem_credits?: number }).creem_credits ?? 0), monthly: plan.monthlyCredits, refillAt: new Date(refilled + 30 * 86_400_000).toISOString() },
+        // Clear credit picture (owner 2026-12-25 'müştəri kreditləri və aylığını başa düşəcək formada görsün'):
+        // the real balance (plan credits + bought packs, one pool that is not wiped at renewal), what the plan adds
+        // each month, what was bought and spent this month. Admins see their real balance too (they test purchases).
+        credits: {
+          left: u.credits + Number((u as { creem_credits?: number }).creem_credits ?? 0),
+          monthly: plan.monthlyCredits,
+          // Creem plans get their credits with each renewal → the next payment date; local plans every 30 days
+          refillAt:
+            (u as { plan_provider?: string }).plan_provider === "creem" && (u as { plan_until?: string | null }).plan_until
+              ? new Date(String((u as { plan_until?: string | null }).plan_until)).toISOString()
+              : new Date(refilled + 30 * 86_400_000).toISOString(),
+          bought: await boughtThisMonth(u.id),
+          spent: await spentThisMonth(u.id),
+        },
         voice: { used: Math.round(Number(v?.m ?? 0) * 10) / 10, limit: plan.voiceMinutes, resetAt: monthReset.toISOString() },
       });
     })

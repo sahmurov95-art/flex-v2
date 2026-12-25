@@ -36,7 +36,7 @@ interface Usage {
   week: { used: number };
   /** Claude-style cost windows: rolling 5-hour session, 7-day week, month (2026-12-22). */
   windows?: { session: { pct: number; resetAt: string | null }; week: { pct: number; resetAt: string | null }; month: { pct: number } } | null;
-  credits: { left: number; monthly: number; refillAt: string };
+  credits: { left: number; monthly: number; refillAt: string; bought?: number; spent?: number };
   voice: { used: number; limit: number; resetAt: string };
 }
 
@@ -65,10 +65,16 @@ function useUsage(tick = 0): Usage | null {
   return u;
 }
 const pct = (used: number, limit: number) => (limit > 0 ? Math.min(100, Math.max(0, Math.round((used / limit) * 100))) : 0);
+/** Share of this month's credits (plan + bought) already spent — the credit meter and ring both use it. */
+function creditPct(u: Usage): number {
+  if (u.credits.spent === undefined) return u.credits.monthly > 0 ? pct(u.credits.monthly - Math.min(u.credits.left, u.credits.monthly), u.credits.monthly) : 0;
+  const spent = u.credits.spent;
+  return pct(spent, spent + u.credits.left);
+}
 /** The number shown in the ring: whichever limit is closest to running out. */
 function headline(u: Usage): number {
   if (u.unlimited) return 0;
-  const creditsUsed = u.credits.monthly > 0 ? pct(u.credits.monthly - Math.min(u.credits.left, u.credits.monthly), u.credits.monthly) : 0;
+  const creditsUsed = creditPct(u);
   if (u.windows) return Math.max(u.windows.session.pct, u.windows.week.pct, creditsUsed);
   return Math.max(pct(u.daily.used, u.daily.limit), creditsUsed);
 }
@@ -200,8 +206,7 @@ function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
   const fmt = (iso: string, withDay: boolean) => fmtTime(iso, withDay, lang);
   const resetIn = useResetIn();
   const dailyP = pct(u.daily.used, u.daily.limit);
-  const creditsUsed = Math.max(0, u.credits.monthly - u.credits.left);
-  const creditsP = u.credits.monthly > 0 ? pct(creditsUsed, u.credits.monthly) : 0;
+  const creditsP = creditPct(u);
   const voiceP = pct(u.voice.used, u.voice.limit);
   // Simple projection: at today's pace, will the daily limit run out before it resets?
   const hoursGone = Math.max(1, new Date().getUTCHours() + new Date().getUTCMinutes() / 60);
@@ -246,7 +251,30 @@ function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
         <Bar label={t("usageToday")} p={dailyP} sub={`${u.daily.used} / ${u.daily.limit} ${t("usageMsgs")} · ${t("usageResetsIn")} ${resetIn(u.daily.resetAt)} (${fmt(u.daily.resetAt, false)})`} />
       )}
       <div className="sheet-label">{t("usageMonthly")}</div>
-      <Bar label={t("usageCredits")} p={creditsP} sub={`${u.credits.left} ${t("usageLeft")} · ${t("usageRefill")} ${fmt(u.credits.refillAt, true)}`} />
+      <Bar label={t("usageCredits")} p={creditsP} sub="">
+        <div className="cred-lines">
+          <div className="cred-balance">{t("credBalance", { n: u.credits.left })}</div>
+          {u.credits.monthly > 0 && (
+            <div>
+              <span>{t("credPlanLine", { n: u.credits.monthly })}</span>
+              <span>{t("credNext", { d: fmt(u.credits.refillAt, true) })}</span>
+            </div>
+          )}
+          {(u.credits.bought ?? 0) > 0 && (
+            <div>
+              <span>{t("credBoughtLine")}</span>
+              <span>+{u.credits.bought}</span>
+            </div>
+          )}
+          {u.credits.spent !== undefined && (
+            <div>
+              <span>{t("credSpentLine")}</span>
+              <span>{u.credits.spent}</span>
+            </div>
+          )}
+          <div className="cred-note">{t("credKeepNote")}</div>
+        </div>
+      </Bar>
       {u.voice.limit > 0 && <Bar label={t("usageVoice")} p={voiceP} sub={`${u.voice.used} / ${u.voice.limit} ${t("usageMin")} · ${t("usageResets")} ${fmt(u.voice.resetAt, true)}`} />}
       {!u.windows && <div className="usage-week">{t("usageWeek")}: {u.week.used}</div>}
       {!isIosApp() && <button className="usage-upgrade" onClick={goUpgrade}>
@@ -258,7 +286,7 @@ function UsagePanel({ u, onLeave }: { u: Usage; onLeave?: () => void }) {
   );
 }
 
-function Bar({ label, p, sub }: { label: string; p: number; sub: string }) {
+function Bar({ label, p, sub, children }: { label: string; p: number; sub: string; children?: React.ReactNode }) {
   // Segmented "cells" meter: each lit cell takes the heat colour of its position, so the bar turns from blue to red as it fills.
   const N = 20;
   const lit = p > 0 ? Math.max(1, Math.round((p / 100) * N)) : 0;
@@ -274,6 +302,7 @@ function Bar({ label, p, sub }: { label: string; p: number; sub: string }) {
         ))}
       </div>
       <div className="usage-sub">{sub}</div>
+      {children}
     </div>
   );
 }
